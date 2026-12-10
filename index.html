@@ -120,7 +120,7 @@
     <i>●</i><div><b>опора</b> — просто зажми палец. В бочке опора со стороны «по течению» держит, с другой — переворачивает</div>
   </div>
   <div class="row"><div class="ic">◢</div><div><b>крен</b> — чуть наклони телефон (на 2–3°): лодка сразу встаёт на кант, гребец отклоняется вбок и назад (так прямые берутся «на голову»). На ходу кант плавно заворачивает лодку в его сторону. Тап по шкале крена внизу — «ровно» там, как держишь сейчас. Если наклон недоступен — держи кнопку ◀ или ▶ внизу.</div></div>
-  <div class="row"><div class="ic">◤</div><div><b>свеча</b> — крен в сторону кручения после широкого (весло с другой стороны): корма уходит под воду, нос вверх, ход уходит в разворот, лодка крутится почти на месте. Чем резче широкий и быстрее лодка — тем глубже и дальше (до ~160°); на струе у суводи течение докручивает. Выровнял телефон — нос падает, вращение стоп; продольный гребок в этот момент — лодка выпрыгивает вперёд (опоздал — слабее). В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
+  <div class="row"><div class="ic">◤</div><div><b>свеча</b> — крен наружу разворота, туда, куда уходит корма: правый крен + правый широкий, левый зацеп или левый от кормы (и наоборот). Корма уходит под воду, нос вверх, ход уходит в разворот, лодка крутится почти на месте. Крен внутрь разворота, наоборот, гасит кручение: на ходу лодка режет дугу. Чем резче широкий и быстрее лодка — тем глубже и дальше (до ~160°); на струе у суводи течение докручивает. Выровнял телефон — нос падает, вращение стоп; продольный гребок в этот момент — лодка выпрыгивает вперёд (опоздал — слабее). Гребок без выравнивания тоже роняет свечу, но выход медленнее. В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
   <div class="row"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Нос и корма проходят под вешками. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50.</div></div>
   <div class="cur"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="38"><output id="curOut">3.8 м/с</output></div>
   <div id="best"></div>
@@ -656,7 +656,7 @@ const SIM = {};
     ['LEANR', 10, 2, 15, 'крен', 'как быстро лодка встаёт на крен и выходит из него (1/с)'],
     ['AUTOE', 0.5, 0, 1, 'крен', 'сколько гребец кренит сам, без наклона телефона'],
     ['LEANCARVE', 0.6, 0, 1, 'крен', 'крен внутрь поворота на ходу: лодка режет дугу'],
-    ['AGAINST', 0.8, 0, 3, 'крен', 'крен против кручения гасит его (добавка)'],
+    ['AGAINST', 1.2, 0, 3, 'крен', 'крен внутрь кручения (в сторону разворота): нос цепляет кантом, кручение гаснет (добавка)'],
     ['CATCH', 0.8, 0, 3, 'крен', 'крен на сторону сноса (вверх по течению на улове): кант цепляет — лодку качает и тормозит'],
     ['CDLW', 0.6, 0.3, 3, 'свеча', 'с какой скорости вращения встаёт свеча (рад/с)'],
     ['CDLS', 0.25, 0.2, 1.5, 'свеча', 'свеча только при развороте, а не на дуге: корма скользит вбок быстрее (доля от хода)'],
@@ -665,6 +665,7 @@ const SIM = {};
     ['CDLV', 2.6, 0, 6, 'свеча', 'как быстро на свече гасится ход (1/с)'],
     ['CDLK', 0.5, 0, 1, 'свеча', 'сколько хода уходит в кручение (рад на м/с)'],
     ['CDLT', 1.6, 0, 3, 'свеча', 'на свече нос над водой: гребок крутит сильнее (доля)'],
+    ['CDLTD', 0.5, 0, 1, 'свеча', 'то же для зацепа (доля от CDLT): нос над водой — зацепу почти не за что тянуть'],
     ['CDLX', 22, 1, 40, 'свеча', 'выровнял лодку — кант снят: как быстро кончается свободное кручение (1/с)'],
     ['CDLC', 3.5, 0, 4, 'свеча', 'выровнял лодку — нос падает в воду и ловит кручение (добавка гашения)'],
     ['JUMP', 0.7, 0, 2, 'свеча', 'выпрыгивание: прибавка скорости от гребка после свечи (в момент падения носа), м/с'],
@@ -1045,8 +1046,9 @@ const SIM = {};
       k = 26; mode = isDraw ? 'draw' : 'stroke';
     } else if ((b.cdl || 0) > 0.15 && b.cap === 0) {
       // on a candle, waiting for the boat to come round (photo: the paddler sits back, the paddle up out of the water): the low
-      // blade out over the water on the low side, ready for the vertical stroke that ends it; the shaft up over the other side
-      const n = Math.sign(b.lean || 0) || -(lastSide || 1);
+      // blade out over the water on the inside of the turn (the high side: the lean is out of the spin), ready for the vertical
+      // stroke that ends it; the shaft up over the other side
+      const n = -Math.sign(b.lean || 0) || Math.sign(b.w || 0) || -(lastSide || 1);
       const B = [0.18, 0.62 * n, 0.40], a = v3.norm([-0.25, -0.75 * n, 1.0]), U = v3.add(B, v3.mul(a, 1.54));
       const wv = v3.norm(v3.cross(a, [0, 0, 1])), wvU = rotAround(wv, a, -0.785 * n);
       if (n > 0) { tR = B; tL = U; wvR = wv; wvL = wvU; } else { tL = B; tR = U; wvL = wv; wvR = wvU; }
@@ -1117,7 +1119,8 @@ const SIM = {};
     // a lean onto the slip (the edge that leads through the water goes down: upstream on an eddy line, outward in a skid)
     // catches: the boat wobbles and slows. No capsize from it (yet).
     const leanS = Math.abs(b.lean) > 0.5 ? Math.sign(b.lean) : 0;
-    const catchT = leanS !== 0 && leanS === Math.sign(sC) ? clamp((Math.abs(sC) - 0.4) / 1.2, 0, 1) : 0;
+    // On a candle the lean is onto the skid on purpose (the stern's leading edge goes under): that is no catch
+    const catchT = leanS !== 0 && leanS === Math.sign(sC) ? clamp((Math.abs(sC) - 0.4) / 1.2, 0, 1) * (1 - smooth((b.cdl || 0) / 0.25)) : 0;
     b.catchE = (b.catchE || 0) + (catchT - (b.catchE || 0)) * Math.min(1, dt * 6);
     const kCatch = 1 + P.CATCH * b.catchE;
     const fd = (P.KF2 * ur * Math.abs(ur) + P.KF1 * ur) * kd * (ur < 0 ? 1.6 : 1) * kCatch;
@@ -1147,33 +1150,43 @@ const SIM = {};
     bk.fx = fx; bk.fy = fy; bk.rx = rx; bk.ry = ry; bk.ur = ur; bk.wcx = wcx; bk.wcy = wcy; bk.capsized = capsized; bk.Fx = Fx; bk.Fy = Fy; bk.T = T;
     bladeForces(b, dt, bk);
     Fx = bk.Fx; Fy = bk.Fy; T = bk.T;
-    if (b.cdl > 0.02) T *= 1 + P.CDLT * b.cdl;             // on the candle the bow is out of the water: the same push turns the boat more
+    // on the candle the bow is out of the water: the same push turns the boat more (a bow draw hangs on the bow itself: a little)
+    if (b.cdl > 0.02) T *= 1 + P.CDLT * b.cdl * (b.ctrl && b.ctrl.planted && b.ctrl.draw ? P.CDLTD : 1);
     const c = b.ctrl, relT = bk.relT;
     let carve = bk.carve;
     if (!(c && c.planted)) { carve = P.WCARVE * (b.relW || 0); }       // still on edge after a sweep: the spin carves on
     // leaning into a turn on the move: the hull carves (keeps its run) instead of skidding
     if (Math.abs(b.lean || 0) > 0.5 && Math.sign(b.lean) === Math.sign(b.w) && Math.abs(ur) > 1.2 && !(b.cdl > 0.2)) carve = Math.max(carve, P.LEANCARVE * Math.abs(b.lean));
+    carve *= 1 - (b.cdl || 0);                             // on the candle the boat pivots on its tail: it does not carve, the run bleeds off
     b.relW = (b.relW || 0) * Math.max(0, 1 - dt * (c && c.planted ? 0 : 5));
     // release state: an edged hull with a planted sweep spins freely; flat and tracking otherwise
     // after a sweep the edged hull spins on (glides) until a new blade is planted, which catches the turn
     // leveled out of a candle: the hull is flat again, the bow drops and catches the spin (the release is over)
     const leveled = !b.leanIn && (b.cdl || 0) > 0.1;
     b.rel += (relT - b.rel) * Math.min(1, dt * (relT > b.rel ? 25 : c && c.planted ? 9 : leveled ? P.CDLX : P.RELD * (1 - P.CDLR * (b.cdl || 0))));
-    // the candle (свеча): leaning toward the spin with no blade in the water on that side sinks the stern and lifts the bow.
-    // The boat pivots on its tail almost on the spot: its run bleeds off into the spin, and the spin dies slowly while the lean holds.
+    // the candle (свеча): leaning OUT of the spin (toward the side the stern swings to) drops the stern's leading edge: the water
+    // piles onto the tail and sinks it, the bow lifts. Lean right: a right wide, a left draw or a left stern stroke (all spin the
+    // boat left) put it on the candle; lean left: the mirror. The boat pivots on its tail almost on the spot: its run bleeds off
+    // into the spin, and the spin dies slowly while the lean holds.
     // Level the boat and the bow drops: the spin stops; a forward stroke right then pops the boat forward out of the gate.
     const spinSide = Math.sign(b.w), leanSide = Math.abs(b.lean) > 0.5 ? Math.sign(b.lean) : 0;
     const urAbs = Math.abs(ur), sternSlide = Math.abs(b.w) * 1.2;
-    // a blade on the low side props the boat up: no candle while it works, nor for the spin it started (the last stroke's side)
     if (c && c.planted) { b.lastSide = c.side; b.lastSideT = 0; } else b.lastSideT = (b.lastSideT || 0) + dt;
-    const bladeLow = (c && c.planted && c.side === leanSide) || (b.lastSide === leanSide && b.lastSideT < 1.5);
-    // how hard the last sweep was (its effort), remembered a little while: a sharp wide sinks the stern deeper
-    if (c && c.planted && !c.draw && !c.brace && !c.rudder && (c.rel || 0) > 0.3 && !((c.lu || 0) > 0.05)) b.swE = Math.max(b.swE || 0, (c.eff || 0) * c.rel);
-    else b.swE = (b.swE || 0) * Math.exp(-dt * P.CDLF);
+    // a forward stroke drives the boat on (the bow comes down) and a blade leaned on at the low side (a brace, a rudder) props it
+    // up: no candle while either works (a wide on the low side is fine: it is the stroke that starts it)
+    const support = !!(c && c.planted && (c.brace || c.rudder ? c.side === leanSide : !c.draw && (c.rel || 0) < 0.3 && !((c.lu || 0) > 0.05)));
+    // how hard the turning stroke was (its effort), remembered a little while: a sharp wide sinks the stern deeper. A stern
+    // stroke counts nearly as much; a bow draw by its pull or by the run it hangs on
+    let swE = 0;
+    if (c && c.planted && !c.brace && !c.rudder) {
+      if (c.draw) swE = 0.8 * Math.max(c.eff || 0, clamp(ur / 3, 0, 1));
+      else if ((c.rel || 0) > 0.3) swE = ((c.lu || 0) > 0.05 ? 0.9 : 1) * (c.eff || 0) * c.rel;
+    }
+    if (swE > 0) b.swE = Math.max(b.swE || 0, swE); else b.swE = (b.swE || 0) * Math.exp(-dt * P.CDLF);
     // the water turning the hull the same way as it spins (an eddy line): the current loads the tail too
     const eddyL = clamp(wWe * spinSide / 1.2, 0, 1);
-    // it takes the paddler's own spin (a sweep released the hull): an eddy line turning a flat boat only makes it carve
-    const cdlOn = !capsized && leanSide !== 0 && leanSide === spinSide && Math.abs(b.w) > P.CDLW && !bladeLow && sternSlide > P.CDLS * Math.max(0.5, urAbs) && (b.rel > 0.3 || b.cdl > 0.3);
+    // it takes the paddler's own spin (a stroke released the hull): an eddy line turning a flat boat only makes it carve
+    const cdlOn = !capsized && leanSide !== 0 && leanSide === -spinSide && Math.abs(b.w) > P.CDLW && !support && sternSlide > P.CDLS * Math.max(0.5, urAbs) && (b.rel > 0.3 || b.cdl > 0.3);
     b.cdl = b.cdl || 0;
     // how deep: the sweep's effort, the run left, the eddy line. It fades as the energy is spent: a weak wide makes a shallow
     // candle that turns ~90 deg, a sharp one at speed a deep one to ~160 deg
@@ -1208,10 +1221,11 @@ const SIM = {};
     b.jumpA = Math.max(0, (b.jumpA || 0) - dt * 2.2); if (b.jumpT > 0) b.jumpA = 1;
     // an edged hull on the move curves gently toward its low side (a slalom hull carves on its chine)
     if (!capsized && b.cdl < 0.2 && ur > 0.5) T += P.I * P.EDGEST * (b.lean || 0) * clamp((ur - 0.5) / 2.5, 0, 1);
-    // leaning out of the turn catches the edge: the turn dies faster
-    const against = leanSide !== 0 && leanSide === -spinSide && Math.abs(b.w) > 0.5;
+    // leaning into a spin drops the bow's leading edge: it digs in and the spin dies faster (on the move the boat carves a wide
+    // arc instead of pivoting; a gentle carve, slower than ~20 deg/s, is left alone)
+    const against = leanSide !== 0 && leanSide === spinSide ? smooth((Math.abs(b.w) - 0.3) / 0.2) : 0;
     // rotation: follows the water's own turning along the hull (eddy lines, holes), the moving hull tracks (keel)
-    const kFree = (1 - P.REL * b.rel) * (leveled ? 1 + P.CDLC * b.cdl : 1 - P.CDLD * b.cdl) * (against ? 1 + P.AGAINST : 1);
+    const kFree = (1 - P.REL * b.rel) * (leveled ? 1 + P.CDLC * b.cdl : 1 - P.CDLD * b.cdl) * (1 + P.AGAINST * against);
     T -= P.I * ((b.w - wWe) * P.TAU0 + b.w * P.TAU1 * Math.min(P.URK, Math.abs(ur)) * (1 - b.cdl)) * kFree;   // no keel with the tail sunk
     // hole retention + capsize
     if (!capsized) {
