@@ -58,6 +58,13 @@
   .gst i{font-style:normal;text-align:center;color:var(--or);font-weight:800}
   .gst b{color:#fff}
   .seg{display:flex;gap:6px;margin:12px 0 2px}
+  .cur .seg{flex:1;margin:0}
+  .sens{margin:12px 0 2px}
+  .sens .h{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;letter-spacing:1.2px;color:rgba(244,242,234,.6);font-weight:600}
+  .sens .h output{color:#fff;font-size:14px;letter-spacing:0}
+  .sens input{width:100%;margin:6px 0 0;accent-color:var(--or)}
+  .sens .ends{display:flex;justify-content:space-between;font-size:10.5px;color:rgba(244,242,234,.45)}
+  .card>.chk{font-size:13px;color:rgba(244,242,234,.8)}
   .seg button{flex:1;font:700 12.5px var(--f);padding:9px 4px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:rgba(244,242,234,.7)}
   .seg button.on{background:rgba(242,106,27,.18);border-color:var(--or);color:#fff}
   details{margin-top:10px;font-size:12px;color:rgba(244,242,234,.75)}
@@ -84,8 +91,6 @@
   #leanBar div{flex:1;display:flex;align-items:center;justify-content:center;font:800 13px var(--f);letter-spacing:1px;color:rgba(244,242,234,.75);background:rgba(14,20,18,.45);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
   #leanBar div+div{border-left:1px solid var(--line)}
   #leanBar[data-s="-1"] div:first-child,#leanBar[data-s="1"] div:last-child{background:rgba(242,106,27,.35);color:#fff}
-  #leanTap{position:fixed;left:50%;width:110px;margin-left:-55px;height:62px;bottom:calc(env(safe-area-inset-bottom,0px) + 2px);z-index:6;display:none;touch-action:none}
-  body.run #leanTap{display:block} body.barOn #leanTap{bottom:calc(env(safe-area-inset-bottom,0px) + 62px)}
   #note{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 120px);z-index:7;text-align:center;font:700 13px/1.35 var(--f);color:#fff;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:8px 10px;opacity:0;transition:opacity .25s;pointer-events:none}
   #note.on{opacity:1}
   #perf{display:none;position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);z-index:7;font:600 10.5px/1.3 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.55);border-radius:8px;padding:4px 7px;pointer-events:none}
@@ -106,7 +111,6 @@
 <div id="dbg"><div class="st" id="dbgStroke">гребок: —</div></div>
 <div id="perf"></div>
 <div id="note"></div>
-<div id="leanTap"></div>
 <div id="leanBar" data-s="0"><div>◀ КРЕН</div><div>КРЕН ▶</div></div>
 <div class="scr on" id="start"><div class="card tall">
   <h1>СЛАЛОМ<span>.</span></h1>
@@ -119,26 +123,31 @@
     <i>↑</i><div><b>от кормы</b> — свайп вверх: разворот к веслу и стоп</div>
     <i>●</i><div><b>опора</b> — просто зажми палец. В бочке опора со стороны «по течению» держит, с другой — переворачивает</div>
   </div>
-  <div class="row"><div class="ic">◢</div><div><b>крен</b> — чуть наклони телефон (на 2–3°): лодка сразу встаёт на кант, гребец отклоняется вбок и назад (так прямые берутся «на голову»). На ходу кант плавно заворачивает лодку в его сторону. Тап по шкале крена внизу — «ровно» там, как держишь сейчас. Если наклон недоступен — держи кнопку ◀ или ▶ внизу.</div></div>
+  <div class="row"><div class="ic">◢</div><div><b>крен</b> — чуть поверни телефон вокруг длинной стороны: правый край от себя — крен вправо, левый — влево. Хватает 2–3°, в любой позе: сидя, лёжа, стоймя. Лодка встаёт на кант, гребец отклоняется вбок и назад (прямые ворота так берутся «на голову»). На ходу кант плавно заворачивает лодку. Значок крена — слева над лодкой; тап по нему — «ровно» там, как держишь сейчас.</div></div>
   <div class="row"><div class="ic">◤</div><div><b>свеча</b> — крен наружу разворота, туда, куда уходит корма: правый крен + правый широкий, левый зацеп или левый от кормы (и наоборот). Корма уходит под воду, нос вверх, ход уходит в разворот, лодка крутится почти на месте. Крен внутрь разворота, наоборот, гасит кручение: на ходу лодка режет дугу. Чем резче широкий и быстрее лодка — тем глубже и дальше (до ~160°); на струе у суводи течение докручивает. Выровнял телефон — нос падает, вращение стоп; продольный гребок в этот момент — лодка выпрыгивает вперёд (опоздал — слабее). Гребок без выравнивания тоже роняет свечу, но выход медленнее. В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
   <div class="row"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Нос и корма проходят под вешками. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50.</div></div>
   <div class="cur"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="38"><output id="curOut">3.8 м/с</output></div>
   <div id="best"></div>
-  <div class="seg" id="leanSeg"><button data-m="tilt">крен: наклон</button><button data-m="bar">кнопки внизу</button><button data-m="off">без крена</button></div>
+  <div class="cur"><span>КРЕН</span><div class="seg" id="leanSeg"><button data-m="tilt">телефоном</button><button data-m="bar">кнопками</button><button data-m="off">выкл</button></div></div>
+  <div class="sens tiltOnly">
+    <div class="h"><span>ЧУВСТВИТЕЛЬНОСТЬ</span><output id="leanSensOut">2.5°</output></div>
+    <input id="leanSens" type="range" min="1" max="8" step="0.5" value="6.5">
+    <div class="ends"><span>надо сильно повернуть</span><span>хватит чуть-чуть</span></div>
+  </div>
   <div class="dn" id="leanSt"></div>
+  <label class="chk tiltOnly"><input type="checkbox" id="leanInv"> крен в другую сторону</label>
   <button class="btn" id="go" disabled>СТАРТ</button>
   <button class="btn2" id="train" disabled>тренировка · стоячая вода</button>
-  <details id="tune"><summary>сила гребков и цифры</summary>
-    <div class="kr"><span>разгон</span><input type="range" min="50" max="150" value="100" data-k="fwd"><output>100%</output></div>
+  <details id="tune"><summary>для разработки</summary>
+    <div class="dn">сила гребков</div>
+    <div class="kr"><span>вперёд</span><input type="range" min="50" max="150" value="100" data-k="fwd"><output>100%</output></div>
     <div class="kr"><span>широкий</span><input type="range" min="50" max="150" value="100" data-k="wide"><output>100%</output></div>
     <div class="kr"><span>зацеп</span><input type="range" min="50" max="150" value="100" data-k="draw"><output>100%</output></div>
     <div class="kr"><span>от кормы</span><input type="range" min="50" max="150" value="100" data-k="stern"><output>100%</output></div>
-    <div class="kr"><span>наклон</span><input type="range" min="1" max="8" step="0.5" value="2.5" id="leanDeg"><output id="leanDegOut">2.5°</output></div>
-    <label class="chk"><input type="checkbox" id="leanInv"> наклон наоборот</label>
-    <label class="chk"><input type="checkbox" id="rotOn" checked> камера крутится с лодкой (нос всегда вверх)</label>
-    <label class="chk"><input type="checkbox" id="dbgOn"> показывать цифры гребка и стрелки течения</label>
-    <label class="chk"><input type="checkbox" id="perfOn"> показывать FPS и время кадра</label>
-    <details id="dev"><summary>все параметры физики (для настройки)</summary>
+    <label class="chk"><input type="checkbox" id="rotOn" checked> камера крутится с лодкой</label>
+    <label class="chk"><input type="checkbox" id="dbgOn"> цифры гребка и стрелки течения</label>
+    <label class="chk"><input type="checkbox" id="perfOn"> FPS</label>
+    <details id="dev"><summary>вся физика</summary>
       <div class="dn">крути и проверяй в тренировке; меняется сразу, запоминается на этом телефоне. «Скопировать изменения» — и кидай мне текст</div>
       <div id="devParams"></div>
       <div class="db"><button class="btn2" id="devCopy">скопировать изменения</button><button class="btn2" id="devReset">сбросить</button></div>
@@ -3193,6 +3202,9 @@ const GAME = {};
   }
   function strokeEnd() { if (rec) { rec.ended = true; rec.tEnd = G.tGame; } }
 
+  // the lean gauge's place on the screen (drawn in the overlay below; input.js asks it for taps)
+  G.hudGauge = { on: false, x: 0, y: 0, r: 0, hit(x, y) { return this.on && G.running && Math.hypot(x - this.x, y - this.y) < this.r + 15; } };
+
   // ---------- HUD ----------
   const hT = $('hT'), hG = $('hG'), hP = $('hP'), arrow = $('arrow');
   const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return (m ? m + ':' + (s < 10 ? '0' : '') : '') + s.toFixed(2); };
@@ -3231,22 +3243,54 @@ const GAME = {};
         g.beginPath(); g.moveTo(sx + ux * L, sy + uy * L); g.lineTo(sx + ux * L - ux * 4 - uy * 3, sy + uy * L - uy * 4 + ux * 3); g.lineTo(sx + ux * L - ux * 4 + uy * 3, sy + uy * L - uy * 4 - ux * 3); g.fill();
       }
     }
-    // the lean gauge (bottom centre): the needle is the boat's lean, the dot the phone's tilt (it reaches the marks at the
-    // threshold); the needle glows on a candle, turns red when the edge catches (a lean onto the slip)
-    if (G.lean.mode !== 'off') {
-      const b = G.boat, L = G.lean, bar = L.mode === 'bar' || L.fallback;
-      const cx = G.W / 2, cy = G.H - (bar ? 78 : 18) - (G.safeB || 0), R = 34, A = 0.70, up = -Math.PI / 2;
-      g.lineCap = 'round';
-      g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, R, up - A - 0.12, up + A + 0.12); g.stroke();
-      for (const k of [-1, 1]) { const a = up + k * A; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - 6), cy + Math.sin(a) * (R - 6)); g.lineTo(cx + Math.cos(a) * (R + 5), cy + Math.sin(a) * (R + 5)); g.stroke(); }
-      if (L.mode === 'tilt' && L.got) { const a = up + S.clamp(L.d / L.deg, -1.5, 1.5) * A; g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 3.2, 0, 6.2832); g.fill(); }
-      const cdl = b.cdl || 0, ce = b.catchE || 0, a = up + S.clamp(b.lean || 0, -1, 1) * A;
-      const col = ce > 0.3 ? '255,90,80' : cdl > 0.4 ? '120,230,255' : Math.abs(b.lean || 0) > 0.5 ? '242,106,27' : '244,242,234';
-      if (cdl > 0.4) { g.strokeStyle = `rgba(120,230,255,${0.35 * cdl})`; g.lineWidth = 10; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * (R - 2), cy + Math.sin(a) * (R - 2)); g.stroke(); }
-      g.strokeStyle = `rgb(${col})`; g.lineWidth = 3.5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * (R - 2), cy + Math.sin(a) * (R - 2)); g.stroke();
-      g.fillStyle = `rgb(${col})`; g.beginPath(); g.arc(cx, cy, 4, 0, 6.2832); g.fill();
-      if (cdl > 0.4) { g.font = '800 10px -apple-system,system-ui,sans-serif'; g.textAlign = 'center'; g.fillStyle = `rgba(120,230,255,${cdl})`; g.fillText('СВЕЧА', cx, cy - R - 10); }
-      g.lineCap = 'butt';
+    // the lean gauge, up and to the left of the boat: a small glass dial like the HUD's cells. Inside, the kayak seen from
+    // behind heels with the boat's lean over a level water line; the white dot on the rim is the phone's turn (it reaches the
+    // marks at the threshold). On its edge the boat is orange, on a candle it glows cyan (СВЕЧА under the dial), red when the
+    // edge catches. A quick tap on it: level is how the phone is held now (input.js)
+    const gg = G.hudGauge;
+    gg.on = G.lean.mode !== 'off';
+    if (gg.on) {
+      const b = G.boat, L = G.lean, R = 25;
+      const cx = gg.x = Math.max(R + 14, G.W / 2 - Math.min(0.27 * G.W, 118)), cy = gg.y = G.H * 0.70 - 96; gg.r = R;
+      const cdl = b.cdl || 0, ce = b.catchE || 0, lean = S.clamp(b.lean || 0, -1, 1), hot = cdl > 0.4;
+      const col = ce > 0.3 ? '255,90,80' : hot ? '120,230,255' : Math.abs(lean) > 0.5 ? '242,106,27' : '244,242,234';
+      g.save();
+      g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 10; g.shadowOffsetY = 2;
+      g.fillStyle = 'rgba(14,20,18,.62)'; g.beginPath(); g.arc(cx, cy, R, 0, 6.2832); g.fill();
+      g.shadowColor = 'transparent';
+      g.save(); g.beginPath(); g.arc(cx, cy, R - 1, 0, 6.2832); g.clip();
+      const wy = cy + 6;
+      // the boat from behind: the hull, its deck, the paddler, heeled with the lean (the real ~22 deg, drawn a bit more)
+      g.save(); g.translate(cx, wy); g.rotate(lean * 0.45);
+      if (hot) { g.shadowColor = `rgba(120,230,255,${0.9 * cdl})`; g.shadowBlur = 9; }
+      g.fillStyle = `rgb(${col})`;
+      g.beginPath(); g.moveTo(-15, -1); g.quadraticCurveTo(-12, 7, 0, 7.5); g.quadraticCurveTo(12, 7, 15, -1); g.quadraticCurveTo(0, -5, -15, -1); g.fill();
+      g.beginPath(); g.moveTo(-3, -3); g.lineTo(3, -3); g.lineTo(2.2, -11); g.lineTo(-2.2, -11); g.closePath(); g.fill();
+      g.beginPath(); g.arc(0, -14.2, 3.3, 0, 6.2832); g.fill();
+      g.strokeStyle = `rgb(${col})`; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-13, -8); g.lineTo(13, -8); g.stroke();   // the paddle
+      g.fillRect(-15.6, -10.6, 3.2, 5.2); g.fillRect(12.4, -10.6, 3.2, 5.2);
+      g.restore();
+      // the water over the lower part (the hull under it tinted), its level line
+      const wg = g.createLinearGradient(0, wy, 0, cy + R);
+      wg.addColorStop(0, 'rgba(70,165,200,.55)'); wg.addColorStop(1, 'rgba(40,110,140,.25)');
+      g.fillStyle = wg; g.fillRect(cx - R, wy, 2 * R, R);
+      g.strokeStyle = 'rgba(175,230,245,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - R, wy); g.lineTo(cx + R, wy); g.stroke();
+      g.restore();
+      g.lineWidth = 1; g.strokeStyle = hot ? `rgba(120,230,255,${0.35 + 0.6 * cdl})` : 'rgba(255,255,255,.16)';
+      g.beginPath(); g.arc(cx, cy, R, 0, 6.2832); g.stroke();
+      // the rim: the threshold marks and the phone's dot
+      const A = 0.6, up = -Math.PI / 2;
+      g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1.6;
+      for (const k of [-1, 1]) { const a = up + k * A; g.beginPath(); g.moveTo(cx + Math.cos(a) * (R - 4), cy + Math.sin(a) * (R - 4)); g.lineTo(cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3)); g.stroke(); }
+      if (L.mode === 'tilt' && L.got && !L.fallback) {
+        const a = up + S.clamp(L.d / L.deg, -1.6, 1.6) * A;
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 2.8, 0, 6.2832); g.fill();
+      }
+      g.font = '700 8.5px -apple-system,system-ui,sans-serif'; g.textAlign = 'center';
+      if ('letterSpacing' in g) g.letterSpacing = '1.4px';
+      g.fillStyle = hot ? `rgba(120,230,255,${0.5 + 0.5 * cdl})` : 'rgba(244,242,234,.5)';
+      g.fillText(hot ? 'СВЕЧА' : 'КРЕН', cx, cy + R + 12);
+      g.restore();
     }
     if (G.training) {                                   // the two halves
       g.strokeStyle = 'rgba(255,255,255,.12)'; g.setLineDash([4, 8]); g.lineWidth = 1;
@@ -3290,13 +3334,15 @@ const GAME = {};
   // combos without lifting the finger: draw -> down = into a forward stroke · wide -> down = the sweep goes on to the stern
   const GREAD = 12;                                   // px of travel before a swipe is read
   const HOLD_T = 0.18, RUD_T = 0.12;                  // s: a still finger becomes a brace / a forward stroke's blade a rudder
+  const GAUGE_T = 0.35;                               // s: a tap on the lean gauge (a still finger there braces only after this)
   const ptrs = new Map();
   let active = null;                                  // the pointer that holds the blade in the water
-  function inBtn(e) { return e.target && e.target.closest && e.target.closest('button,input,.card,details,#leanBar,#leanTap'); }
+  function inBtn(e) { return e.target && e.target.closest && e.target.closest('button,input,.card,details,#leanBar'); }
   addEventListener('pointerdown', e => {
     if (!G.running || inBtn(e)) return;
     ptrs.set(e.pointerId, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), tMove: performance.now(),
-      side: e.clientX >= G.W / 2 ? 1 : -1, kind: null, w: 0, prog: 0, pv: 0, trail: [[e.clientX, e.clientY]] });
+      side: e.clientX >= G.W / 2 ? 1 : -1, kind: null, w: 0, prog: 0, pv: 0, trail: [[e.clientX, e.clientY]],
+      onGauge: !!(G.hudGauge && G.hudGauge.hit(e.clientX, e.clientY)) });
   }, { passive: true });
   function strokeLen(kind, w) {                       // finger travel (css px) for a whole stroke
     if (kind === 'fwd') return S.lerp(0.24 * G.H, 0.40 * G.W, w);
@@ -3378,6 +3424,9 @@ const GAME = {};
   function endPtr(e) {
     const p = ptrs.get(e.pointerId); if (!p) return;
     ptrs.delete(e.pointerId);
+    // a quick tap that never became a stroke or a brace, on the lean gauge: «level is how I hold the phone now». Nothing else
+    // listens for taps, so a swipe that starts on the gauge is still a stroke
+    if (!p.kind && p.onGauge && e.type === 'pointerup' && performance.now() - p.t0 < GAUGE_T * 1000 && Math.hypot(p.x - p.x0, p.y - p.y0) < GREAD) G.lean.rezero();
     if (active === p) p.ended = true;                 // processed by the next frame
   }
   addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
@@ -3403,7 +3452,7 @@ const GAME = {};
     const now = performance.now();
     // a finger that stays still: a low brace (only when no blade is in the water; a thumb resting there during a stroke does not count)
     if (!active || !G.boat.ctrl) { for (const p of ptrs.values()) {
-      if (!p.kind && !p.noBrace && now - p.t0 > HOLD_T * 1000 && Math.hypot(p.x - p.x0, p.y - p.y0) < GREAD) { p.kind = 'brace'; setSeg(p, 'brace', 0, 1, 0); takeBlade(p); break; }
+      if (!p.kind && !p.noBrace && now - p.t0 > (p.onGauge ? GAUGE_T : HOLD_T) * 1000 && Math.hypot(p.x - p.x0, p.y - p.y0) < GREAD) { p.kind = 'brace'; setSeg(p, 'brace', 0, 1, 0); takeBlade(p); break; }
     } } else for (const p of ptrs.values()) if (p !== active && !p.kind) p.noBrace = true;
     const p = active, c = G.boat.ctrl;
     if (!p || !c) { if (p && !c) active = null; return; }
@@ -3431,7 +3480,9 @@ const GAME = {};
   G.input = { read: readInput, reset: () => { active = null; ptrs.clear(); } };
 })();
 
-/* ===== game/lean.js — the lean (крен): the phone's tilt sets it, ~8-15 deg of tilt = the full ~22 deg lean at once, level = flat.
+/* ===== game/lean.js — the lean (крен): the phone turned a little about its own long side (2.5 deg by default) puts the boat
+   on its ~22 deg edge at once, level = flat. It reads the phone's own rotation (the gyro, from the hold at the start), not the
+   horizon, so the same move of the wrist works sitting, lying in bed with the phone upright, or held overhead.
    iOS asks for permission on the START / training tap. Where the tilt is not available (no sensor, refused, or blocked inside
    the page frame) the lean moves to two buttons at the bottom of the screen. Keys: ← → or A D. ===== */
 (() => {
@@ -3450,23 +3501,47 @@ const GAME = {};
     document.body.appendChild(pr); const rd = () => { G.safeB = parseFloat(getComputedStyle(pr).paddingBottom) || 0; }; rd(); addEventListener('resize', rd); }
   let noteT = 0;
   function note(text, sec) { noteEl.textContent = text; noteEl.classList.add('on'); noteT = sec || 4; }
-  // tilt to the right in degrees, from the screen's point of view: how far the screen's right edge has gone down
+  // the phone's attitude from deviceorientation (W3C: device -> earth = Rz(alpha) Rx(beta) Ry(gamma)) as a quaternion [w, x, y, z]
+  const D2R = Math.PI / 180;
+  let q = null, qPrev = null;                       // the phone now / at the last frame
   function onOri(e) {
     if (e.gamma == null || e.beta == null) return;
-    const r = Math.PI / 180, b = e.beta * r, g = e.gamma * r;
-    const ang = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) % 360;
-    let s;
-    if (ang === 90) s = Math.sin(b);                    // landscape, top of the phone to the left (не проверял на телефоне)
-    else if (ang === 270 || ang === -90) s = -Math.sin(b);
-    else if (ang === 180) s = -Math.sin(g) * Math.cos(b);
-    else s = Math.sin(g) * Math.cos(b);                 // portrait
-    L.raw = Math.asin(Math.max(-1, Math.min(1, s))) / r;
+    const a = (e.alpha || 0) * D2R / 2, b = e.beta * D2R / 2, g = e.gamma * D2R / 2;
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+    const W = ca * cb, X = ca * sb, Y = sa * sb, Z = sa * cb;
+    q = [W * cg - Y * sg, X * cg - Z * sg, W * sg + Y * cg, X * sg + Z * cg];
     if (!L.got) { L.got = true; status('работает'); if (L.fallback && L.mode === 'tilt') { L.fallback = false; showBar(false); note('наклон телефона заработал', 2.5); } }
   }
+  // the screen's up-down axis in the phone's own axes (its long side in portrait)
+  function upAxis() {
+    const ang = (((screen.orientation && screen.orientation.angle) || window.orientation || 0) % 360 + 360) % 360;
+    return ang === 90 ? [1, 0, 0] : ang === 270 ? [-1, 0, 0] : ang === 180 ? [0, -1, 0] : [0, 1, 0];
+  }
+  // how far the phone turned about that axis from attitude a to b (one frame), deg: + = the right edge away from you (down
+  // when the screen faces up). The step in the phone's own axes (a^-1 b), split into a twist about the axis and the rest: only
+  // the twist counts, a nod or a turn like a steering wheel does not. Summed frame by frame it follows the phone's own long
+  // side through any change of hold (sitting up, lying down, the phone upright or overhead)
+  function twist(a, b) {
+    const [aw, ax, ay, az] = a, [bw, bx, by, bz] = b;
+    let w = aw * bw + ax * bx + ay * by + az * bz;
+    const x = aw * bx - ax * bw - ay * bz + az * by, y = aw * by + ax * bz - ay * bw - az * bx, z = aw * bz - ax * by + ay * bx - az * bw;
+    const u = upAxis(); let v = x * u[0] + y * u[1] + z * u[2];
+    if (w < 0) { w = -w; v = -v; }
+    return 2 * Math.atan2(v, w) / D2R;
+  }
+  // the phone's long side (the screen's up axis) in the world: to tell a new hold from a lean (a lean turns the phone about that
+  // side and leaves it where it is; lying down, sitting up or turning the phone like a wheel moves it)
+  function axisWorld(qq) {
+    const [w, x, y, z] = qq, u = upAxis();
+    const tx = 2 * (y * u[2] - z * u[1]), ty = 2 * (z * u[0] - x * u[2]), tz = 2 * (x * u[1] - y * u[0]);
+    return [u[0] + w * tx + (y * tz - z * ty), u[1] + w * ty + (z * tx - x * tz), u[2] + w * tz + (x * ty - y * tx)];
+  }
+  const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / D2R;
+  let axRef = null, axStill = null, stillT = 0, rawStill = 0;   // the long side at the zero / where it last stood still, for how long, the turn then
   function listen() { if (!L.live) { addEventListener('deviceorientation', onOri); L.live = true; } }
   // called from the START / training tap (a user gesture: iOS shows its permission prompt only then)
   function request() {
-    L.zero = null; L.state = 0;
+    L.zero = null; axRef = null; L.state = 0;
     if (L.mode !== 'tilt') { showBar(L.mode === 'bar'); return; }
     if (L.fallback) { showBar(true); return; }
     showBar(false);
@@ -3484,7 +3559,7 @@ const GAME = {};
     watch();
   }
   // no readings within 1.6 s, whatever the permission did (a prompt left open, a promise that never answers, a silent sensor)
-  function watch() { status('жду данные датчика…'); setTimeout(() => { if (!L.got && L.mode === 'tilt' && !L.fallback) fallBack('датчик наклона молчит'); }, 1600); }
+  function watch() { status('жду данные…'); setTimeout(() => { if (!L.got && L.mode === 'tilt' && !L.fallback) fallBack('датчик наклона молчит'); }, 1600); }
   function fallBack(why) {
     if (L.fallback) return;
     L.fallback = true; showBar(true);
@@ -3492,7 +3567,7 @@ const GAME = {};
   }
   // the menu's line under the lean switch: what the sensor is doing
   const stEl = $('leanSt');
-  function status(text) { L.st = text; if (stEl) stEl.textContent = L.mode === 'tilt' ? 'наклон: ' + text : L.mode === 'bar' ? 'крен: кнопки внизу' : 'крен выключен'; }
+  function status(text) { L.st = text; if (stEl) stEl.textContent = L.mode === 'tilt' ? 'датчик: ' + text : L.mode === 'bar' ? 'крен — кнопки ◀ ▶ внизу экрана' : 'лодка всегда ровная'; }
   function showBar(on) { barEl.classList.toggle('on', !!on); document.body.classList.toggle('barOn', !!on); }
   // the fallback buttons: hold the left or right half
   const barPtr = new Map();
@@ -3505,15 +3580,23 @@ const GAME = {};
   const keys = new Set();
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' || k === 'a' || k === 'ф') keys.add(-1); else if (k === 'arrowright' || k === 'd' || k === 'в') keys.add(1); else return; L.key = keys.has(1) ? 1 : -1; if (keys.has(1) && keys.has(-1)) L.key = 0; });
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' || k === 'a' || k === 'ф') keys.delete(-1); else if (k === 'arrowright' || k === 'd' || k === 'в') keys.delete(1); else return; L.key = keys.has(1) ? 1 : keys.has(-1) ? -1 : 0; });
-  // every frame: the tilt against its zero (taken at the start, following the hold of the phone slowly while level).
-  // A small tilt is enough (2.5 deg), so the reading is smoothed (50 ms) and a change must hold 50 ms: the jolt of a swipe
-  // does not flick the boat onto its edge.
+  // every frame: the phone's turn about its long side summed up, against its zero (taken at the start, following slowly while
+  // the boat is level, so a shift of the hands or of the whole body in bed fades out). A small turn is enough (2.5 deg), so the
+  // reading is smoothed (50 ms) and a change must hold 50 ms: the jolt of a swipe does not flick the boat onto its edge.
   function update(dt) {
     if (noteT > 0 && (noteT -= dt) <= 0) noteEl.classList.remove('on');
     let tilt = 0;
-    if (L.mode === 'tilt' && L.got) {
+    if (L.mode === 'tilt' && L.got && q) {
+      if (qPrev) L.raw += twist(qPrev, q);
+      qPrev = q.slice();
       L.rawF = L.rawF === null ? L.raw : L.rawF + (L.raw - L.rawF) * (1 - Math.exp(-dt / 0.05));
-      if (L.zero === null) L.zero = L.rawF;
+      // a new hold: the long side has moved 20+ deg from where it was at the zero and stands still again (0.4 s) -> that is
+      // level now (summed turns over a big move of the hands drift by a few degrees: no boat stuck on its edge after it)
+      const axN = axisWorld(q);
+      // (level is how the phone was the moment the long side stopped: a lean right after the move is not swallowed)
+      if (!axStill || angle(axN, axStill) > 2) { axStill = axN; stillT = 0; rawStill = L.raw; } else stillT += dt;
+      if (L.zero === null || !axRef) { L.zero = L.rawF; axRef = axN; }
+      else if (angle(axN, axRef) > 20 && stillT > 0.4) { L.zero = rawStill; axRef = axStill; }
       L.d = (L.rawF - L.zero) * (L.inv ? -1 : 1);
       const on = L.deg, off = Math.max(0.6, L.deg * 0.5), a = Math.abs(L.d), sd = Math.sign(L.d);
       const want = a > on ? sd : (L.state !== 0 && sd === L.state && a > off) ? L.state : 0;
@@ -3528,16 +3611,14 @@ const GAME = {};
   function setMode(m) { L.mode = m; store.set('vel_lean', m); if (m !== 'tilt') L.state = 0; status(L.got ? 'работает' : L.fallback ? (L.st || '') : 'включится на старте (айфон спросит доступ)'); }
   function setInv(v) { L.inv = v; store.set('vel_lean_inv', v ? '1' : '0'); }
   function setDeg(v) { L.deg = v; store.set('vel_tilt_deg', String(v)); }
-  function reset() { L.zero = null; L.state = 0; L.pend = 0; L.bar = 0; barPtr.clear(); }
+  function reset() { L.zero = null; axRef = null; L.state = 0; L.pend = 0; L.bar = 0; barPtr.clear(); }
   // a tap on the lean gauge: how the phone is held now is level
-  function rezero() { if (L.rawF !== null) { L.zero = L.rawF; L.state = 0; L.pend = 0; } note('ноль наклона: как держишь сейчас', 1.4); }
-  const tapEl = $('leanTap');
-  if (tapEl) { let t0 = 0; tapEl.addEventListener('pointerdown', e => { t0 = performance.now(); e.preventDefault(); }); tapEl.addEventListener('pointerup', () => { if (performance.now() - t0 < 450) rezero(); }); }
+  function rezero() { if (L.rawF !== null) { L.zero = L.rawF = L.raw; L.state = 0; L.pend = 0; if (q) axRef = axisWorld(q); } note('ровно — как держишь сейчас', 1.4); }
   status('включится на старте (айфон спросит доступ)');
   Object.assign(L, { request, update, setMode, setInv, setDeg, reset, note, showBar, rezero });
 })();
 
-/* ===== game/devpanel.js — every physics constant as a slider (menu → «сила гребков и цифры» → «все параметры физики»).
+/* ===== game/devpanel.js — every physics constant as a slider (menu → «для разработки» → «вся физика»).
    Changes apply at once and are kept on this phone; «скопировать изменения» gives the changed values as text to send back. ===== */
 (() => {
   'use strict';
@@ -3710,11 +3791,16 @@ const GAME = {};
     inp.addEventListener('input', apply); apply();
   }
   const toggle = (id, key, def, fn) => { const el = $(id); const v = store.get(key); el.checked = v === null ? def : v === '1'; const ap = () => { fn(el.checked); store.set(key, el.checked ? '1' : '0'); }; el.addEventListener('change', ap); ap(); };
-  // the lean: tilt / buttons / off, the tilt that makes the edge, inverted
-  { const seg = $('leanSeg'), mark = () => { for (const b of seg.children) b.classList.toggle('on', b.dataset.m === G.lean.mode); };
+  // the lean: by the phone / buttons / off; the sensitivity (right = more: the turn of the phone that makes the edge, 8..1 deg);
+  // the other way round. The sensitivity and the side show only for the phone
+  { const seg = $('leanSeg'), mark = () => {
+      for (const b of seg.children) b.classList.toggle('on', b.dataset.m === G.lean.mode);
+      for (const el of document.querySelectorAll('.tiltOnly')) el.style.display = G.lean.mode === 'tilt' ? '' : 'none';
+    };
     for (const b of seg.children) b.onclick = () => { if (b.dataset.m === 'tilt') G.lean.fallback = false; G.lean.setMode(b.dataset.m); mark(); };
     mark();
-    const dg = $('leanDeg'), dgo = $('leanDegOut'); dg.value = G.lean.deg; const apD = () => { G.lean.setDeg(+dg.value); dgo.textContent = dg.value + '°'; }; dg.addEventListener('input', apD); apD();
+    const sn = $('leanSens'), sno = $('leanSensOut'); sn.value = 9 - G.lean.deg;
+    const apS = () => { const d = 9 - +sn.value; G.lean.setDeg(d); sno.textContent = d + '°'; }; sn.addEventListener('input', apS); apS();
     const inv = $('leanInv'); inv.checked = G.lean.inv; inv.addEventListener('change', () => G.lean.setInv(inv.checked)); }
   toggle('rotOn', 'vel_rot', true, v => { window.__noRot = !v; });
   toggle('dbgOn', 'vel_dbg', false, () => {});
@@ -3726,7 +3812,7 @@ const GAME = {};
     requestAnimationFrame(t => { last = t; frame(t); });
   }, 30);
   // test hooks (tests/browser)
-  window.__game = { S, w2s: G.w2s, lean: G.lean, get boat() { return G.boat; }, get race() { return G.race; }, start, begin, cam, anim, get running() { return G.running; },
+  window.__game = { S, w2s: G.w2s, lean: G.lean, hudGauge: G.hudGauge, get boat() { return G.boat; }, get race() { return G.race; }, start, begin, cam, anim, get running() { return G.running; },
     freeze: v => { G.frozen = v; }, snap: () => G.updateCam(0, true), clearFx: () => G.fx.clear(), quality: () => lvl };
 })();
 
