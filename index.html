@@ -84,6 +84,8 @@
   #leanBar div{flex:1;display:flex;align-items:center;justify-content:center;font:800 13px var(--f);letter-spacing:1px;color:rgba(244,242,234,.75);background:rgba(14,20,18,.45);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
   #leanBar div+div{border-left:1px solid var(--line)}
   #leanBar[data-s="-1"] div:first-child,#leanBar[data-s="1"] div:last-child{background:rgba(242,106,27,.35);color:#fff}
+  #leanTap{position:fixed;left:50%;width:110px;margin-left:-55px;height:62px;bottom:calc(env(safe-area-inset-bottom,0px) + 2px);z-index:6;display:none;touch-action:none}
+  body.run #leanTap{display:block} body.barOn #leanTap{bottom:calc(env(safe-area-inset-bottom,0px) + 62px)}
   #note{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 120px);z-index:7;text-align:center;font:700 13px/1.35 var(--f);color:#fff;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:8px 10px;opacity:0;transition:opacity .25s;pointer-events:none}
   #note.on{opacity:1}
   #perf{display:none;position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);z-index:7;font:600 10.5px/1.3 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.55);border-radius:8px;padding:4px 7px;pointer-events:none}
@@ -104,6 +106,7 @@
 <div id="dbg"><div class="st" id="dbgStroke">гребок: —</div></div>
 <div id="perf"></div>
 <div id="note"></div>
+<div id="leanTap"></div>
 <div id="leanBar" data-s="0"><div>◀ КРЕН</div><div>КРЕН ▶</div></div>
 <div class="scr on" id="start"><div class="card tall">
   <h1>СЛАЛОМ<span>.</span></h1>
@@ -116,7 +119,8 @@
     <i>↑</i><div><b>от кормы</b> — свайп вверх: разворот к веслу и стоп</div>
     <i>●</i><div><b>опора</b> — просто зажми палец. В бочке опора со стороны «по течению» держит, с другой — переворачивает</div>
   </div>
-  <div class="row"><div class="ic">◢</div><div><b>крен</b> — наклони телефон (градусов на 10): лодка сразу встаёт на кант. Если наклон недоступен — держи кнопку ◀ или ▶ внизу (удобно: кнопка большим пальцем той руки, что не гребёт). Крен в сторону кручения после широкого (весло с другой стороны, не на крене) — <b>свеча</b>: корма под воду, нос вверх, лодка крутится на месте, ход уходит в разворот. Пока держишь — крутится; выровнял телефон — нос падает, вращение стоп. Сразу гребок вперёд — лодка выпрыгивает вперёд.</div></div>
+  <div class="row"><div class="ic">◢</div><div><b>крен</b> — чуть наклони телефон (на 2–3°): лодка сразу встаёт на кант, гребец отклоняется вбок и назад (так прямые берутся «на голову»). На ходу кант плавно заворачивает лодку в его сторону. Тап по шкале крена внизу — «ровно» там, как держишь сейчас. Если наклон недоступен — держи кнопку ◀ или ▶ внизу.</div></div>
+  <div class="row"><div class="ic">◤</div><div><b>свеча</b> — крен в сторону кручения после широкого (весло с другой стороны): корма уходит под воду, нос вверх, ход уходит в разворот, лодка крутится почти на месте. Чем резче широкий и быстрее лодка — тем глубже и дальше (до ~160°); на струе у суводи течение докручивает. Выровнял телефон — нос падает, вращение стоп; продольный гребок в этот момент — лодка выпрыгивает вперёд (опоздал — слабее). В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
   <div class="row"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Нос и корма проходят под вешками. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50.</div></div>
   <div class="cur"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="38"><output id="curOut">3.8 м/с</output></div>
   <div id="best"></div>
@@ -129,7 +133,7 @@
     <div class="kr"><span>широкий</span><input type="range" min="50" max="150" value="100" data-k="wide"><output>100%</output></div>
     <div class="kr"><span>зацеп</span><input type="range" min="50" max="150" value="100" data-k="draw"><output>100%</output></div>
     <div class="kr"><span>от кормы</span><input type="range" min="50" max="150" value="100" data-k="stern"><output>100%</output></div>
-    <div class="kr"><span>наклон</span><input type="range" min="5" max="15" value="8" id="leanDeg"><output id="leanDegOut">8°</output></div>
+    <div class="kr"><span>наклон</span><input type="range" min="1" max="8" step="0.5" value="2.5" id="leanDeg"><output id="leanDegOut">2.5°</output></div>
     <label class="chk"><input type="checkbox" id="leanInv"> наклон наоборот</label>
     <label class="chk"><input type="checkbox" id="rotOn" checked> камера крутится с лодкой (нос всегда вверх)</label>
     <label class="chk"><input type="checkbox" id="dbgOn"> показывать цифры гребка и стрелки течения</label>
@@ -630,7 +634,7 @@ const SIM = {};
     ['ARCQ', 0.7, 0.3, 1.5, 'усилие', 'как быстро сила растёт по дуге'],
     ['TBE0', 0.25, 0, 1, 'усилие', 'физический момент лёгкого гребка (доля)'],
     // the turning strokes
-    ['KW', 161, 80, 320, 'широкий', 'сила разворота широким'],
+    ['KW', 140, 80, 320, 'широкий', 'сила разворота широким'],
     ['SWEEPF', 0.75, 0, 1, 'широкий', 'сколько тяги вперёд широкий отдаёт развороту'],
     ['WCARVE', 0.7, 0, 1, 'широкий', 'после широкого лодка режет дугу, а не скользит боком'],
     ['SW2', 0.3, 0, 1, 'широкий', 'вторая половина полного круга (к корме), доля'],
@@ -654,16 +658,26 @@ const SIM = {};
     ['LEANCARVE', 0.6, 0, 1, 'крен', 'крен внутрь поворота на ходу: лодка режет дугу'],
     ['AGAINST', 0.8, 0, 3, 'крен', 'крен против кручения гасит его (добавка)'],
     ['CATCH', 0.8, 0, 3, 'крен', 'крен на сторону сноса (вверх по течению на улове): кант цепляет — лодку качает и тормозит'],
-    ['CDLW', 1.0, 0.3, 3, 'свеча', 'с какой скорости вращения встаёт свеча (рад/с)'],
-    ['CDLS', 0.4, 0.2, 1.5, 'свеча', 'свеча только при развороте, а не на дуге: корма скользит вбок быстрее (доля от хода)'],
-    ['CDLIN', 9, 1, 12, 'свеча', 'как быстро тонет корма (1/с)'],
-    ['CDLD', 0.3, 0, 0.98, 'свеча', 'насколько свеча снимает гашение вращения'],
+    ['CDLW', 0.6, 0.3, 3, 'свеча', 'с какой скорости вращения встаёт свеча (рад/с)'],
+    ['CDLS', 0.25, 0.2, 1.5, 'свеча', 'свеча только при развороте, а не на дуге: корма скользит вбок быстрее (доля от хода)'],
+    ['CDLIN', 12, 1, 20, 'свеча', 'как быстро тонет корма (1/с)'],
+    ['CDLD', 0.15, 0, 0.98, 'свеча', 'насколько свеча снимает гашение вращения'],
     ['CDLV', 2.6, 0, 6, 'свеча', 'как быстро на свече гасится ход (1/с)'],
     ['CDLK', 0.5, 0, 1, 'свеча', 'сколько хода уходит в кручение (рад на м/с)'],
-    ['CDLT', 0.4, 0, 1.5, 'свеча', 'на свече нос над водой: гребок крутит сильнее (доля)'],
-    ['CDLX', 14, 1, 30, 'свеча', 'выровнял лодку — кант снят: как быстро кончается свободное кручение (1/с)'],
-    ['CDLC', 1.5, 0, 4, 'свеча', 'выровнял лодку — нос падает в воду и ловит кручение (добавка гашения)'],
-    ['JUMP', 0.5, 0, 2, 'свеча', 'выпрыгивание: прибавка скорости от гребка после свечи, м/с'],
+    ['CDLT', 1.6, 0, 3, 'свеча', 'на свече нос над водой: гребок крутит сильнее (доля)'],
+    ['CDLX', 22, 1, 40, 'свеча', 'выровнял лодку — кант снят: как быстро кончается свободное кручение (1/с)'],
+    ['CDLC', 3.5, 0, 4, 'свеча', 'выровнял лодку — нос падает в воду и ловит кручение (добавка гашения)'],
+    ['JUMP', 0.7, 0, 2, 'свеча', 'выпрыгивание: прибавка скорости от гребка после свечи (в момент падения носа), м/с'],
+    ['CDL0', 0.3, 0, 1, 'свеча', 'глубина свечи: база'],
+    ['CDLE', 0.45, 0, 1.5, 'свеча', 'глубина свечи: от силы широкого'],
+    ['CDLSP', 0.08, 0, 0.4, 'свеча', 'глубина свечи: от скорости хода (на м/с сверх 2)'],
+    ['CDLEB', 0.30, 0, 1, 'свеча', 'глубина свечи: на струе (суводь) корму топит течение'],
+    ['CDLQ', 2.0, 0, 6, 'свеча', 'на струе течение докручивает свечу (рад/с²)'],
+    ['CDLF', 0.7, 0, 3, 'свеча', 'как быстро «кончается» широкий для свечи (1/с)'],
+    ['CDLR', 0.25, 0, 1, 'свеча', 'на свече лодка дольше остаётся «отпущенной» (кант держит кручение)'],
+    ['EDGEST', 0.75, 0, 2, 'крен', 'кант на ходу заворачивает лодку в сторону крена (рад/с²)'],
+    ['HOLEOK', 0.3, 0, 1, 'крен', 'бочка: крен вниз по течению — держит, не переворачивает (множитель)'],
+    ['HOLEBAD', 2.6, 1, 6, 'крен', 'бочка: крен вверх по течению — кант цепляет, переворот быстрее (множитель)'],
   ];
   const P = {};
   for (const p of PARAMS) P[p[0]] = p[1];
@@ -724,18 +738,26 @@ const SIM = {};
   const TOUCHPTS = [];
   for (const u of [0.85, 0.42, 0, -0.42, -0.85]) { const h = hw(u); TOUCHPTS.push([u, h], [u, -h]); }
 
-  // the paddler's head (what a gate counts): over the hips, out to the low side with the lean, forward/back with the stroke,
-  // back on a candle, thrown forward in the jump out of it. b.headU / b.headV in the boat frame (smoothed), b.hx / b.hy in the world.
+  // the paddler's head (what a gate counts), as in the photos of real runs: the lean takes it out to the low side and back
+  // (a downstream gate «на голову»); a wide's catch reaches to the bow and puts the head in front (that is how it goes into an
+  // upstream gate «на недоезде»); a forward stroke leans forward at the catch; a stern stroke turns the body back to its blade;
+  // on a candle the paddler sits far back; the jump out of it throws him forward.
+  // b.headU / b.headV in the boat frame (smoothed), b.hx / b.hy in the world.
   const HEAD_R = 0.11;
   function updateHead(b, dt) {
-    const c = b.ctrl;
-    let tu = 0.08, tv = 0.34 * (b.lean || 0);
+    const c = b.ctrl, ln = b.lean || 0;
+    let tu = 0.08 - 0.15 * Math.abs(ln), tv = 0.30 * ln;
     if (c && c.planted && !b.cap) {
+      const kind = c.kind || c.input, side = c.side, rel = c.rel || 0, bu = c.bu;
       if (c.rudder) tu -= 0.06;
-      else if (!c.brace) tu += 0.10 * Math.max(-1, Math.min(1, c.bu / 1.2));
-      tv += 0.05 * c.side;
+      else if (c.brace) tv += 0.06 * side;
+      else if (kind === 'stern' || ((c.lu || 0) > 0.05 && rel > 0.15)) { tu -= 0.10; tv += 0.08 * side; }
+      else if (kind === 'draw' || c.draw) { tu += 0.12; tv += 0.08 * side; }
+      else if (kind === 'wide' || kind === 'sweep2' || rel > 0.3) { const k = Math.max(0, Math.min(1, bu / 1.25)); tu += 0.28 * k; tv += 0.10 * side * k; }
+      else tu += 0.15 * Math.max(-1, Math.min(1, bu / 1.2));
+      tv += 0.04 * side;
     }
-    tu += -0.25 * (b.cdl || 0) + 0.30 * (b.jumpA || 0);
+    tu += -0.45 * (b.cdl || 0) + 0.35 * (b.jumpA || 0);
     const k = Math.min(1, dt * 10);
     b.headU = (b.headU === undefined ? tu : b.headU + (tu - b.headU) * k);
     b.headV = (b.headV === undefined ? tv : b.headV + (tv - b.headV) * k);
@@ -1001,8 +1023,10 @@ const SIM = {};
       let a;
       if (isDraw) a = v3.norm(v3.sub([0.62, (v - 0.38) * s, 1.05], B)); // bow draw: upright paddle, top hand high above the blade
       else {
-        // forward stroke: the top hand stays over the middle of the boat in front of the face, the shaft nearly upright
-        const aF = v3.norm([0.36 + 0.10 * u - u, -v * s, 1.05]);
+        // forward stroke: the top hand stays over the middle of the boat in front of the face, the shaft nearly upright;
+        // the stroke out of a candle is a vertical one, the top hand high above the head (it pushes the boat out of the gate)
+        const kv = Math.max(b.jumpA || 0, b.popT > 0 ? 1 : 0);
+        const aF = v3.norm([0.36 + 0.10 * u - u, -v * s * (1 - 0.4 * kv), 1.05 + 0.9 * kv]);
         const T = stern ? [0.08, -0.32 * s, 0.50] : [0.32, -0.16 * s, 0.52];
         const aS = v3.norm(v3.sub(T, B));                                // sweeps: a low shaft to the front of the body
         a = v3.norm(v3.add(v3.mul(aF, 1 - kS), v3.mul(aS, kS)));
@@ -1019,6 +1043,14 @@ const SIM = {};
         lean = 0.15 * sat((u + 0.2) / 0.82) * (1 - 0.5 * kS);
       }
       k = 26; mode = isDraw ? 'draw' : 'stroke';
+    } else if ((b.cdl || 0) > 0.15 && b.cap === 0) {
+      // on a candle, waiting for the boat to come round (photo: the paddler sits back, the paddle up out of the water): the low
+      // blade out over the water on the low side, ready for the vertical stroke that ends it; the shaft up over the other side
+      const n = Math.sign(b.lean || 0) || -(lastSide || 1);
+      const B = [0.18, 0.62 * n, 0.40], a = v3.norm([-0.25, -0.75 * n, 1.0]), U = v3.add(B, v3.mul(a, 1.54));
+      const wv = v3.norm(v3.cross(a, [0, 0, 1])), wvU = rotAround(wv, a, -0.785 * n);
+      if (n > 0) { tR = B; tL = U; wvR = wv; wvL = wvU; } else { tL = B; tR = U; wvL = wv; wvR = wvU; }
+      yaw = n * 0.22; lean = -0.05; k = 12; mode = 'wait';
     } else {
       // between strokes: the paddle held high, set up for the next stroke on the other side (a paddle held flat across is 2 m:
       // wider than a gate). The low blade forward just over the water, the top hand in front of the face. Gliding past a pole
@@ -1106,6 +1138,9 @@ const SIM = {};
     }
     const wW = sAW / LATI;                                 // how fast the water along the hull turns (rad/s)
     b.wW = wW;
+    // the current swings the bow downstream hard (peel-out); an eddy turns the bow upstream only gently
+    const kDn = 0.5 + 0.5 * Math.tanh(-wW * fx * 4);
+    const wWe = wW * lerp(P.KUP, P.KDN, kDn);
 
     // the paddle (sim/paddle.js): strokes and holds put their forces on the hull
     const bk = BK;
@@ -1123,7 +1158,7 @@ const SIM = {};
     // after a sweep the edged hull spins on (glides) until a new blade is planted, which catches the turn
     // leveled out of a candle: the hull is flat again, the bow drops and catches the spin (the release is over)
     const leveled = !b.leanIn && (b.cdl || 0) > 0.1;
-    b.rel += (relT - b.rel) * Math.min(1, dt * (relT > b.rel ? 25 : c && c.planted ? 9 : leveled ? P.CDLX : P.RELD));
+    b.rel += (relT - b.rel) * Math.min(1, dt * (relT > b.rel ? 25 : c && c.planted ? 9 : leveled ? P.CDLX : P.RELD * (1 - P.CDLR * (b.cdl || 0))));
     // the candle (свеча): leaning toward the spin with no blade in the water on that side sinks the stern and lifts the bow.
     // The boat pivots on its tail almost on the spot: its run bleeds off into the spin, and the spin dies slowly while the lean holds.
     // Level the boat and the bow drops: the spin stops; a forward stroke right then pops the boat forward out of the gate.
@@ -1132,22 +1167,38 @@ const SIM = {};
     // a blade on the low side props the boat up: no candle while it works, nor for the spin it started (the last stroke's side)
     if (c && c.planted) { b.lastSide = c.side; b.lastSideT = 0; } else b.lastSideT = (b.lastSideT || 0) + dt;
     const bladeLow = (c && c.planted && c.side === leanSide) || (b.lastSide === leanSide && b.lastSideT < 1.5);
+    // how hard the last sweep was (its effort), remembered a little while: a sharp wide sinks the stern deeper
+    if (c && c.planted && !c.draw && !c.brace && !c.rudder && (c.rel || 0) > 0.3 && !((c.lu || 0) > 0.05)) b.swE = Math.max(b.swE || 0, (c.eff || 0) * c.rel);
+    else b.swE = (b.swE || 0) * Math.exp(-dt * P.CDLF);
+    // the water turning the hull the same way as it spins (an eddy line): the current loads the tail too
+    const eddyL = clamp(wWe * spinSide / 1.2, 0, 1);
     // it takes the paddler's own spin (a sweep released the hull): an eddy line turning a flat boat only makes it carve
     const cdlOn = !capsized && leanSide !== 0 && leanSide === spinSide && Math.abs(b.w) > P.CDLW && !bladeLow && sternSlide > P.CDLS * Math.max(0.5, urAbs) && (b.rel > 0.3 || b.cdl > 0.3);
     b.cdl = b.cdl || 0;
-    b.cdl += ((cdlOn ? 1 : 0) - b.cdl) * Math.min(1, dt * (cdlOn ? P.CDLIN : leanSide === 0 ? 7 : 3));
+    // how deep: the sweep's effort, the run left, the eddy line. It fades as the energy is spent: a weak wide makes a shallow
+    // candle that turns ~90 deg, a sharp one at speed a deep one to ~160 deg
+    const rs0 = Math.hypot(b.vx - wcx, b.vy - wcy);
+    const depthT = clamp(P.CDL0 + P.CDLE * Math.min(1.2, b.swE || 0) + P.CDLSP * (rs0 - 2) + P.CDLEB * eddyL, 0.25, 1);
+    b.cdlT = depthT;
+    b.cdl += ((cdlOn ? depthT : 0) - b.cdl) * Math.min(1, dt * (cdlOn ? P.CDLIN : leanSide === 0 ? 7 : 3));
     if (b.cdl > 0.02) {
       const rvx = b.vx - wcx, rvy = b.vy - wcy, rs = Math.hypot(rvx, rvy);
       const bleed = P.CDLV * b.cdl;                        // the run bleeds off (1/s) ...
       Fx -= P.MF * bleed * rvx; Fy -= P.MF * bleed * rvy;
       T += P.I * P.CDLK * bleed * rs * spinSide;           // ... into the spin
+      T += P.I * P.CDLQ * b.cdl * eddyL * spinSide;        // the current pushing the sunk tail round
     }
     b.cdlMax = Math.max(b.cdlMax || 0, b.cdl);
-    if (b.cdl < 0.25 && b.cdlMax > 0.6) { b.popT = 0.7; b.popE = b.cdlMax; b.cdlMax = 0; }
+    if (b.cdl < 0.25 && b.cdlMax > 0.5) { b.popT = 0.7; b.popE = 0.5 + 0.5 * b.cdlMax; b.cdlMax = 0; }
     if (b.popT > 0) {
       b.popT -= dt;
-      // a forward stroke now: the bow slaps down and the boat jumps out (the paddler throws himself forward)
-      if (c && c.planted && !c.rudder && !c.brace && (c.lu || 0) < -1.2 && (c.rel || 0) < 0.3 && !c.draw) { b.jumpT = 0.28; b.jumpE = b.popE; b.popT = 0; }
+      // a forward stroke now: the bow slaps down and the boat jumps out (the paddler throws himself forward). Timing: the stroke
+      // caught as the bow drops (within 0.25 s) gives the full pop; later it fades to a third
+      if (c && c.planted && !c.rudder && !c.brace && (c.lu || 0) < -1.2 && (c.rel || 0) < 0.3 && !c.draw) {
+        const late = 0.7 - b.popT;
+        b.jumpQ = late < 0.25 ? 1 : Math.max(0.3, 1 - (late - 0.25) * 1.6);
+        b.jumpT = 0.28; b.jumpE = b.popE * b.jumpQ; b.popT = 0;
+      }
     }
     if (b.jumpT > 0) {
       b.jumpT -= dt;
@@ -1155,14 +1206,13 @@ const SIM = {};
       Fx += fj * fx; Fy += fj * fy;
     }
     b.jumpA = Math.max(0, (b.jumpA || 0) - dt * 2.2); if (b.jumpT > 0) b.jumpA = 1;
+    // an edged hull on the move curves gently toward its low side (a slalom hull carves on its chine)
+    if (!capsized && b.cdl < 0.2 && ur > 0.5) T += P.I * P.EDGEST * (b.lean || 0) * clamp((ur - 0.5) / 2.5, 0, 1);
     // leaning out of the turn catches the edge: the turn dies faster
     const against = leanSide !== 0 && leanSide === -spinSide && Math.abs(b.w) > 0.5;
     // rotation: follows the water's own turning along the hull (eddy lines, holes), the moving hull tracks (keel)
     const kFree = (1 - P.REL * b.rel) * (leveled ? 1 + P.CDLC * b.cdl : 1 - P.CDLD * b.cdl) * (against ? 1 + P.AGAINST : 1);
-    // the current swings the bow downstream hard (peel-out); an eddy turns the bow upstream only gently
-    const kDn = 0.5 + 0.5 * Math.tanh(-wW * fx * 4);
-    const wWe = wW * lerp(P.KUP, P.KDN, kDn);
-    T -= P.I * ((b.w - wWe) * P.TAU0 + b.w * P.TAU1 * Math.min(P.URK, Math.abs(ur))) * kFree;
+    T -= P.I * ((b.w - wWe) * P.TAU0 + b.w * P.TAU1 * Math.min(P.URK, Math.abs(ur)) * (1 - b.cdl)) * kFree;   // no keel with the tail sunk
     // hole retention + capsize
     if (!capsized) {
       const wl = Math.hypot(wcx, wcy) || 1;
@@ -1175,6 +1225,8 @@ const SIM = {};
         b.brace = c.side === dsSide ? 1 : -1;
         kHole = b.brace > 0 ? 0.25 : 1.5;
       }
+      // the lean: downstream (the upstream edge up) the hole holds you but does not roll you; upstream its water catches the edge
+      if (leanS !== 0) { const dsS = Math.sin(b.th) < 0 ? 1 : -1; kHole *= leanS === dsS ? P.HOLEOK : P.HOLEBAD; }
       if (b.inHole > 0.45 && sideways > 0.55 && sg < 1.4) b.holeT += dt * kHole; else b.holeT = Math.max(0, b.holeT - dt * 1.5);
       if (b.holeT > 3.2) { b.cap = 2.5; b.capT = 0; b.holeT = 0; b.ctrl = null; ev('capsize'); }
     } else {
@@ -1921,7 +1973,7 @@ void main(){
   float prev = mix(stat * 0.3, texture2D(uPrev, ouv).r, inside);
   float calm = A.r, hole = A.b;
   float life = mix(3.2, 8.0, calm) * (1.0 - 0.5 * smoothstep(0.2, 0.8, hole));
-  float d = prev * (1.0 - uDt / life) - uDt * 0.012;
+  float d = prev * (1.0 - uDt / life) - uDt * 0.012 - uDt * 0.5 * smoothstep(0.4, 1.0, prev) * (1.0 - smoothstep(0.6, 0.92, hole));
   // sources: patchy and flickering, like breaking crests and a tumbling roller
   float n1 = texture2D(uNoise, w * vec2(0.21, 0.15) + vec2(uTime * 0.11, -uTime * 0.19)).r;
   float n2 = texture2D(uNoise, w * 0.62 + vec2(-uTime * 0.29, uTime * 0.16)).b;
@@ -2025,7 +2077,8 @@ void main(){
   float fres = 0.03 + 0.97 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   vec3 sky = mix(vec3(0.50, 0.56, 0.62), vec3(0.80, 0.81, 0.80), pow(1.0 - clamp(Rf.z, 0.0, 1.0), 1.6));
   // body: murky olive-brown Vltava; aerated water milky, tongues and eddies dark and smooth
-  float aer = clamp(turb * 0.42 + hole * 0.35 + wave * 0.35 + boilK * 0.5, 0.0, 1.0);
+  float live0 = uFoamOn > 0.5 ? texture2D(uFoam, (w - uFWin.xy) / uFWin.zw).r : foamS * 0.55;
+  float aer = clamp(turb * 0.42 + hole * 0.35 + wave * 0.35 + boilK * 0.5 + live0 * 0.45, 0.0, 1.0);
   vec3 body = mix(vec3(0.315, 0.305, 0.228), vec3(0.47, 0.455, 0.36), aer * 0.75);
   body = mix(body, vec3(0.17, 0.185, 0.135), glassy * 0.9);
   body = mix(body, vec3(0.235, 0.232, 0.172), calm * 0.7);
@@ -2055,20 +2108,20 @@ void main(){
   float lace = Sn.g * 0.34 + Sn.r * 0.30 + M.r * 0.22 + L.r * 0.14;
   float thr = 1.0 - clamp(dens, 0.0, 1.4) * 0.72;
   float fm = smoothstep(thr - 0.07, thr + 0.09, lace);
-  float sheet = smoothstep(0.95, 1.3, dens) * (0.35 + 0.65 * hr);
+  float sheet = smoothstep(0.95, 1.3, dens) * (0.12 + 0.88 * hr);
   fm = max(fm, sheet * (0.80 + 0.20 * Sn.b));
   fm *= 1.0 - 0.4 * smoothstep(0.62, 0.86, Sn.a) * (1.0 - sheet);
   float fl = clamp(0.30 + 0.85 * diff, 0.0, 1.0);
   if (hr > 0.02) {
-    vec2 rq = q * 1.1 + vec2(0.0, T * 0.30);
+    vec2 rq = q * 0.85 + vec2(0.0, T * 0.45);
     float l0 = nz(rq * 0.55).r * 0.55 + nz(rq * 1.45).b * 0.45;
     float lx = nz((rq + vec2(0.05, 0.0)) * 0.55).r * 0.55 + nz((rq + vec2(0.05, 0.0)) * 1.45).b * 0.45;
     float ly = nz((rq + vec2(0.0, 0.05)) * 0.55).r * 0.55 + nz((rq + vec2(0.0, 0.05)) * 1.45).b * 0.45;
     vec3 ln = normalize(vec3(-(lx - l0) / 0.05 * 0.32 - slope.x * 0.6, -(ly - l0) / 0.05 * 0.32 - slope.y * 0.6, 1.0));
     float rl = clamp(0.40 + 0.75 * max(dot(ln, Ld), 0.0), 0.0, 1.05);
-    float crev = smoothstep(0.42, 0.22, l0) * (1.0 - 0.5 * hr);
-    fl = mix(fl, rl * (0.86 + 0.2 * l0), hr);
-    fm = mix(fm, max(fm, smoothstep(0.15, 0.45, l0 + hr * 0.5)) * (1.0 - 0.55 * crev), hr);
+    float crev = smoothstep(0.50, 0.27, l0) * (1.0 - 0.3 * hr);
+    fl = mix(fl, rl * (0.80 + 0.3 * l0), hr);
+    fm = mix(fm, max(fm, smoothstep(0.15, 0.45, l0 + hr * 0.5)) * (1.0 - 0.78 * crev), hr);
   }
   vec3 foamC = mix(vec3(0.58, 0.565, 0.49), vec3(0.95, 0.925, 0.86), fl);
   foamC *= 0.95 + 0.08 * (Sn.b - 0.5) * (1.0 - hr);
@@ -2483,13 +2536,14 @@ void main(){
   const { SUN, LIGHT, V } = GFX;
   let ctx = null;
   // ---------- boat, paddler, paddle ----------
-  // in local drawing coords: x = right, y = -forward (m); off(u) -> [dx, dy] moves each station (a shadow, a lifted bow)
-  function hullPath(sx, off) {
-    sx = sx || 1;
+  // in local drawing coords: x = right, y = -forward (m); off(u) -> [dx, dy] moves each station (a shadow, a lifted bow);
+  // sw(u) widens it (a raised bow is nearer the camera); u0 cuts it straight across (the waterline when the stern is under)
+  function hullPath(sx, off, u0, sw) {
+    sx = sx || 1; u0 = u0 === undefined ? -1.75 : Math.max(-1.75, u0);
     ctx.beginPath();
-    const N = 26;
-    for (let i = 0; i <= N; i++) { const u = 1.75 - 3.5 * i / N, o = off ? off(u) : Z0; ctx.lineTo(S.hw(u) * sx + o[0], -u + o[1]); }
-    for (let i = N; i >= 0; i--) { const u = 1.75 - 3.5 * i / N, o = off ? off(u) : Z0; ctx.lineTo(-S.hw(u) * sx + o[0], -u + o[1]); }
+    const N = 26, U = i => 1.75 - (1.75 - u0) * i / N;
+    for (let i = 0; i <= N; i++) { const u = U(i), o = off ? off(u) : Z0, w = S.hw(u) * sx * (sw ? sw(u) : 1); ctx.lineTo(w + o[0], -u + o[1]); }
+    for (let i = N; i >= 0; i--) { const u = U(i), o = off ? off(u) : Z0, w = S.hw(u) * sx * (sw ? sw(u) : 1); ctx.lineTo(-w + o[0], -u + o[1]); }
     ctx.closePath();
   }
   const Z0 = [0, 0];
@@ -2503,16 +2557,28 @@ void main(){
     const capsized = b.cap > 0;
     const roll = capsized ? Math.min(1, b.capT / 0.45) * (b.cap < 0.6 ? b.cap / 0.6 : 1) : 0;   // 0 upright -> 1 upside down
     // on its edge (+ right side down: the deck slides toward the low side, the high side shows the hull) with the catch's wobble;
-    // the candle: the bow up (anim.bowZ, m) with a longer shadow, the stern under
-    const e = capsized ? 0 : S.clamp((b.edge || 0) + (an.wob || 0), -1.3, 1.3), bowZ = capsized ? 0 : (an.bowZ || 0), cdl = capsized ? 0 : (b.cdl || 0);
-    const zAt = u => u > -0.3 ? bowZ * (u + 0.3) / 2.05 : 0;
-    const bowOff = bowZ > 0.01 ? (u => lift(zAt(u))) : null;
+    // the candle is drawn from anim.cand (see below)
+    const e = capsized ? 0 : S.clamp((b.edge || 0) + (an.wob || 0), -1.3, 1.3);
+    // the candle (an.cand, eased 0..1): the hull pitches about the cockpit, the deck height zD(u) goes from ~15 cm flat to the bow
+    // ~0.8 m up and the stern ~0.9 m down; the waterline uw moves forward to the cockpit: the rear half is under water
+    const k = capsized ? 0 : (an.cand || 0), kk = k * k * (3 - 2 * k);
+    const zD = u => (1 - k) * 0.15 + k * 0.5 * (u - 0.1);
+    const uw = k > 0.02 ? Math.max(-1.75, 0.1 - 0.3 * (1 - k) / k) : -1.75, under = uw > -1.7;
+    const bowOff = k > 0.02 ? (u => lift(Math.max(0, zD(u)) * 1.6)) : null;
+    const bowSw = k > 0.02 ? (u => 1 + 0.45 * Math.max(0, zD(u) - 0.15)) : null;   // nearer the camera: a little bigger
     ctx.save();
     ctx.translate(b.x, b.y); ctx.rotate(th);
     // ---- shadow of the whole boat+paddler on the water
     {
       ctx.fillStyle = 'rgba(0,8,6,.30)';
-      hullPath(1, u => shd(0.12 * (u < 0 ? 1 - cdl * Math.min(1, -u / 1.2) : 1) + zAt(u))); ctx.fill();
+      if (k > 0.02) {
+        // the raised bow throws its shadow off to the side (world sun, plus a sideways nudge so it never hides under the hull)
+        const sl = toL(SUN[0], SUN[1]), side = Math.abs(sl[0]) > 0.12 ? Math.sign(sl[0]) : 1;
+        const so = u => { const z = Math.max(0.02, zD(u)), q = shd(z + 0.05); return [q[0] + side * 0.32 * Math.max(0, z - 0.15), q[1]]; };
+        ctx.fillStyle = `rgba(0,8,6,${0.30 + 0.18 * kk})`; hullPath(1, so, uw, bowSw); ctx.fill();
+        ctx.fillStyle = 'rgba(0,8,6,.14)'; hullPath(1.3, u => { const q = so(u); return [q[0] * 1.06, q[1]]; }, uw, bowSw); ctx.fill(); ctx.fillStyle = 'rgba(0,8,6,.30)';
+      }
+      else { hullPath(1, u => shd(0.12)); ctx.fill(); }
       if (!capsized) {
         const s2 = shd(0.75); ctx.beginPath(); ctx.ellipse(s2[0] + 0, s2[1] + 0.05, 0.3, 0.2, 0, 0, 6.2832); ctx.fill();
         // paddle shadow
@@ -2537,6 +2603,23 @@ void main(){
       ctx.fillStyle = `rgba(236,238,232,${0.5 * k})`;
       for (let i = 0; i < 5; i++) { const ph = t * 6 + i * 1.3; ctx.beginPath(); ctx.arc(Math.sin(ph) * 0.05, -1.72 - 0.03 * Math.cos(ph * 1.7), 0.025, 0, 6.2832); ctx.fill(); }
     }
+    // ---- the stern under water: a dark shape seen through the surface, bent at the waterline; the water churning over it
+    if (under) {
+      ctx.save(); ctx.beginPath(); ctx.rect(-3, -uw, 6, 4); ctx.clip();
+      ctx.fillStyle = `rgba(4,13,12,${0.42 * kk})`; hullPath(1.02, u => lift(Math.min(0, zD(u)) * 0.9)); ctx.fill();
+      ctx.strokeStyle = `rgba(200,220,214,${0.16 * kk})`; ctx.lineWidth = 0.03; ctx.stroke();
+      ctx.restore();
+      const spin = Math.sign(b.w || 1), wa = Math.min(1, Math.abs(b.w) / 2.5);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {                        // the tail sweeping through the water: foam arcs behind it
+        const r = 0.75 + i * 0.32, a0 = Math.PI / 2 + spin * (0.12 + i * 0.05), span = (0.55 + 0.35 * wa) * (1 - i * 0.12);
+        ctx.strokeStyle = `rgba(240,242,236,${(0.62 - i * 0.12) * kk * (0.5 + 0.5 * wa)})`; ctx.lineWidth = 0.09 - i * 0.015;
+        ctx.beginPath(); ctx.arc(0, 0.1, r, a0, a0 + spin * span, spin < 0); ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(242,244,238,${0.75 * kk})`;
+      for (let i = 0; i < 14; i++) { const ph = t * 5 + i * 2.1, rr = 0.45 + 1.05 * ((i * 37) % 10) / 10, an2 = Math.PI / 2 + Math.sin(ph * 0.7 + i) * 0.9;
+        ctx.beginPath(); ctx.arc(Math.cos(an2) * rr, 0.1 + Math.sin(an2) * rr * Math.max(0.3, (1.75 + uw) / 1.75), 0.035 + 0.035 * ((i * 13) % 3), 0, 6.2832); ctx.fill(); }
+    }
     // ---- hull
     const L = LIGHT, lp = toL(L[0], L[1]);                 // light direction in local coords
     if (roll > 0.5) {
@@ -2545,13 +2628,15 @@ void main(){
       ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 0.025; ctx.beginPath(); ctx.moveTo(0, -1.7); ctx.lineTo(0, 1.7); ctx.stroke(); ctx.restore();
     } else {
       const sq = 1 - roll * 0.8;
-      ctx.save(); ctx.scale(sq, 1);
-      hullPath(1, bowOff); ctx.fillStyle = '#0d3f55'; ctx.fill();         // hull side colour seen at the edges
+      ctx.save();
+      if (under) { ctx.beginPath(); ctx.rect(-3, -4, 6, 4 - uw); ctx.clip(); }   // only what is above the water
+      ctx.scale(sq, 1);
+      hullPath(1, bowOff, undefined, bowSw); ctx.fillStyle = '#0d3f55'; ctx.fill();         // hull side colour seen at the edges
       ctx.translate(0.07 * e, 0); ctx.scale(1 - 0.06 * Math.abs(e), 1);   // the deck on its edge
       const dg = ctx.createLinearGradient(-0.3, 0, 0.3, 0);
       dg.addColorStop(0, lp[0] > 0 ? '#c9cbc6' : '#f6f5f0'); dg.addColorStop(0.5, '#ecebe5'); dg.addColorStop(1, lp[0] > 0 ? '#f6f5f0' : '#c9cbc6');
-      hullPath(0.9, bowOff); ctx.fillStyle = dg; ctx.fill();        // deck
-      ctx.save(); hullPath(0.9, bowOff); ctx.clip();
+      hullPath(0.9, bowOff, undefined, bowSw); ctx.fillStyle = dg; ctx.fill();        // deck
+      ctx.save(); hullPath(0.9, bowOff, undefined, bowSw); ctx.clip();
       // deck shading by half (ridge along the centre line)
       const litR = 0.5 + 0.5 * Math.max(-1, Math.min(1, -lp[0])), litL = 1 - litR;
       ctx.fillStyle = `rgba(30,40,50,${0.05 + 0.16 * litL})`; ctx.fillRect(0, -2, 0.4, 4);
@@ -2561,10 +2646,16 @@ void main(){
       ctx.fillStyle = '#1590a8'; ctx.beginPath(); ctx.moveTo(-0.4, -0.9); ctx.quadraticCurveTo(0, -0.62, 0.4, -1.25); ctx.lineTo(0.4, -1.05); ctx.quadraticCurveTo(0, -0.45, -0.4, -0.72); ctx.fill();
       ctx.fillStyle = '#f26a1b'; ctx.fillRect(-0.4, -1.42, 0.8, 0.05);
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(-0.035 + lp[0] * -0.02, -1.7, 0.03, 1.2); ctx.fillRect(-0.035, 0.6, 0.03, 1.1);
+      if (k > 0.05) {                                      // the raised bow catches the light; the deck near the water is wet
+        const gb = ctx.createLinearGradient(0, -1.8, 0, -uw); gb.addColorStop(0, `rgba(255,255,250,${0.30 * kk})`); gb.addColorStop(0.6, 'rgba(255,255,250,0)');
+        gb.addColorStop(0.85, 'rgba(20,40,40,0)'); gb.addColorStop(1, `rgba(20,40,40,${0.45 * kk})`); ctx.fillStyle = gb; ctx.fillRect(-0.5, -1.9, 1, 1.9 - uw);
+      }
       ctx.restore();
       ctx.restore();
-      ctx.save(); ctx.scale(sq, 1);
-      hullPath(1, bowOff); ctx.strokeStyle = 'rgba(6,14,18,.9)'; ctx.lineWidth = 0.03; ctx.stroke();
+      ctx.save();
+      if (under) { ctx.beginPath(); ctx.rect(-3, -4, 6, 4 - uw); ctx.clip(); }
+      ctx.scale(sq, 1);
+      hullPath(1, bowOff, undefined, bowSw); ctx.strokeStyle = 'rgba(6,14,18,.9)'; ctx.lineWidth = 0.03; ctx.stroke();
       // the low edge in the water
       if (Math.abs(e) > 0.15) {
         const sd = Math.sign(e); ctx.strokeStyle = `rgba(236,240,236,${Math.min(0.75, Math.abs(e) * 0.6)})`; ctx.lineWidth = 0.035; ctx.lineCap = 'round'; ctx.beginPath();
@@ -2597,16 +2688,35 @@ void main(){
       for (let k = 0; k < 10; k++) { const a = k * 0.63 + t * 2; ctx.beginPath(); ctx.arc(Math.cos(a) * 0.55, Math.sin(a) * 1.4, 0.05, 0, 6.2832); ctx.fill(); }
       ctx.restore(); return;
     }
-    // the candle: a ring of foam around the sunk stern
-    if (cdl > 0.05) {
-      for (let k = 0; k < 2; k++) { const r = 0.32 + 0.12 * k + 0.05 * Math.sin(t * 9 + k * 2); ctx.strokeStyle = `rgba(240,242,236,${0.55 * cdl * (1 - 0.4 * k)})`; ctx.lineWidth = 0.05 - 0.015 * k;
-        ctx.beginPath(); ctx.ellipse(0, 1.35, r, r * 1.25, 0, 0, 6.2832); ctx.stroke(); }
+    // in a hole: the white water piles over the deck, the boat sits buried in it to the cockpit
+    const ih = capsized ? 0 : S.clamp(((b.inHole || 0) - 0.25) / 0.5, 0, 1);
+    if (ih > 0.02) {
+      ctx.fillStyle = `rgba(238,238,230,${0.82 * ih})`;
+      for (let i = 0; i < 16; i++) { const u = -1.7 + 3.4 * ((i * 7) % 16) / 15, ph = t * (3 + (i % 4)) + i * 1.9;
+        if (Math.abs(u) < 0.45) continue;
+        const r = 0.12 + 0.08 * (0.5 + 0.5 * Math.sin(ph)), vv = (S.hw(u) + 0.05) * Math.sin(ph * 0.7 + i);
+        ctx.beginPath(); ctx.arc(vv, -u + 0.06 * Math.cos(ph), r, 0, 6.2832); ctx.fill(); }
+      ctx.strokeStyle = `rgba(245,245,238,${0.7 * ih})`; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.ellipse(0, 0, 0.34, 0.52, 0, 0, 6.2832); ctx.stroke();
+    }
+    // the candle: white water where the deck goes under (across the boat at the waterline, piled up at the sides)
+    if (under) {
+      const hw0 = S.hw(uw) + 0.06, wl = 0.08 + 0.04 * Math.sin(t * 7);
+      ctx.fillStyle = `rgba(244,245,240,${0.9 * kk})`;
+      ctx.beginPath(); ctx.ellipse(0, -uw + 0.04, hw0 * 1.35 + 0.08, wl + 0.06, 0, 0, 6.2832); ctx.fill();
+      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sd * (hw0 + 0.1), -uw + 0.12, 0.16, 0.24, 0, 0, 6.2832); ctx.fill(); }
+      ctx.fillStyle = `rgba(250,250,246,${0.85 * kk})`;
+      for (let i = 0; i < 8; i++) { const x = (i / 7 - 0.5) * 2 * (hw0 * 1.5 + 0.1), ph = t * 9 + i * 1.7; ctx.beginPath(); ctx.arc(x, -uw - 0.06 + 0.05 * Math.sin(ph), 0.04 + 0.02 * Math.cos(ph), 0, 6.2832); ctx.fill(); }
     }
     // ---- cockpit + spray deck
     ctx.save(); ctx.scale(1 - roll * 0.8, 1); ctx.translate(0.08 * e, 0);
     ctx.fillStyle = '#121416'; ctx.beginPath(); ctx.ellipse(0, -0.02, 0.235, 0.43, 0, 0, 6.2832); ctx.fill();
     ctx.fillStyle = '#1d2124'; ctx.beginPath(); ctx.ellipse(0, -0.02, 0.205, 0.39, 0, 0, 6.2832); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.ellipse(-lp[0] * 0.04, -0.06, 0.15, 0.3, 0, 3.4, 5.6); ctx.stroke();
+    if (k > 0.35) {                                        // sitting in the water to the waist: the water over the spray deck
+      const kw = Math.min(1, (k - 0.35) / 0.45);
+      ctx.fillStyle = `rgba(52,62,50,${0.55 * kw})`; ctx.beginPath(); ctx.ellipse(0, -0.02, 0.26, 0.46, 0, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = `rgba(244,245,240,${0.85 * kw})`; ctx.lineWidth = 0.07; ctx.beginPath(); ctx.ellipse(0, 0.0, 0.3, 0.42, 0, 0, 6.2832); ctx.stroke();
+    }
     ctx.restore();
     if (roll > 0.15) { ctx.restore(); return; }
     // ---- paddler: torso, arms, paddle, helmet (local coords: x = v right, y = -u), drawn 15% larger for readability
@@ -2826,8 +2936,27 @@ const GAME = {};
     roar.gain.setTargetAtTime(G.running ? 0.05 + 0.10 * tb : 0.04, AC.currentTime, 0.2);
     roarF.frequency.setTargetAtTime(500 + 900 * tb, AC.currentTime, 0.2);
   }
+  // the candle: a deep gurgle as the tail goes under (filtered noise sliding down, a low bubble); the bow slapping down: a thump
+  // and a splash
+  function gulp(k) {
+    if (!AC) return;
+    const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noiseBuf;
+    const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(220, t + 0.35);
+    const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22 * k, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.5);
+    s.connect(f); f.connect(g); g.connect(AC.destination); s.start(t, Math.random()); s.stop(t + 0.55);
+    const o = AC.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.3);
+    const go = AC.createGain(); go.gain.setValueAtTime(0.12 * k, t); go.gain.exponentialRampToValueAtTime(0.0008, t + 0.32);
+    o.connect(go); go.connect(AC.destination); o.start(t); o.stop(t + 0.35);
+  }
+  function slap(k) {
+    if (!AC) return;
+    const t = AC.currentTime, o = AC.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    const g = AC.createGain(); g.gain.setValueAtTime(0.3 * k, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.18);
+    sNoise(1400, 0.8, 0.22 * k, 0.28); sNoise(3200, 1.2, 0.08 * k, 0.18);
+  }
   const resume = () => { if (!AC) audioInit(); else if (AC.state === 'suspended') AC.resume(); };
-  G.audio = { resume, noise: sNoise, tone: sTone, frame };
+  G.audio = { resume, noise: sNoise, tone: sTone, frame, gulp, slap };
 })();
 
 /* ===== game/anim.js — the paddler: where both blades, the torso and the head are, following the blade in the water ===== */
@@ -2849,17 +2978,21 @@ const GAME = {};
     anim.wvL = v3.norm(anim.wvL); anim.wvR = v3.norm(anim.wvR);
     anim.yaw += (yaw - anim.yaw) * (1 - Math.exp(-dt * 14));
     // on a candle the paddler sits back (the bow up); the jump out of it throws him forward
-    const lean2 = lean - 0.20 * (G.boat.cdl || 0) + 0.28 * (G.boat.jumpA || 0);
+    const lean2 = lean - 0.12 * Math.abs(G.boat.lean || 0) - 0.38 * (G.boat.cdl || 0) + 0.30 * (G.boat.jumpA || 0);
     anim.lean += (lean2 - anim.lean) * (1 - Math.exp(-dt * 10));
     // submerged ends: stern rides low, both dive in holes and wave troughs
     const ih = G.boat.inHole || 0, wv = G.boat.wave || 0, tb = G.boat.turb || 0;
     const cdl = G.boat.cdl || 0;
-    const tgS = 0.22 + 0.45 * ih + 0.12 * Math.sin(G.tGame * 3.1) * Math.min(1, tb) + Math.max(0, -(G.boat.accF || 0)) * 0.03 + 0.6 * (G.boat.sternSink || 0) + 0.75 * cdl;
+    const tgS = (0.22 + 0.45 * ih + 0.12 * Math.sin(G.tGame * 3.1) * Math.min(1, tb) + Math.max(0, -(G.boat.accF || 0)) * 0.03 + 0.6 * (G.boat.sternSink || 0)) * (1 - cdl);
     const tgB = (0.04 + 0.5 * ih * (0.5 + 0.5 * Math.sin(G.tGame * 5.3)) + 0.25 * wv) * (1 - cdl);
-    // the bow out of the water on a candle (m); it slaps down with spray when the candle ends
-    const bowZ0 = anim.bowZ || 0;
-    anim.bowZ = bowZ0 + (0.55 * cdl - bowZ0) * (1 - Math.exp(-dt * (cdl > bowZ0 / 0.55 ? 8 : 14)));
-    if (bowZ0 > 0.25 && anim.bowZ < 0.2) G.fx.splashAt(1.45, 0, 12, 1.1);
+    // the candle as drawn (render/boat.js: the pitch, the waterline): it builds over ~0.15 s; the bow falls faster and slaps
+    // down with spray and a thump
+    const c0 = anim.cand || 0, tgC = G.boat.cap > 0 ? 0 : S.clamp(cdl * 1.12, 0, 1);
+    anim.cand = c0 + (tgC - c0) * (1 - Math.exp(-dt * (tgC > c0 ? 11 : 15)));
+    if (c0 > 0.45 && anim.cand <= 0.45 && !anim.slapped) { anim.slapped = true; G.fx.splashAt(1.35, 0, 22, 1.5); G.fx.ringAt && G.fx.ringAt(1.3, 0, c0); if (G.audio.slap) G.audio.slap(c0); }
+    if (anim.cand > 0.55) anim.slapped = false;
+    if (c0 < 0.3 && anim.cand >= 0.3 && !anim.gulped) { anim.gulped = true; if (G.audio.gulp) G.audio.gulp(anim.cand); }
+    if (anim.cand < 0.1) anim.gulped = false;
     // a lean onto the slip catches the edge: the boat wobbles
     anim.wob = (G.boat.catchE || 0) * 0.35 * Math.sin(G.tGame * 31);
     anim.subS += (S.clamp(tgS, 0, 1) - anim.subS) * (1 - Math.exp(-dt * 5));
@@ -2918,6 +3051,16 @@ const GAME = {};
       foam.push({ x: x + (Math.random() - 0.5) * 0.2, y: y + (Math.random() - 0.5) * 0.2, r: 0.05 + Math.random() * 0.08, a: 1, life: 1.2 });
       if (Math.random() < 0.3) drops.push({ x, y, z: 0.05, vx: G.boat.vx * 0.6 + (Math.random() - 0.5), vy: G.boat.vy * 0.6 + (Math.random() - 0.5), vz: 0.8 + Math.random(), r: 0.02 + Math.random() * 0.02, a: 1 });
     }
+    const cd = G.anim.cand || 0;
+    if (cd > 0.35 && G.boat.cap === 0 && Math.random() < dt * 22 * cd) {  // the raised bow drips into the water under it
+      const [x, y] = localToWorld(1.35 + Math.random() * 0.35, (Math.random() - 0.5) * 0.12);
+      drops.push({ x, y, z: 0.55 * cd + 0.1, vx: G.boat.vx * 0.3, vy: G.boat.vy * 0.3, vz: 0, r: 0.016 + Math.random() * 0.012, a: 0.9 });
+    }
+    if (cd > 0.3 && G.boat.cap === 0 && Math.random() < dt * 60 * cd) {   // the candle: foam flecks thrown off the sunk tail
+      const u = -0.3 - Math.random() * 1.4, [x, y] = localToWorld(u, (Math.random() - 0.5) * 0.9);
+      foam.push({ x, y, r: 0.05 + Math.random() * 0.08, a: 1, life: 1.4 });
+      if (Math.random() < 0.25) drops.push({ x, y, z: 0.05, vx: G.boat.vx + (Math.random() - 0.5) * 1.5, vy: G.boat.vy + (Math.random() - 0.5) * 1.5, vz: 0.6 + Math.random() * 1.2, r: 0.02 + Math.random() * 0.025, a: 1 });
+    }
     if ((G.boat.inHole || 0) > 0.3 && Math.random() < dt * 25) {
       const [x, y] = localToWorld((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 0.8);
       drops.push({ x, y, z: 0.1, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 1.5, vz: 1 + Math.random() * 2, r: 0.03 + Math.random() * 0.03, a: 1 });
@@ -2943,9 +3086,21 @@ const GAME = {};
     const c = G.boat.ctrl;
     if (c) { const m = Math.hypot(c.lu || 0, c.lv || 0); if (m > 0.5) { const [x, y] = localToWorld(c.bu, c.bv * c.side); spl.push([x, y, 0.3, Math.min(4, m * 0.7)]); } }
     if ((G.boat.inHole || 0) > 0.3) spl.push([G.boat.x, G.boat.y, 1.0, 2 * G.boat.inHole]);
+    // a candle: the sunk tail stirring the water, the deck going under at the cockpit
+    const cd = G.anim.cand || 0;
+    if (cd > 0.25 && G.boat.cap === 0) {
+      const wk = 0.6 + Math.min(1.5, Math.abs(G.boat.w) / 2);
+      for (const u of [-0.5, -1.1, -1.6]) { const [x, y] = localToWorld(u, 0); spl.push([x, y, 0.42, 1.5 * cd * wk]); }
+      const [x, y] = localToWorld(0.1, 0); spl.push([x, y, 0.38, 1.2 * cd]);
+    }
     return spl;
   }
-  G.fx = { splashAt, update: updateParticles, splashList, localToWorld, clear: () => { foam.length = 0; drops.length = 0; } };
+  // a ring of foam on the water (the bow slapping down)
+  function ringAt(u, v, k) {
+    const [x, y] = localToWorld(u, v);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = 0.35 + 0.15 * Math.random(); foam.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, r: 0.07 + Math.random() * 0.07 * k, a: 1, life: 1.2 + Math.random() * 0.6 }); }
+  }
+  G.fx = { splashAt, ringAt, update: updateParticles, splashList, localToWorld, clear: () => { foam.length = 0; drops.length = 0; } };
 })();
 
 /* ===== game/camera.js — the camera turns with the boat (critically damped spring + the boat's own spin fed forward),
@@ -3123,7 +3278,7 @@ const GAME = {};
   const HOLD_T = 0.18, RUD_T = 0.12;                  // s: a still finger becomes a brace / a forward stroke's blade a rudder
   const ptrs = new Map();
   let active = null;                                  // the pointer that holds the blade in the water
-  function inBtn(e) { return e.target && e.target.closest && e.target.closest('button,input,.card,details,#leanBar'); }
+  function inBtn(e) { return e.target && e.target.closest && e.target.closest('button,input,.card,details,#leanBar,#leanTap'); }
   addEventListener('pointerdown', e => {
     if (!G.running || inBtn(e)) return;
     ptrs.set(e.pointerId, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), tMove: performance.now(),
@@ -3272,8 +3427,8 @@ const GAME = {};
   const L = G.lean = {
     mode: store.get('vel_lean') || 'tilt',     // 'tilt' | 'bar' | 'off'
     inv: store.get('vel_lean_inv') === '1',
-    deg: +(store.get('vel_lean_deg') || 8),    // tilt (deg) that puts the boat on its edge; it comes off 3 deg lower
-    raw: 0, zero: null, d: 0, got: false, asked: false, live: false, state: 0, bar: 0, key: 0, fallback: false, out: 0,
+    deg: +(store.get('vel_tilt_deg') || 2.5),  // tilt (deg) that puts the boat on its edge; off at half of it (new key: the old 8 deg stays behind)
+    raw: 0, rawF: null, zero: null, d: 0, pend: 0, pendT: 0, got: false, asked: false, live: false, state: 0, bar: 0, key: 0, fallback: false, out: 0,
   };
   const barEl = $('leanBar'), noteEl = $('note');
   // the bottom safe area (the home bar), css px, for the gauge
@@ -3324,7 +3479,7 @@ const GAME = {};
   // the menu's line under the lean switch: what the sensor is doing
   const stEl = $('leanSt');
   function status(text) { L.st = text; if (stEl) stEl.textContent = L.mode === 'tilt' ? 'наклон: ' + text : L.mode === 'bar' ? 'крен: кнопки внизу' : 'крен выключен'; }
-  function showBar(on) { barEl.classList.toggle('on', !!on); }
+  function showBar(on) { barEl.classList.toggle('on', !!on); document.body.classList.toggle('barOn', !!on); }
   // the fallback buttons: hold the left or right half
   const barPtr = new Map();
   const barSide = e => { const r = barEl.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
@@ -3336,17 +3491,21 @@ const GAME = {};
   const keys = new Set();
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' || k === 'a' || k === 'ф') keys.add(-1); else if (k === 'arrowright' || k === 'd' || k === 'в') keys.add(1); else return; L.key = keys.has(1) ? 1 : -1; if (keys.has(1) && keys.has(-1)) L.key = 0; });
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' || k === 'a' || k === 'ф') keys.delete(-1); else if (k === 'arrowright' || k === 'd' || k === 'в') keys.delete(1); else return; L.key = keys.has(1) ? 1 : keys.has(-1) ? -1 : 0; });
-  // every frame: the tilt against its zero (taken at the start, following the hold of the phone slowly while level)
+  // every frame: the tilt against its zero (taken at the start, following the hold of the phone slowly while level).
+  // A small tilt is enough (2.5 deg), so the reading is smoothed (50 ms) and a change must hold 50 ms: the jolt of a swipe
+  // does not flick the boat onto its edge.
   function update(dt) {
     if (noteT > 0 && (noteT -= dt) <= 0) noteEl.classList.remove('on');
     let tilt = 0;
     if (L.mode === 'tilt' && L.got) {
-      if (L.zero === null) L.zero = L.raw;
-      L.d = (L.raw - L.zero) * (L.inv ? -1 : 1);
-      const on = L.deg, off = Math.max(1, L.deg - 3), a = Math.abs(L.d), sd = Math.sign(L.d);
-      if (L.state === 0) { if (a > on) L.state = sd; }
-      else if (sd !== L.state || a < off) L.state = a > on ? sd : 0;
-      if (L.state === 0 && a < off) L.zero += (L.raw - L.zero) * Math.min(1, dt * 0.15);
+      L.rawF = L.rawF === null ? L.raw : L.rawF + (L.raw - L.rawF) * (1 - Math.exp(-dt / 0.05));
+      if (L.zero === null) L.zero = L.rawF;
+      L.d = (L.rawF - L.zero) * (L.inv ? -1 : 1);
+      const on = L.deg, off = Math.max(0.6, L.deg * 0.5), a = Math.abs(L.d), sd = Math.sign(L.d);
+      const want = a > on ? sd : (L.state !== 0 && sd === L.state && a > off) ? L.state : 0;
+      if (want !== L.state) { if (want === L.pend) { if ((L.pendT += dt) >= 0.05) { L.state = want; L.pendT = 0; } } else { L.pend = want; L.pendT = 0; } }
+      else { L.pend = L.state; L.pendT = 0; }
+      if (L.state === 0 && a < off) L.zero += (L.rawF - L.zero) * Math.min(1, dt * 0.25);
       tilt = L.state;
     }
     L.out = L.key || L.bar || tilt;
@@ -3354,10 +3513,14 @@ const GAME = {};
   }
   function setMode(m) { L.mode = m; store.set('vel_lean', m); if (m !== 'tilt') L.state = 0; status(L.got ? 'работает' : L.fallback ? (L.st || '') : 'включится на старте (айфон спросит доступ)'); }
   function setInv(v) { L.inv = v; store.set('vel_lean_inv', v ? '1' : '0'); }
-  function setDeg(v) { L.deg = v; store.set('vel_lean_deg', String(v)); }
-  function reset() { L.zero = null; L.state = 0; L.bar = 0; barPtr.clear(); }
+  function setDeg(v) { L.deg = v; store.set('vel_tilt_deg', String(v)); }
+  function reset() { L.zero = null; L.state = 0; L.pend = 0; L.bar = 0; barPtr.clear(); }
+  // a tap on the lean gauge: how the phone is held now is level
+  function rezero() { if (L.rawF !== null) { L.zero = L.rawF; L.state = 0; L.pend = 0; } note('ноль наклона: как держишь сейчас', 1.4); }
+  const tapEl = $('leanTap');
+  if (tapEl) { let t0 = 0; tapEl.addEventListener('pointerdown', e => { t0 = performance.now(); e.preventDefault(); }); tapEl.addEventListener('pointerup', () => { if (performance.now() - t0 < 450) rezero(); }); }
   status('включится на старте (айфон спросит доступ)');
-  Object.assign(L, { request, update, setMode, setInv, setDeg, reset, note, showBar });
+  Object.assign(L, { request, update, setMode, setInv, setDeg, reset, note, showBar, rezero });
 })();
 
 /* ===== game/devpanel.js — every physics constant as a slider (menu → «сила гребков и цифры» → «все параметры физики»).
@@ -3448,7 +3611,8 @@ const GAME = {};
   let last = 0, frameNo = 0;
   function frame(now) {
     const rawMs = now - last;
-    const dt = Math.min(1 / 30, rawMs / 1000 || 1 / 60); last = now; G.tGame += dt; frameNo++;
+    if (window.__runTo !== undefined && frameNo >= window.__runTo) { last = now; requestAnimationFrame(frame); return; }   // tests: hold the picture
+    const dt = window.__fixedDt || Math.min(1 / 30, rawMs / 1000 || 1 / 60); last = now; G.tGame += dt; frameNo++; window.__frameNo = frameNo;
     if (G.running && rawMs > 0 && rawMs < 250) quality(rawMs, dt);
     const ts = performance.now();
     const b = G.boat;
@@ -3492,7 +3656,7 @@ const GAME = {};
   }
   function start() {
     G.audio.resume();
-    reset(); G.running = true; G.finished = false;
+    reset(); G.running = true; G.finished = false; document.body.classList.add('run');
     retry.length = 0;
     G.lean.showBar(G.lean.mode === 'bar' || (G.lean.mode === 'tilt' && G.lean.fallback));
     if (G.training) { G.race.started = true; G.race.free = true; }
@@ -3507,7 +3671,7 @@ const GAME = {};
     ensureGrids(start);
   }
   function showFinish() {
-    G.running = false; G.finished = true; G.lean.showBar(false);
+    G.running = false; G.finished = true; G.lean.showBar(false); document.body.classList.remove('run');
     const r = G.race, total = r.t + r.pen, best = parseFloat(store.get(bestKey()));
     const isBest = !best || total < best;
     if (isBest) store.set(bestKey(), String(total));
@@ -3521,7 +3685,7 @@ const GAME = {};
   }
   $('go').onclick = () => begin(false); $('train').onclick = () => begin(true); $('again').onclick = start;
   $('restart').onclick = e => { e.stopPropagation(); start(); };
-  const toMenu = () => { G.lean.showBar(false); G.running = false; G.training = false; S.setCurrent(cur.value / 10); reset(); dbgEl.classList.remove('on'); finEl.classList.remove('on'); startEl.classList.add('on'); $('hud').classList.remove('on'); showBest(); };
+  const toMenu = () => { G.lean.showBar(false); document.body.classList.remove('run'); G.running = false; G.training = false; S.setCurrent(cur.value / 10); reset(); dbgEl.classList.remove('on'); finEl.classList.remove('on'); startEl.classList.add('on'); $('hud').classList.remove('on'); showBest(); };
   $('menu').onclick = toMenu;
   $('hMenu').onclick = e => { e.stopPropagation(); toMenu(); };
   // settings: stroke strength sliders, camera turn, readouts
