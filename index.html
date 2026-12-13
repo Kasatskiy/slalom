@@ -101,6 +101,8 @@
   .dr.mr{margin:11px 0}.mr .mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.mr .mh b{font-size:13px;color:#fff}
   .mr .mh output{font-size:12.5px;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}.mr input{width:100%;margin:4px 0 0;accent-color:var(--or)}
   .dr.mr.chg .mh b{color:var(--or)}
+  .pcode{font-size:20px;letter-spacing:.12em;color:#fff}
+  #pultPc{display:flex;gap:8px;margin:8px 0}#pultPc input{width:110px;font:800 24px var(--f);letter-spacing:.2em;text-align:center;padding:8px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:#fff}#pultPc .btn2{flex:1;margin:0}
   /* the remote on a computer: only the settings, wide and calm */
   body.pult canvas,body.pult #hud,body.pult #grade{display:none}
   body.pult #start .card>*:not(#tune):not(h1){display:none}
@@ -161,7 +163,7 @@
   </div>
   <div class="row simOnly"><div class="ic">◢</div><div><b>крен</b> — чуть поверни телефон вокруг длинной стороны: правый край от себя — крен вправо, левый — влево. Хватает 2–3°, в любой позе. Значок крена — слева над лодкой; тап по нему — «ровно» там, как держишь сейчас.</div></div>
   <div class="row simOnly"><div class="ic">◤</div><div><b>свеча</b> — крен наружу разворота, туда, куда уходит корма: правый крен + правый широкий, левый зацеп или левый от кормы (и наоборот). Корма под воду, нос вверх, лодка крутится почти на месте. Выровнял — нос падает; гребок в этот момент — лодка выпрыгивает вперёд. В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
-  <div class="row"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Нос и корма проходят под вешками. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50. У красных включается слоумо и камера наезжает на лодку — время заезда при этом идёт честно, как без слоумо.</div></div>
+  <div class="row"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Вешки висят в 20 см над водой: нос и корма проходят под ними, голова — между ними, и гребец сам уводит голову от вешки в последний момент. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50. У красных включается слоумо и камера наезжает на лодку — время заезда при этом идёт честно, как без слоумо.</div></div>
   <div class="cur"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="45"><output id="curOut">4.5 м/с</output></div>
   <div id="best"></div>
   <div class="cur"><span>КАМЕРА</span><div class="seg" id="camSeg"><button data-m="1">с наклоном</button><button data-m="0">строго сверху</button></div></div>
@@ -183,9 +185,9 @@
     <label class="chk"><input type="checkbox" id="rotOn" checked> камера крутится вместе с лодкой</label>
     <label class="chk"><input type="checkbox" id="dbgOn"> течение стрелками и цифры гребка</label>
     <label class="chk"><input type="checkbox" id="perfOn"> FPS</label>
-    <div class="dg">пульт с компа</div>
+    <div class="dg" id="pultHdr">пульт с компа</div>
     <div class="dn" id="pultInfo"></div>
-    <label class="chk"><input type="checkbox" id="pultOn"> ждать пульт</label>
+    <div id="pultPc"><input id="pultCode" inputmode="numeric" maxlength="3" placeholder="000" autocomplete="off"><button class="btn2" id="pultGo">подключить</button></div>
     <div class="dn" id="pultSt"></div>
     <div class="db"><button class="btn2" id="devCopy">скопировать для Клода</button><button class="btn2" id="devReset">сбросить всё</button></div>
     <textarea id="devOut" readonly></textarea>
@@ -3266,6 +3268,7 @@ SIM.VELMAP = {
     ['EDGEST', 0.75, 0, 2, 'крен', 'кант на ходу заворачивает лодку в сторону крена (рад/с²)'],
     ['HOLEOK', 0.3, 0, 1, 'крен', 'бочка: крен вниз по течению — держит, не переворачивает (множитель)'],
     ['HOLEBAD', 2.6, 1, 6, 'крен', 'бочка: крен вверх по течению — кант цепляет, переворот быстрее (множитель)'],
+    ['DODGE', 1, 0, 1, 'голова', 'гребец сам уводит голову и плечи от вешки, которая вот-вот заденет (доля): 0 — не уворачивается'],
   ];
   const P = {};
   for (const p of PARAMS) P[p[0]] = p[1];
@@ -3346,7 +3349,37 @@ SIM.VELMAP = {
       tv += 0.04 * side;
     }
     tu += -0.45 * (b.cdl || 0) + 0.35 * (b.jumpA || 0);
-    const k = Math.min(1, dt * 10);
+    // the paddler ducks his head and shoulders away from a pole about to hit them, keeping a few cm to spare: it is what lets
+    // a head go through a gate a hand's width from a pole. A person's reach and speed: up to ~22 cm sideways, ~20 cm back,
+    // looking ~0.3 s ahead (where the pole will be, the way the boat moves past it). P.DODGE scales it (0: no dodging)
+    const DOD = SIM.P.DODGE === undefined ? 1 : SIM.P.DODGE, GT = SIM.GATES;
+    let dU = 0, dV = 0;
+    if (DOD > 0 && GT && !b.cap) {
+      const fx0 = Math.sin(b.th), fy0 = -Math.cos(b.th), rx0 = Math.cos(b.th), ry0 = Math.sin(b.th);
+      const vu = -(b.vx * fx0 + b.vy * fy0), vv = -(b.vx * rx0 + b.vy * ry0), CLR = HEAD_R + 0.02 + 0.06;
+      for (const g of GT) {
+        if (Math.abs(g.y - b.y) > 3) continue;
+        // a head inside the gate's span ducks toward the gate's middle, never out of it (it would turn a clean pass into a miss)
+        const inside = b.hx !== undefined && Math.abs(b.hx - g.x) < g.half - 0.02;
+        const gcu = (g.x - b.x) * fx0 + (g.y - b.y) * fy0, gcv = (g.x - b.x) * rx0 + (g.y - b.y) * ry0;
+        for (const px of [g.x - g.half, g.x + g.half]) {
+          const dx = px - b.x, dy = g.y - b.y, pu = dx * fx0 + dy * fy0, pv = dx * rx0 + dy * ry0;
+          if (pu * pu + pv * pv > 2.5) continue;
+          for (const tau of [0, 0.12, 0.25, 0.35]) {
+            const qu = pu + vu * tau - (b.w || 0) * pv * tau, qv = pv + vv * tau + (b.w || 0) * pu * tau;
+            const eu = tu + dU - qu, ev = tv + dV - qv, d = Math.hypot(eu, ev);
+            if (d >= CLR) continue;
+            let ux = d > 1e-3 ? eu / d : 0, vx = d > 1e-3 ? ev / d : (tv - qv >= 0 ? 1 : -1);
+            if (inside) { const cu = gcu - tu, cv = gcv - tv, cl = Math.hypot(cu, cv) || 1; ux = cu / cl; vx = cv / cl; }
+            const need = (CLR - d) * (tau === 0 ? 1 : 0.8);
+            dU += ux * need * 0.6; dV += vx * need;   // more sideways than back: shoulders tilt easier than the trunk bends
+          }
+        }
+      }
+      tu += Math.max(-0.20, Math.min(0.10, dU)) * DOD; tv += Math.max(-0.22, Math.min(0.22, dV)) * DOD;
+      b.dodge = Math.hypot(dU, dV) > 0.02 ? 1 : 0;
+    }
+    const k = Math.min(1, dt * (b.dodge ? 14 : 10));
     b.headU = (b.headU === undefined ? tu : b.headU + (tu - b.headU) * k);
     b.headV = (b.headV === undefined ? tv : b.headV + (tv - b.headV) * k);
     const fx = Math.sin(b.th), fy = -Math.cos(b.th), rx = Math.cos(b.th), ry = Math.sin(b.th);
@@ -3646,7 +3679,9 @@ SIM.VELMAP = {
       // wider than a gate). The low blade forward just over the water, the top hand in front of the face. Gliding past a pole
       // the paddler keeps the low blade on the side away from it (b.poleSide, from the gates).
       const n = b.poleSide ? -b.poleSide : -(lastSide || 1), sw = b.cap > 0 ? 0 : 0.02 * Math.sin(t * 2.3);
-      const B = [0.75, 0.38 * n, 0.15 + sw], a = v3.norm([-0.30, -0.30 * n, 0.95]), U = v3.add(B, v3.mul(a, 1.54));
+      // right by a pole (in a gate) the paddle comes up nearly upright, close in to the body: 2 m of paddle off the poles
+      const pk = b.poleNear === undefined ? 0 : sat((1.25 - b.poleNear) / 0.55);
+      const B = [lerp(0.75, 0.50, pk), lerp(0.38, 0.20, pk) * n, lerp(0.15, 0.28, pk) + sw], a = v3.norm([lerp(-0.30, -0.12, pk), lerp(-0.30, -0.10, pk) * n, 0.95]), U = v3.add(B, v3.mul(a, 1.54));
       const wv = v3.norm(v3.cross(a, [0, 0, 1])), wvU = rotAround(wv, a, -0.785 * n);
       if (n > 0) { tR = B; tL = U; wvR = wv; wvL = wvU; } else { tL = B; tR = U; wvL = wv; wvR = wvU; }
       yaw = -n * 0.12; lean = 0.06; k = b.cap > 0 ? 6 : 11; mode = null;
@@ -3869,7 +3904,7 @@ SIM.VELMAP = {
       let pn = 1.7, ps = 0;
       for (let i = 0; i < GATES.length; i++) { const g = GATES[i]; if (Math.abs(g.y - b.y) > 2.5) continue;
         for (const px of [g.x - g.half, g.x + g.half]) { const dx = px - b.x, dy = g.y - b.y, d = Math.hypot(dx, dy); if (d < pn) { pn = d; ps = Math.sign(dx * rx + dy * ry) || 1; } } }
-      b.poleSide = ps;
+      b.poleSide = ps; b.poleNear = pn;
       const pd = capsized ? null : paddleDry(b, PD);
       const bowUp = (b.cdl || 0) > 0.4;
       for (let i = 0; i < GATES.length; i++) {
@@ -3991,7 +4026,9 @@ const GFX = {};
   // the camera of this frame. cam: { cx, cy (world point at the anchor), ax, ay (anchor, css px), sc (css px per metre), ca, sa (turn), dpr }
   const V = { cam: null, W: 1, H: 1, CA: 1, SA: 0, LX: 0, LY: -OBL, x0: 0, x1: 1, y0: 0, y1: 1 };
   function view(cam, W, H) {
-    V.cam = cam; V.W = W; V.H = H; V.CA = cam.ca; V.SA = cam.sa; V.LX = cam.sa * OBL; V.LY = -cam.ca * OBL;
+    // cam.obl (> 1 in the slow-mo close-up) leans heights further: a lower, more 3D look at the boat and the poles
+    const ob = OBL * (cam.obl || 1);
+    V.cam = cam; V.W = W; V.H = H; V.CA = cam.ca; V.SA = cam.sa; V.LX = cam.sa * ob; V.LY = -cam.ca * ob; V.obl = cam.obl || 1;
     V.x0 = cam.bx0; V.x1 = cam.bx1; V.y0 = cam.by0; V.y1 = cam.by1;
   }
   const up = (x, y, z) => [x + V.LX * z, y + V.LY * z];          // a point z metres above (x, y), as drawn
@@ -5154,30 +5191,44 @@ void main(){
     const col = g.type === 'down' ? '#1f9d55' : '#d7262b';
     const done = res === 1, miss = res === 2;
     ctx.globalAlpha = done ? 0.55 : 1;
+    // the poles: 4-5 cm thick, hanging on ropes with their ends 20 cm above the water (S.POLE_Z) — a boat's low bow and stern
+    // slide under them, a head goes between them. Close up they are drawn at their true thickness (never under ~2.4 px); the
+    // water shows their reflection below a clear gap, and their shadow
+    const sc = V.cam ? V.cam.sc : 25, pw = Math.max(0.045, 2.4 / sc), zb = S.POLE_Z || 0.2, zt = 2.3;
     for (const sx of [-1, 1]) {
       const sw = g.sw ? g.sw[sx > 0 ? 1 : 0] : 0;
       const px = g.x + sx * g.half;
       const bx = px + sw, by = g.y;                    // bottom (swinging), top hangs from the rope
-      const z0 = 0.18, z1 = 2.5;
+      const tx = bx * 0.15 + px * 0.85 + LX * zt, ty = by + LY * zt, ax = bx + LX * zb, ay = by + LY * zb;
+      // reflection in the water: the pole mirrored below its own point, broken by the ripples, fading with depth
+      {
+        const rx0 = bx - LX * zb, ry0 = by - LY * zb, rx1 = bx - LX * 1.3, ry1 = by - LY * 1.3, n = 6;
+        ctx.lineWidth = pw * 1.1;
+        for (let k = 0; k < n; k++) {
+          const t0 = k / n, t1 = (k + 0.8) / n, wob = 0.012 * Math.sin(state.t * 5 + k * 1.9 + px);
+          ctx.strokeStyle = k % 2 ? `rgba(240,240,232,${0.20 * (1 - t0)})` : (g.type === 'down' ? `rgba(31,157,85,${0.28 * (1 - t0)})` : `rgba(215,38,43,${0.30 * (1 - t0)})`);
+          ctx.beginPath(); ctx.moveTo(lerp(rx0, rx1, t0) + wob, lerp(ry0, ry1, t0)); ctx.lineTo(lerp(rx0, rx1, t1) - wob, lerp(ry0, ry1, t1)); ctx.stroke();
+        }
+      }
       // rope
-      ctx.strokeStyle = 'rgba(40,40,40,.7)'; ctx.lineWidth = 0.02;
-      const tx = bx * 0.15 + px * 0.85 + LX * z1, ty = by + LY * z1, ax = bx + LX * z0, ay = by + LY * z0;
+      ctx.strokeStyle = 'rgba(40,40,40,.7)'; ctx.lineWidth = Math.max(0.012, 1 / sc);
       ctx.beginPath(); ctx.moveTo(px + WX, g.y + WY); ctx.lineTo(tx, ty); ctx.stroke();
-      // pole with rings
-      ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 0.16; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(tx, ty); ctx.stroke(); ctx.lineCap = 'butt';
-      const n = 10, ddx = tx - ax, ddy = ty - ay, dl = Math.hypot(ddx, ddy) || 1, ox = -ddy / dl * 0.03, oy = ddx / dl * 0.03;
+      // pole with rings, a round pole's light and shade
+      ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = pw + Math.max(0.02, 1.2 / sc); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(tx, ty); ctx.stroke(); ctx.lineCap = 'butt';
+      const n = 10, ddx = tx - ax, ddy = ty - ay, dl = Math.hypot(ddx, ddy) || 1, ox = -ddy / dl * pw * 0.28, oy = ddx / dl * pw * 0.28;
       for (let k = 0; k < n; k++) {
         const t0 = k / n, t1 = (k + 1) / n;
         ctx.strokeStyle = k % 2 ? '#f7f7f2' : (miss ? '#777' : col);
-        ctx.lineWidth = 0.12; ctx.beginPath(); ctx.moveTo(lerp(ax, tx, t0), lerp(ay, ty, t0)); ctx.lineTo(lerp(ax, tx, t1), lerp(ay, ty, t1)); ctx.stroke();
+        ctx.lineWidth = pw; ctx.beginPath(); ctx.moveTo(lerp(ax, tx, t0), lerp(ay, ty, t0)); ctx.lineTo(lerp(ax, tx, t1), lerp(ay, ty, t1)); ctx.stroke();
       }
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.025;     // the round pole: a highlight down one side
+      ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = pw * 0.22;
       ctx.beginPath(); ctx.moveTo(ax - ox, ay - oy); ctx.lineTo(tx - ox, ty - oy); ctx.stroke();
-      ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.moveTo(ax + ox, ay + oy); ctx.lineTo(tx + ox, ty + oy); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,.9)'; ell(ax, ay, 0.045, 0.03); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.moveTo(ax + ox, ay + oy); ctx.lineTo(tx + ox, ty + oy); ctx.stroke();
+      ctx.fillStyle = miss ? '#555' : col; ell(ax, ay, pw * 0.5, pw * 0.36); ctx.fill();          // the bottom end, a cap
     }
-    // number board hanging from the wire, always upright on the screen
-    ctx.save(); upright(g.x + WX, g.y + WY);
+    // number board hanging from the wire, always upright on the screen (close up: smaller and see-through, not over the head)
+    const bs = S.clamp(32 / sc, 0.42, 1);
+    ctx.save(); upright(g.x + WX, g.y + WY); ctx.scale(bs, bs); if (state.focusK && cur) ctx.globalAlpha *= 1 - 0.45 * state.focusK;
     ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-0.45 + 0.06, 0.12, 0.9, 0.66);
     ctx.fillStyle = cur ? '#ffe98a' : '#f4f2ea'; ctx.fillRect(-0.45, 0.05, 0.9, 0.66);
     ctx.fillStyle = g.type === 'down' ? '#1f9d55' : '#d7262b'; ctx.fillRect(-0.45, 0.05, 0.9, 0.1);
@@ -5186,7 +5237,8 @@ void main(){
     ctx.restore();
     ctx.globalAlpha = 1;
     if (cur || state.training) {                           // soft highlight of the line between the poles (all of them in training)
-      ctx.strokeStyle = g.type === 'down' ? 'rgba(80,255,150,.35)' : 'rgba(255,110,90,.40)'; ctx.lineWidth = 0.06; ctx.setLineDash([0.18, 0.16]);
+      const fk = cur ? (state.focusK || 0) : 0;            // the red-gate moment: the line the head must cross, clearer
+      ctx.strokeStyle = g.type === 'down' ? `rgba(80,255,150,${0.35 + 0.35 * fk})` : `rgba(255,110,90,${0.40 + 0.35 * fk})`; ctx.lineWidth = 0.06 - 0.03 * fk; ctx.setLineDash([0.18 - 0.08 * fk, 0.16 - 0.08 * fk]);
       ctx.beginPath(); ctx.moveTo(g.x - g.half, g.y); ctx.lineTo(g.x + g.half, g.y); ctx.stroke(); ctx.setLineDash([]);
     }
   }
@@ -5286,9 +5338,12 @@ void main(){
     if (S.FINISH_Y > ya - 8 && S.FINISH_Y < yb + 6) drawBanner(S.FINISH_Y, 'CÍL', '#d7262b');
     drawParticles(st.foam, false);
     // gates farther up the screen than the boat go behind it
-    const bd = depth(st.boat.x, st.boat.y), gd = g => depth(g.x, g.y);
+    // gates behind the boat first, then the boat, then those in front — and a gate right by the boat over it: its poles hang
+    // above the deck, so they cross over the boat, the paddler's arms and paddle
+    const bd = depth(st.boat.x, st.boat.y), bx = st.boat.x, by = st.boat.y;
+    const gd = g => (Math.abs(g.y - by) < 2.2 && Math.abs(g.x - bx) < 3.2 ? 1e9 : depth(g.x, g.y));
     S.GATES.forEach((g, i) => { if (g.y > ya - 6 && g.y < yb + 4 && gd(g) < bd) drawGate(g, i, st); });
-    GFX.drawBoat(ctx, st.boat, st.anim, t, st.training);
+    GFX.drawBoat(ctx, st.boat, st.anim, t, st.training ? 1 : (st.focusK || 0));
     S.GATES.forEach((g, i) => { if (g.y > ya - 6 && g.y < yb + 4 && gd(g) >= bd) drawGate(g, i, st); });
     drawParticles(st.drops, true);
     const yBr = (S.BRIDGE[0] + S.BRIDGE[1]) / 2;
@@ -5326,7 +5381,8 @@ void main(){
     const th = b.th, cs = Math.cos(th), sn = Math.sin(th);
     // world offset (dx, dy) -> local
     const toL = (dx, dy) => [cs * dx + sn * dy, -sn * dx + cs * dy];
-    const lift = z => toL(SA * z * 0.11, -CA * z * 0.11), shd = z => toL(SUN[0] * z, SUN[1] * z);
+    const LK = 0.11 * (V.obl || 1);
+    const lift = z => toL(SA * z * LK, -CA * z * LK), shd = z => toL(SUN[0] * z, SUN[1] * z);
     const capsized = b.cap > 0;
     const roll = capsized ? Math.min(1, b.capT / 0.45) * (b.cap < 0.6 ? b.cap / 0.6 : 1) : 0;   // 0 upright -> 1 upside down
     // on its edge (+ right side down: the deck slides toward the low side, the high side shows the hull) with the catch's wobble;
@@ -5493,7 +5549,9 @@ void main(){
     ctx.restore();
     if (roll > 0.15) { ctx.restore(); return; }
     // ---- paddler: torso, arms, paddle, helmet (local coords: x = v right, y = -u), drawn 15% larger for readability
-    ctx.save(); ctx.translate(0, 0.06); ctx.scale(1.15, 1.15); ctx.translate(0, -0.06);
+    // (far out the body is drawn a little larger to read; close up — slow-mo at a gate — at its true size, as it is judged)
+    const BS = 1 + 0.15 * S.clamp((44 - (V.cam ? V.cam.sc : 23)) / 20, 0, 1);
+    ctx.save(); ctx.translate(0, 0.06); ctx.scale(BS, BS); ctx.translate(0, -0.06);
     const yaw = an.yaw, lean = an.lean;
     const P3 = (u, v, z) => { const l = lift(z); return [v + l[0], -u + l[1]]; };
     const rot = (u, v) => [u * Math.cos(yaw) - v * Math.sin(yaw), u * Math.sin(yaw) + v * Math.cos(yaw)];
@@ -5566,14 +5624,19 @@ void main(){
     // helmet: exactly where the gates judge the head (drawn outside the 1.15 enlargement of the body)
     const hu = b.headU === undefined ? 0.1 : b.headU, hv = b.headV || 0;
     {
-      const c0 = P3(hu, hv, headZ), c = [c0[0] / 1.15, 0.06 + (c0[1] - 0.06) / 1.15];
+      const c0 = P3(hu, hv, headZ), c = [c0[0] / BS, 0.06 + (c0[1] - 0.06) / BS];
       ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(yaw * 0.6);
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0.02, 0.03, 0.12, 0.135, 0, 0, 6.2832); ctx.fill();
+      // the face under the peak, looking ahead (it shows from above as the nose and cheeks in front of the helmet)
+      ctx.fillStyle = SKIN; ctx.beginPath(); ctx.ellipse(0, -0.105, 0.06, 0.045, 0, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = 'rgba(150,80,55,.45)'; ctx.beginPath(); ctx.ellipse(0, -0.14, 0.014, 0.016, 0, 0, 6.2832); ctx.fill();          // the nose
       const hg = ctx.createRadialGradient(-0.03, -0.03, 0.01, 0, 0, 0.14); hg.addColorStop(0, '#ffffff'); hg.addColorStop(1, '#cfd2d4');
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, 0, 0.11, 0.128, 0, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = '#f26a1b'; ctx.fillRect(-0.016, -0.125, 0.032, 0.25);
-      ctx.fillStyle = '#16181a'; ctx.beginPath(); ctx.ellipse(0, -0.12, 0.11, 0.06, 0, Math.PI, 0); ctx.fill();               // visor
-      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-0.045 + lp[0] * 0.02, 0.0 + lp[1] * 0.02, 0.035, 0.045, 0, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, 0.01, 0.11, 0.122, 0, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = 'rgba(40,46,50,.55)';                // the vents
+      for (const vx of [-0.055, 0, 0.055]) { ctx.beginPath(); ctx.ellipse(vx, 0.03, 0.012, 0.045, 0, 0, 6.2832); ctx.fill(); }
+      ctx.fillStyle = '#f26a1b'; ctx.fillRect(-0.012, -0.1, 0.024, 0.08);
+      ctx.fillStyle = '#16181a'; ctx.beginPath(); ctx.ellipse(0, -0.105, 0.105, 0.04, 0, Math.PI, 0); ctx.fill();               // the peak
+      ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-0.045 + lp[0] * 0.02, 0.0 + lp[1] * 0.02, 0.03, 0.04, 0, 0, 6.2832); ctx.fill();
       ctx.restore();
     }
     if (highPaddle) paddle();
@@ -5589,13 +5652,18 @@ void main(){
         ctx.beginPath(); ctx.arc(vv, -u + 0.1 * Math.cos(ph), r, 0, 6.2832); ctx.fill();
       }
     }
-    // training: the head's point on the water (what crosses the gate line) and a thread up to the helmet
-    if (training) {
+    // training, and the red-gate moment (mark = how much): the head's point on the water — what crosses the gate line — with
+    // a thread up to the helmet and the ring a pole must not enter
+    // (in the race it shows only right by a pole: where it matters)
+    const mark = (typeof training === 'number' ? training : training ? 1 : 0) * (training === true || training === 1 ? 1 : S.clamp((1.6 - (b.poleNear || 9)) / 0.5, 0, 1));
+    if (mark > 0.05) {
       const hz = lift(headZ);
-      ctx.strokeStyle = 'rgba(120,230,255,.55)'; ctx.lineWidth = 0.02; ctx.beginPath(); ctx.moveTo(hv, -hu); ctx.lineTo(hv + hz[0], -hu + hz[1]); ctx.stroke();
-      ctx.fillStyle = 'rgba(8,20,26,.8)'; ctx.beginPath(); ctx.arc(hv, -hu, 0.075, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = 'rgba(120,230,255,1)'; ctx.beginPath(); ctx.arc(hv, -hu, 0.05, 0, 6.2832); ctx.fill();
-      ctx.strokeStyle = 'rgba(120,230,255,.7)'; ctx.lineWidth = 0.022; ctx.setLineDash([0.04, 0.035]); ctx.beginPath(); ctx.arc(hv, -hu, S.HEAD_R + 0.03, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = Math.min(1, mark);
+      ctx.strokeStyle = 'rgba(120,230,255,.55)'; ctx.lineWidth = 0.015; ctx.beginPath(); ctx.moveTo(hv, -hu); ctx.lineTo(hv + hz[0], -hu + hz[1]); ctx.stroke();
+      ctx.fillStyle = 'rgba(8,20,26,.8)'; ctx.beginPath(); ctx.arc(hv, -hu, 0.05, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = b.dodge ? 'rgba(255,214,90,1)' : 'rgba(120,230,255,1)'; ctx.beginPath(); ctx.arc(hv, -hu, 0.032, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = b.dodge ? 'rgba(255,214,90,.8)' : 'rgba(120,230,255,.7)'; ctx.lineWidth = 0.014; ctx.setLineDash([0.03, 0.025]); ctx.beginPath(); ctx.arc(hv, -hu, S.HEAD_R + 0.02, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
   }
@@ -5948,6 +6016,7 @@ const GAME = {};
     cam.zoom = cam.zoomB * (G.focus ? G.focus.zoom : 1);   // a red gate close: the camera closes in (focus.js)
     if (window.__zoom) cam.zoom = window.__zoom;
     cam.sc = base * cam.zoom; cam.dpr = G.DPR;
+    cam.obl = 1 + 0.9 * (G.focus ? G.focus.k : 0);       // close up: heights lean further (poles read as poles, the paddler sits up)
     const tgt = window.__noRot ? 0 : G.boat.cap > 0 ? cam.ang : G.boat.th;
     if (snap) { cam.ang = tgt; cam.angV = 0; }
     else {
@@ -6538,39 +6607,47 @@ const GAME = {};
   Object.assign(L, { request, update, setMode, setInv, setDeg, reset, note, showBar, rezero });
 })();
 
-/* ===== game/focus.js — the red-gate moment: when the next gate is an upstream one and the boat comes within FOCUS_IN m of it,
-   time slows down (slow-mo) and the camera closes in on the boat, looking a little toward the gate, so the head can be put
-   in on a tight, technical line. It lets go once the gate is taken (or the boat leaves it behind, past FOCUS_OUT m).
-   The race clock runs on the game's own time, so a slow-mo run is timed as if at full speed: it helps, it does not cheat.
-   Settings (menu → настройка игры → у красных ворот): G.focusCfg.slow (time scale at full slow-mo, 1 = off), .zoom. ===== */
+/* ===== game/focus.js — the red-gate moment: when the next gate is an upstream one (or any gate, if «у зелёных тоже») and the
+   boat comes within FOCUS_IN m of it, time slows down (slow-mo) and the camera closes in on the boat, looking a little toward
+   the gate, so the head can be put in on a tight, technical line. It holds while that gate is still to be taken (the boat may
+   swing well below it on the way in: it lets go only past FOCUS_OUT m) and for HOLD_REAL seconds of real time after the gate
+   is decided (taken or penalised), then eases out. The race clock runs on the game's own time, so a slow-mo run is timed as if
+   at full speed: it helps, it does not cheat.
+   Settings (menu → настройка игры): G.focusCfg.slow (time scale at full slow-mo, 1 = off), .zoom, .greens. ===== */
 (() => {
   'use strict';
   const G = GAME, S = SIM;
-  const FOCUS_IN = 7.5, FOCUS_OUT = 11;                // m from the gate
-  G.focusCfg = { slow: 0.4, zoom: 1.8 };
-  const F = G.focus = { k: 0, on: false, gate: -1, ts: 1, zoom: 1, lx: 0, ly: 0 };
+  const FOCUS_IN = 7.5, FOCUS_OUT = 25, HOLD_REAL = 3.5;  // m from the gate; s of real time after the gate is decided
+  G.focusCfg = { slow: 0.4, zoom: 2.5, greens: false };
+  const F = G.focus = { k: 0, on: false, gate: -1, ts: 1, zoom: 1, lx: 0, ly: 0, hold: 0 };
+  const wants = g => !!g && (g.type === 'up' || G.focusCfg.greens);
+  const near = (g, d) => Math.hypot(G.boat.x - g.x, G.boat.y - g.y) < d;
   // one frame (real seconds): how far into the moment we are, and the time scale for the world this frame
   F.update = dt => {
+    const active = G.running && !G.training && !G.editing && (G.focusCfg.slow < 0.98 || G.focusCfg.zoom > 1.02);
     let want = false;
-    const active = G.running && !G.training && !G.editing && G.boat.cap <= 0 && (G.focusCfg.slow < 0.98 || G.focusCfg.zoom > 1.02);
     if (active) {
-      const fp = S.firstPending(G.race), g = S.GATES[fp];
-      if (g && g.type === 'up') {
-        const d = Math.hypot(G.boat.x - g.x, G.boat.y - g.y);
-        if (F.on && F.gate === fp) want = d < FOCUS_OUT;
-        else want = d < FOCUS_IN;
-        if (want) { F.gate = fp; F.lx = g.x; F.ly = g.y; }
+      const R = G.race;
+      if (F.gate >= 0 && S.GATES[F.gate]) {
+        const g = S.GATES[F.gate];
+        if (R.res[F.gate]) { F.hold += dt; want = F.hold < HOLD_REAL; }   // decided: hold on in real time, then let go
+        else { F.hold = 0; want = near(g, FOCUS_OUT); }                    // still to take: hold while the boat is anywhere near
+        if (!want) F.gate = -1;
       }
-    }
+      // the next gate to take, if it wants the moment and is close: starts it, or takes over from a gate just decided
+      const fp = S.firstPending(R), g = S.GATES[fp];
+      if ((F.gate < 0 || R.res[F.gate]) && fp !== F.gate && wants(g) && near(g, FOCUS_IN)) { F.gate = fp; F.hold = 0; want = true; }
+      if (F.gate >= 0) { const gg = S.GATES[F.gate]; F.lx = gg.x; F.ly = gg.y; }
+    } else F.gate = -1;
     F.on = want;
-    F.k += ((want ? 1 : 0) - F.k) * (1 - Math.exp(-dt * (want ? 5 : 3)));
+    F.k += ((want ? 1 : 0) - F.k) * (1 - Math.exp(-dt * (want ? 5 : 2.5)));
     if (F.k < 0.002) F.k = 0;
     F.ts = 1 - F.k * (1 - G.focusCfg.slow);
     F.zoom = 1 + F.k * (G.focusCfg.zoom - 1);
     document.body.classList.toggle('slowmo', F.k > 0.3);
     return F.ts;
   };
-  F.reset = () => { F.k = 0; F.on = false; F.gate = -1; F.ts = 1; F.zoom = 1; document.body.classList.remove('slowmo'); };
+  F.reset = () => { F.k = 0; F.on = false; F.gate = -1; F.ts = 1; F.zoom = 1; F.hold = 0; document.body.classList.remove('slowmo'); };
 })();
 
 /* ===== game/devpanel.js — «настройка игры»: ~18 plain sliders (each moves one or several physics numbers together), the raw
@@ -6589,8 +6666,12 @@ const GAME = {};
   const MACROS = [
     ['slow', 'у красных ворот', 'слоумо', 'когда подъезжаешь к красным, время замедляется. 0 — выкл', 0, 75, 60,
       v => (v < 1 ? 'выкл' : (100 / (100 - v)).toFixed(1) + '× медленнее'), v => { G.focusCfg.slow = 1 - v / 100; }, []],
-    ['zoom', 'у красных ворот', 'приближение камеры', 'насколько камера наезжает на лодку у красных', 100, 250, 180,
+    ['zoom', 'у красных ворот', 'приближение камеры', 'насколько камера наезжает на лодку у красных', 100, 400, 250,
       v => (v < 101 ? 'выкл' : '×' + (v / 100).toFixed(1)), v => { G.focusCfg.zoom = v / 100; }, []],
+    ['greens', 'у красных ворот', 'и у зелёных тоже', 'слоумо и камера ближе у всех ворот, не только у красных', 0, 1, 0,
+      v => (v ? 'вкл' : 'выкл'), v => { G.focusCfg.greens = !!v; }, []],
+    ['dodge', 'у красных ворот', 'уклон головы от вешек', 'гребец сам уводит голову и плечи от вешки в последний момент — так голова проходит в сантиметрах', 0, 100, 100,
+      v => (v < 1 ? 'выкл' : v + '%'), v => { P.DODGE = v / 100; }, ['DODGE']],
     ['fwd', 'гребки', 'сила вперёд', 'разгон от гребка вперёд', 50, 150, 100, v => v + '%', v => { S.K.fwd = v / 100; }, []],
     ['wide', 'гребки', 'сила разворотного', 'насколько разворачивает разворотный', 50, 150, 100, v => v + '%', v => { S.K.wide = v / 100; }, []],
     ['draw', 'гребки', 'сила зацепа', 'насколько тянет нос зацеп', 50, 150, 100, v => v + '%', v => { S.K.draw = v / 100; }, []],
@@ -6674,13 +6755,12 @@ const GAME = {};
     try { navigator.clipboard.writeText(txt).then(() => { $('devCopy').textContent = 'скопировано ✓'; setTimeout(() => { $('devCopy').textContent = 'скопировать для Клода'; }, 1500); }, () => {}); } catch (err) {}
   };
 
-  // ---------- the remote (пульт) ----------
-  const RELAY = 'https://ntfy.sh/';
-  const pultCode = new URLSearchParams(location.search).get('pult');
-  const isPc = !!pultCode;
-  let code = store.get('vel_pult');
-  if (!code) { code = Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join(''); store.set('vel_pult', code); }
-  if (isPc) code = pultCode.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+  // ---------- the remote (пульт): a 3-digit code. The phone starts listening as soon as «настройка игры» is opened; the
+  // computer opens …/slalom/?pult and types the code (or …/slalom/?pult=427) ----------
+  const RELAY = 'https://ntfy.sh/', TOPIC = c => 'velslalom-pult-' + c;
+  const q = new URLSearchParams(location.search), isPc = q.has('pult');
+  let code = store.get('vel_pult3');
+  if (!/^\d{3}$/.test(code || '')) { code = String(100 + Math.floor(Math.random() * 900)); store.set('vel_pult3', code); }
   const me = isPc ? 'pc' : 'phone';
   const st = $('pultSt');
   const say = t => { st.textContent = t; };
@@ -6689,13 +6769,13 @@ const GAME = {};
     on: false,
     push(body) {                                        // a change made here goes to the other side
       if (!remote.on) return;
-      try { fetch(RELAY + 'slalom-' + code, { method: 'POST', body: JSON.stringify(Object.assign({ f: me }, body)) }).catch(() => say('не отправилось — нет связи?')); } catch (e) {}
+      try { fetch(RELAY + TOPIC(code), { method: 'POST', body: JSON.stringify(Object.assign({ f: me }, body)) }).catch(() => say('не отправилось — нет связи?')); } catch (e) {}
     },
     start() {
       if (es || typeof EventSource === 'undefined') return;
       remote.on = true;
-      es = new EventSource(RELAY + 'slalom-' + code + '/sse');
-      es.onopen = () => { say(isPc ? 'связь есть, ищу телефон…' : 'жду пульт… открой на компе ссылку выше'); if (isPc) hello(); else remote.push({ state: changed() }); };
+      es = new EventSource(RELAY + TOPIC(code) + '/sse');
+      es.onopen = () => { say(isPc ? 'связь есть, ищу телефон с кодом ' + code + '…' : 'жду пульт'); if (isPc) hello(); else remote.push({ state: changed() }); };
       es.onerror = () => say('нет связи с ретранслятором, пробую ещё…');
       es.onmessage = ev => {
         let d; try { d = JSON.parse(ev.data); d = d.event === 'message' ? JSON.parse(d.message) : null; } catch (e) { return; }
@@ -6711,21 +6791,28 @@ const GAME = {};
         }
       };
     },
-    stop() { if (es) { es.close(); es = null; } remote.on = false; say(''); },
+    stop() { if (es) { es.close(); es = null; } remote.on = false; clearInterval(helloT); say(''); },
   };
-  function hello() { remote.push({ hello: 1 }); clearInterval(helloT); helloT = setInterval(() => { if (Date.now() - seen > 20000) { remote.push({ hello: 1 }); say('жду телефон: на телефоне меню → настройка игры → «ждать пульт»'); } }, 15000); }
-  const link = 'kasatskiy.github.io/slalom/?pult=' + code;
-  $('pultInfo').innerHTML = isPc ? `пульт для телефона с кодом <b>${code}</b>` : `на компе открой <b>${link}</b> и включи тут «ждать пульт». Код ${code}. Связь идёт через бесплатный ретранслятор ntfy.sh, передаются только настройки`;
-  const pultOn = $('pultOn');
+  function hello() { remote.push({ hello: 1 }); clearInterval(helloT); helloT = setInterval(() => { if (Date.now() - seen > 20000) { remote.push({ hello: 1 }); say('жду телефон: открой на нём меню → «настройка игры»'); } }, 15000); }
+  const info = $('pultInfo'), inp = $('pultCode'), go = $('pultGo');
   if (isPc) {
-    pultOn.parentNode.style.display = 'none';
     document.body.classList.add('pult'); G.pult = true;
     $('tune').open = true;
-    remote.start();
+    $('tune').querySelector('summary').after($('pultHdr'), info, $('pultPc'), st);   // the code box first, on top
+    info.textContent = 'введи код с телефона (он в меню → «настройка игры» → «пульт с компа»)';
+    const given = (q.get('pult') || store.get('vel_pult_last') || '').replace(/\D/g, '').slice(0, 3);
+    inp.value = given;
+    const connect = () => {
+      const c = inp.value.replace(/\D/g, '').slice(0, 3); if (c.length !== 3) { say('нужно 3 цифры'); return; }
+      remote.stop(); code = c; store.set('vel_pult_last', c); remote.start();
+    };
+    go.onclick = e => { e.preventDefault(); connect(); };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
+    if (given.length === 3) connect();
   } else {
-    pultOn.checked = store.get('vel_pult_on') === '1';
-    pultOn.addEventListener('change', () => { store.set('vel_pult_on', pultOn.checked ? '1' : '0'); pultOn.checked ? remote.start() : remote.stop(); });
-    if (pultOn.checked) remote.start();
+    $('pultPc').style.display = 'none';
+    info.innerHTML = `код пульта: <b class="pcode">${code}</b><br>на компе открой <b>kasatskiy.github.io/slalom/?pult</b> и введи эти 3 цифры. Связь через бесплатный ретранслятор ntfy.sh, передаются только настройки`;
+    $('tune').addEventListener('toggle', () => { if ($('tune').open) remote.start(); });
   }
   G.devpanel = { setMacro, applyState, changed, remote, code };
 })();
@@ -6873,7 +6960,7 @@ const GAME = {};
   const retry = [], touchWhy = [];
   function ev(k, i, x, why) {
     if (k === 'touch') { touchWhy[i] = why; flash('+2 · ' + why, 'y'); tone(980, 0.18, 0.09, 'triangle'); tone(2400, 0.05, 0.03, 'square'); const g = S.GATES[i]; if (g) { g.sw = g.sw || [0, 0]; g.swv = g.swv || [0, 0]; g.swv[x > g.x ? 1 : 0] += (G.boat.vx >= 0 ? 1 : -1) * 0.9; } }
-    if (k === 'gate') { tone(1560, 0.05, 0.07); if (G.training) flash('ворота ' + (i + 1) + (G.race.touch[i] ? ' · +2 ' + touchWhy[i] : ' · чисто'), G.race.touch[i] ? 'y' : 'g'); }
+    if (k === 'gate') { tone(1560, 0.05, 0.07); if (!G.training && G.focus.k > 0.3) flash('ворота ' + (i + 1) + (G.race.touch[i] ? ' · +2 ' + touchWhy[i] : ' · чисто'), G.race.touch[i] ? 'y' : 'g'); if (G.training) flash('ворота ' + (i + 1) + (G.race.touch[i] ? ' · +2 ' + touchWhy[i] : ' · чисто'), G.race.touch[i] ? 'y' : 'g'); }
     if (k === 'miss') { flash('+50 · ' + why, 'r'); tone(220, 0.12, 0.25, 'sawtooth'); }
     if (k === 'nohull') { flash('голова прошла, лодка — нет: не засчитано', 'y'); tone(500, 0.08, 0.08, 'triangle'); }
     if (G.training && (k === 'gate' || k === 'miss' || k === 'touch')) retry[i] = 2.5;
@@ -6928,7 +7015,7 @@ const GAME = {};
     G.fx.update(sdt); G.updateAnim(sdt); G.readout.track();
     if (G.shake > 0) G.shake -= dt;
     if (G.editing) G.editor.cam(); else G.updateCam(dt, false);
-    Render.frame(cam, G.VW, G.VH, G.DPRG, { t: G.tGame, boat: G.boat, anim, race: G.race, training: G.training, foam: G.foam, drops: G.drops, vort: S.vort,
+    Render.frame(cam, G.VW, G.VH, G.DPRG, { t: G.tGame, boat: G.boat, anim, race: G.race, training: G.training, focusK: G.focus.k, foam: G.foam, drops: G.drops, vort: S.vort,
       splashes: G.fx.splashList(), noWater: !!window.__noWater, foamSkip: frameNo % LEVELS[lvl].foamEvery !== 0 });
     G.gT.clearRect(0, 0, G.cvO.width, G.cvO.height); G.hud.overlay(G.gT); G.hud.draw(); G.hud.msgFrame(dt); G.audio.frame();
     if (rawMs > 0 && rawMs < 250) G.hud.perf(rawMs, simMs);
