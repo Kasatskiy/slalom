@@ -14,6 +14,9 @@
   /* the look: a soft vignette and a warm-sun / cool-shade grade over the picture (no cost: the compositor does it) */
   #grade{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse 85% 70% at 50% 62%,rgba(255,236,200,0) 55%,rgba(10,20,24,.34) 100%),linear-gradient(180deg,rgba(255,226,170,.06),rgba(0,30,40,.06))}
   body.editing #grade{display:none}
+  /* slow-mo at a red gate: the edges darken a little more, the picture cools */
+  #grade{transition:box-shadow .4s}
+  body.slowmo #grade{box-shadow:inset 0 0 120px 30px rgba(8,24,34,.45)}
   #world{z-index:1;background:#4f6b38}#top{z-index:2}#ovl{z-index:4;pointer-events:none}
   body{background:#4f6b38}
   #hud{position:fixed;left:0;right:0;top:0;z-index:5;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 0;display:flex;gap:8px;align-items:center;pointer-events:none;opacity:0;transition:opacity .3s}
@@ -95,6 +98,14 @@
   .dr{margin:6px 0}.dr .dl{font-size:11.5px;line-height:1.25;color:rgba(244,242,234,.75)}.dr .dl b{color:#fff;font-weight:700;margin-right:4px}
   .dr .dc{display:flex;align-items:center;gap:8px}.dr input{flex:1;accent-color:var(--or)}.dr output{width:48px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
   .dr.chg .dl b{color:var(--or)}
+  .dr.mr{margin:11px 0}.mr .mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.mr .mh b{font-size:13px;color:#fff}
+  .mr .mh output{font-size:12.5px;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}.mr input{width:100%;margin:4px 0 0;accent-color:var(--or)}
+  .dr.mr.chg .mh b{color:var(--or)}
+  /* the remote on a computer: only the settings, wide and calm */
+  body.pult canvas,body.pult #hud,body.pult #grade{display:none}
+  body.pult #start .card>*:not(#tune):not(h1){display:none}
+  body.pult #start .card{max-width:560px}
+  body.pult #tune>summary{pointer-events:none;font-size:16px}
   .db{display:flex;gap:8px;margin-top:10px}.db .btn2{flex:1;margin:0;padding:10px 6px;font-size:13px}
   #devOut{display:none;width:100%;box-sizing:border-box;margin-top:8px;height:70px;background:rgba(0,0,0,.35);color:#fff;border:1px solid var(--line);border-radius:8px;font:11px ui-monospace,Menlo,monospace;padding:6px}
   #leanBar{position:fixed;left:0;right:0;bottom:0;z-index:6;height:calc(env(safe-area-inset-bottom,0px) + 64px);display:none;touch-action:none}
@@ -150,7 +161,7 @@
   </div>
   <div class="row simOnly"><div class="ic">◢</div><div><b>крен</b> — чуть поверни телефон вокруг длинной стороны: правый край от себя — крен вправо, левый — влево. Хватает 2–3°, в любой позе. Значок крена — слева над лодкой; тап по нему — «ровно» там, как держишь сейчас.</div></div>
   <div class="row simOnly"><div class="ic">◤</div><div><b>свеча</b> — крен наружу разворота, туда, куда уходит корма: правый крен + правый широкий, левый зацеп или левый от кормы (и наоборот). Корма под воду, нос вверх, лодка крутится почти на месте. Выровнял — нос падает; гребок в этот момент — лодка выпрыгивает вперёд. В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
-  <div class="row"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Нос и корма проходят под вешками. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50.</div></div>
+  <div class="row"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Нос и корма проходят под вешками. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50. У красных включается слоумо и камера наезжает на лодку — время заезда при этом идёт честно, как без слоумо.</div></div>
   <div class="cur"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="45"><output id="curOut">4.5 м/с</output></div>
   <div id="best"></div>
   <div class="cur"><span>КАМЕРА</span><div class="seg" id="camSeg"><button data-m="1">с наклоном</button><button data-m="0">строго сверху</button></div></div>
@@ -165,20 +176,21 @@
   <button class="btn" id="go" disabled>СТАРТ</button>
   <button class="btn2" id="train" disabled>тренировка · стоячая вода</button>
   <button class="btn2" id="edit">редактор ворот</button>
-  <details id="tune"><summary>для разработки</summary>
-    <div class="dn">сила гребков</div>
-    <div class="kr"><span>вперёд</span><input type="range" min="50" max="150" value="100" data-k="fwd"><output>100%</output></div>
-    <div class="kr"><span>широкий</span><input type="range" min="50" max="150" value="100" data-k="wide"><output>100%</output></div>
-    <div class="kr"><span>зацеп</span><input type="range" min="50" max="150" value="100" data-k="draw"><output>100%</output></div>
-    <div class="kr"><span>от кормы</span><input type="range" min="50" max="150" value="100" data-k="stern"><output>100%</output></div>
-    <label class="chk"><input type="checkbox" id="rotOn" checked> камера крутится с лодкой</label>
-    <label class="chk"><input type="checkbox" id="dbgOn"> цифры гребка и стрелки течения</label>
+  <details id="tune"><summary>настройка игры</summary>
+    <div class="dn">меняется сразу, даже посреди заезда, и запоминается на этом телефоне</div>
+    <div id="macros"></div>
+    <div class="dg">экран</div>
+    <label class="chk"><input type="checkbox" id="rotOn" checked> камера крутится вместе с лодкой</label>
+    <label class="chk"><input type="checkbox" id="dbgOn"> течение стрелками и цифры гребка</label>
     <label class="chk"><input type="checkbox" id="perfOn"> FPS</label>
-    <details id="dev"><summary>вся физика</summary>
-      <div class="dn">крути и проверяй в тренировке; меняется сразу, запоминается на этом телефоне. «Скопировать изменения» — и кидай мне текст</div>
+    <div class="dg">пульт с компа</div>
+    <div class="dn" id="pultInfo"></div>
+    <label class="chk"><input type="checkbox" id="pultOn"> ждать пульт</label>
+    <div class="dn" id="pultSt"></div>
+    <div class="db"><button class="btn2" id="devCopy">скопировать для Клода</button><button class="btn2" id="devReset">сбросить всё</button></div>
+    <textarea id="devOut" readonly></textarea>
+    <details id="dev"><summary>сырые цифры физики — только если я попрошу</summary>
       <div id="devParams"></div>
-      <div class="db"><button class="btn2" id="devCopy">скопировать изменения</button><button class="btn2" id="devReset">сбросить</button></div>
-      <textarea id="devOut" readonly></textarea>
     </details>
   </details>
   <div id="loading">готовлю воду…</div>
@@ -5931,7 +5943,9 @@ const GAME = {};
     const base = 0.21 * Math.min(G.W, G.H * 0.62) / 3.5;
     const gs = Math.hypot(G.boat.vx, G.boat.vy);
     const zt = S.clamp(1.05 - (gs - 3) * 0.045, 0.80, 1.05);
-    cam.zoom += (zt - cam.zoom) * (snap ? 1 : 1 - Math.exp(-dt * 1.2));
+    cam.zoomB = cam.zoomB || 1;
+    cam.zoomB += (zt - cam.zoomB) * (snap ? 1 : 1 - Math.exp(-dt * 1.2));
+    cam.zoom = cam.zoomB * (G.focus ? G.focus.zoom : 1);   // a red gate close: the camera closes in (focus.js)
     if (window.__zoom) cam.zoom = window.__zoom;
     cam.sc = base * cam.zoom; cam.dpr = G.DPR;
     const tgt = window.__noRot ? 0 : G.boat.cap > 0 ? cam.ang : G.boat.th;
@@ -5945,7 +5959,9 @@ const GAME = {};
     cam.ca = Math.cos(cam.ang); cam.sa = Math.sin(cam.ang);
     // the boat sits low on the screen (more river ahead); the view leads a little where the boat is going
     cam.ax = G.OX + G.W / 2; cam.ay = G.OY + G.H * G.ANCH;
-    const tx = G.boat.x + S.clamp(G.boat.vx * 0.35, -2.5, 2.5), ty = G.boat.y + S.clamp(G.boat.vy * 0.35, -2.5, 2.5);
+    const fk = G.focus ? G.focus.k : 0, lead = 1 - fk;  // at a red gate: no lead, look a little toward the gate
+    let tx = G.boat.x + S.clamp(G.boat.vx * 0.35, -2.5, 2.5) * lead, ty = G.boat.y + S.clamp(G.boat.vy * 0.35, -2.5, 2.5) * lead;
+    if (fk > 0) { tx += S.clamp((G.focus.lx - G.boat.x) * 0.4, -2.5, 2.5) * fk; ty += S.clamp((G.focus.ly - G.boat.y) * 0.4, -2.5, 2.5) * fk; }
     const k1 = snap ? 1 : 1 - Math.exp(-dt * 4);
     cam.cx += (tx - cam.cx) * k1; cam.cy += (ty - cam.cy) * k1;
     if (G.shake > 0) { cam.cx += (Math.random() - 0.5) * 0.15; cam.cy += (Math.random() - 0.5) * 0.15; }
@@ -6285,7 +6301,7 @@ const GAME = {};
   function ezStart(kind, side, p) {
     const b = G.boat; if (b.cap > 0) return;
     if (b.ctrl) ezEnd(b.ctrl, true);
-    const c = S.scripted(kind, side, EZDUR[kind] || 0.4, 0);
+    const c = S.scripted(kind, side, (EZDUR[kind] || 0.4) / (G.ezTempo || 1), 0);
     c.input = kind; c.ez = p ? p.id : -1; c.pmax = p && kind !== 'fwd' ? S.clamp(0.4 + EZGO / (0.42 * Math.min(G.W, G.H)), 0.45, 1) : 1;
     b.ctrl = c; if (p) p.c = c;
     strokeStart(c, EZNAME[kind]);
@@ -6522,36 +6538,196 @@ const GAME = {};
   Object.assign(L, { request, update, setMode, setInv, setDeg, reset, note, showBar, rezero });
 })();
 
-/* ===== game/devpanel.js — every physics constant as a slider (menu → «для разработки» → «вся физика»).
-   Changes apply at once and are kept on this phone; «скопировать изменения» gives the changed values as text to send back. ===== */
+/* ===== game/focus.js — the red-gate moment: when the next gate is an upstream one and the boat comes within FOCUS_IN m of it,
+   time slows down (slow-mo) and the camera closes in on the boat, looking a little toward the gate, so the head can be put
+   in on a tight, technical line. It lets go once the gate is taken (or the boat leaves it behind, past FOCUS_OUT m).
+   The race clock runs on the game's own time, so a slow-mo run is timed as if at full speed: it helps, it does not cheat.
+   Settings (menu → настройка игры → у красных ворот): G.focusCfg.slow (time scale at full slow-mo, 1 = off), .zoom. ===== */
 (() => {
   'use strict';
-  const G = GAME, S = SIM, $ = G.$;
-  const host = $('devParams'); if (!host) return;
+  const G = GAME, S = SIM;
+  const FOCUS_IN = 7.5, FOCUS_OUT = 11;                // m from the gate
+  G.focusCfg = { slow: 0.4, zoom: 1.8 };
+  const F = G.focus = { k: 0, on: false, gate: -1, ts: 1, zoom: 1, lx: 0, ly: 0 };
+  // one frame (real seconds): how far into the moment we are, and the time scale for the world this frame
+  F.update = dt => {
+    let want = false;
+    const active = G.running && !G.training && !G.editing && G.boat.cap <= 0 && (G.focusCfg.slow < 0.98 || G.focusCfg.zoom > 1.02);
+    if (active) {
+      const fp = S.firstPending(G.race), g = S.GATES[fp];
+      if (g && g.type === 'up') {
+        const d = Math.hypot(G.boat.x - g.x, G.boat.y - g.y);
+        if (F.on && F.gate === fp) want = d < FOCUS_OUT;
+        else want = d < FOCUS_IN;
+        if (want) { F.gate = fp; F.lx = g.x; F.ly = g.y; }
+      }
+    }
+    F.on = want;
+    F.k += ((want ? 1 : 0) - F.k) * (1 - Math.exp(-dt * (want ? 5 : 3)));
+    if (F.k < 0.002) F.k = 0;
+    F.ts = 1 - F.k * (1 - G.focusCfg.slow);
+    F.zoom = 1 + F.k * (G.focusCfg.zoom - 1);
+    document.body.classList.toggle('slowmo', F.k > 0.3);
+    return F.ts;
+  };
+  F.reset = () => { F.k = 0; F.on = false; F.gate = -1; F.ts = 1; F.zoom = 1; document.body.classList.remove('slowmo'); };
+})();
+
+/* ===== game/devpanel.js — «настройка игры»: ~18 plain sliders (each moves one or several physics numbers together), the raw
+   numbers folded away below, and the remote: the same panel on a computer (…/slalom/?pult=CODE) changes the phone's game live,
+   no reload. The remote goes through ntfy.sh (a free public relay: the phone listens to the topic slalom-CODE, the computer
+   posts to it). Only game settings travel, nothing personal; whoever knows the code could change them, nothing more.
+   Everything is kept on this device; «скопировать для Клода» gives the changes as text. ===== */
+(() => {
+  'use strict';
+  const G = GAME, S = SIM, $ = G.$, P = S.P, D = S.DEFAULTS;
+  const host = $('macros'), rawHost = $('devParams'); if (!host) return;
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
-  const fmt = (v, step) => (step >= 1 ? v.toFixed(0) : step >= 0.1 ? v.toFixed(1) : v.toFixed(2));
-  const rows = [];
+  const scale = (keys, k) => { for (const key of keys) P[key] = D[key] * k; };
+  const each = (list, f) => { for (const ft of list || []) f(ft); };
+  // [id, group, name, what it does, min, max, default, how to show it, apply, raw keys it moves]
+  const MACROS = [
+    ['slow', 'у красных ворот', 'слоумо', 'когда подъезжаешь к красным, время замедляется. 0 — выкл', 0, 75, 60,
+      v => (v < 1 ? 'выкл' : (100 / (100 - v)).toFixed(1) + '× медленнее'), v => { G.focusCfg.slow = 1 - v / 100; }, []],
+    ['zoom', 'у красных ворот', 'приближение камеры', 'насколько камера наезжает на лодку у красных', 100, 250, 180,
+      v => (v < 101 ? 'выкл' : '×' + (v / 100).toFixed(1)), v => { G.focusCfg.zoom = v / 100; }, []],
+    ['fwd', 'гребки', 'сила вперёд', 'разгон от гребка вперёд', 50, 150, 100, v => v + '%', v => { S.K.fwd = v / 100; }, []],
+    ['wide', 'гребки', 'сила разворотного', 'насколько разворачивает разворотный', 50, 150, 100, v => v + '%', v => { S.K.wide = v / 100; }, []],
+    ['draw', 'гребки', 'сила зацепа', 'насколько тянет нос зацеп', 50, 150, 100, v => v + '%', v => { S.K.draw = v / 100; }, []],
+    ['stern', 'гребки', 'сила обратного', 'разворот и торможение обратным', 50, 150, 100, v => v + '%', v => { S.K.stern = v / 100; }, []],
+    ['tempo', 'гребки', 'темп гребков', 'быстрее — каждый гребок короче и резче (режим «просто»)', 60, 150, 100, v => v + '%', v => { G.ezTempo = v / 100; }, []],
+    ['rud', 'гребки', 'руль', 'насколько сильно подруливает зажатый палец', 50, 160, 100, v => v + '%', v => { P.KRUD = D.KRUD * v / 100; }, ['KRUD']],
+    ['mass', 'лодка', 'тяжесть', 'тяжелее — медленнее разгоняется и крутится, зато дольше катится', 70, 140, 100, v => v + '%', v => scale(['MF', 'ML', 'I'], v / 100), ['MF', 'ML', 'I']],
+    ['grip', 'лодка', 'держит линию', 'больше — меньше сносит боком, лодка режет', 60, 160, 100, v => v + '%', v => scale(['KL2', 'KL1'], v / 100), ['KL2', 'KL1']],
+    ['glide', 'лодка', 'накат', 'больше — дальше катится после гребка', 60, 160, 100, v => v + '%', v => scale(['KF2', 'KF1'], 100 / v), ['KF2', 'KF1']],
+    ['spin', 'лодка', 'гашение вращения', 'больше — лодка быстрее перестаёт крутиться', 50, 160, 100, v => v + '%', v => scale(['TAU0'], v / 100), ['TAU0']],
+    ['eddy', 'вода', 'жёсткость суводей', 'сила обратки в суводях: больше — сильнее крутит на линии', 30, 180, 100, v => v + '%',
+      v => each(S.eddies, f => { const e = f.eddy; if (e.Ue0 === undefined) e.Ue0 = e.Ue; e.Ue = e.Ue0 * v / 100; }), []],
+    ['hole', 'вода', 'сила бочек', 'как бочки держат', 40, 180, 100, v => v + '%',
+      v => each(S.holes, f => { const h = f.hole; if (h.Uh0 === undefined) h.Uh0 = h.Uh; h.Uh = h.Uh0 * v / 100; }), []],
+    ['flip', 'вода', 'бочка переворачивает', 'если в бочке накренился не в ту сторону (вверх по течению)', 50, 200, 100, v => v + '%', v => { P.HOLEBAD = D.HOLEBAD * v / 100; }, ['HOLEBAD']],
+    ['cdlEase', 'свеча', 'как легко встаёт', 'больше — свеча встаёт от более слабого разворота', 50, 200, 100, v => v + '%', v => { P.CDLW = D.CDLW * 100 / v; }, ['CDLW']],
+    ['cdlDepth', 'свеча', 'глубина', 'насколько уходит под воду корма', 50, 180, 100, v => v + '%', v => scale(['CDL0', 'CDLE'], v / 100), ['CDL0', 'CDLE']],
+    ['cdlLong', 'свеча', 'как долго крутится', 'больше — дольше крутится на свече', 50, 200, 100, v => v + '%',
+      v => { P.CDLD = Math.min(0.98, D.CDLD * v / 100); P.CDLR = Math.min(1, D.CDLR * v / 100); }, ['CDLD', 'CDLR']],
+  ];
+  const M = {};                                          // id -> { v, def, inp, out, show, apply, keys }
   let group = null;
-  for (const [key, def, min, max, grp, label] of S.PARAMS) {
+  for (const [id, grp, name, hint, min, max, def, show, apply, keys] of MACROS) {
     if (grp !== group) { group = grp; const h = document.createElement('div'); h.className = 'dg'; h.textContent = grp; host.appendChild(h); }
+    const row = document.createElement('div'); row.className = 'dr mr';
+    row.innerHTML = `<div class="mh"><b>${name}</b><output></output></div><div class="dl">${hint}</div><input type="range" min="${min}" max="${max}" step="1">`;
+    const m = M[id] = { v: def, def, inp: row.querySelector('input'), out: row.querySelector('output'), show, apply, keys, row };
+    const old = store.get('vel_m_' + id) || (['fwd', 'wide', 'draw', 'stern'].includes(id) ? store.get('vel_k_' + id) : null);
+    m.v = old !== null && isFinite(+old) ? +old : def;
+    m.inp.addEventListener('input', () => setMacro(id, +m.inp.value, 'ui'));
+    m.inp.addEventListener('change', () => remote.push({ m: { [id]: +m.inp.value } }));
+    host.appendChild(row);
+  }
+  function setMacro(id, v, from) {
+    const m = M[id]; if (!m) return;
+    m.v = v; m.inp.value = v; m.out.textContent = m.show(v); m.row.classList.toggle('chg', v !== m.def);
+    m.apply(v);
+    store.set('vel_m_' + id, v !== m.def ? String(v) : null);
+    for (const k of m.keys) { store.set('vel_p_' + k, null); const r = raw[k]; if (r) r.show(); }   // the plain slider wins over the raw number
+  }
+
+  // ---------- the raw numbers (folded away): every physics constant, for when I ask ----------
+  const raw = {};
+  const fmt = (v, step) => (step >= 1 ? v.toFixed(0) : step >= 0.1 ? v.toFixed(1) : v.toFixed(2));
+  group = null;
+  for (const [key, def, min, max, grp, label] of S.PARAMS) {
+    if (grp !== group) { group = grp; const h = document.createElement('div'); h.className = 'dg'; h.textContent = grp; rawHost.appendChild(h); }
     const span = max - min, step = span >= 100 ? 1 : span >= 10 ? 0.1 : span >= 1 ? 0.01 : 0.005;
     const row = document.createElement('div'); row.className = 'dr';
     row.innerHTML = `<div class="dl"><b>${key}</b> ${label}</div><div class="dc"><input type="range" min="${min}" max="${max}" step="${step}"><output></output></div>`;
     const inp = row.querySelector('input'), out = row.querySelector('output');
-    const saved = parseFloat(store.get('vel_p_' + key));
-    const apply = v => { S.P[key] = v; out.textContent = fmt(v, step); row.classList.toggle('chg', Math.abs(v - def) > step * 0.5); };
-    inp.value = isFinite(saved) ? saved : def; apply(parseFloat(inp.value));
-    inp.addEventListener('input', () => { const v = parseFloat(inp.value); apply(v); store.set('vel_p_' + key, Math.abs(v - def) > step * 0.5 ? String(v) : null); });
-    host.appendChild(row); rows.push({ key, def, inp, apply });
+    const r = raw[key] = { def, step, show: () => { inp.value = P[key]; out.textContent = fmt(P[key], step); row.classList.toggle('chg', Math.abs(P[key] - def) > step * 0.5); } };
+    r.set = (v, from) => { P[key] = v; r.show(); store.set('vel_p_' + key, Math.abs(v - def) > step * 0.5 ? String(v) : null); };
+    inp.addEventListener('input', () => r.set(parseFloat(inp.value), 'ui'));
+    inp.addEventListener('change', () => remote.push({ p: { [key]: P[key] } }));
+    rawHost.appendChild(row);
   }
-  const changed = () => { const o = {}; for (const r of rows) if (Math.abs(S.P[r.key] - r.def) > 1e-9) o[r.key] = S.P[r.key]; return o; };
-  $('devReset').onclick = e => { e.preventDefault(); for (const r of rows) { r.inp.value = r.def; r.apply(r.def); store.set('vel_p_' + r.key, null); } $('devOut').value = ''; };
+  // load: the plain sliders first, then any raw number kept on top
+  for (const id in M) setMacro(id, M[id].v, 'load');
+  for (const key in raw) { const v = parseFloat(store.get('vel_p_' + key)); if (isFinite(v)) P[key] = v; raw[key].show(); }
+
+  const changed = () => {
+    const m = {}, p = {};
+    for (const id in M) if (M[id].v !== M[id].def) m[id] = M[id].v;
+    for (const key in raw) if (store.get('vel_p_' + key) !== null) p[key] = P[key];
+    return { m, p };
+  };
+  function resetAll() {
+    for (const id in M) setMacro(id, M[id].def, 'reset');
+    for (const key in raw) raw[key].set(raw[key].def, 'reset');
+  }
+  function applyState(st) {
+    if (st.m) for (const id in st.m) setMacro(id, +st.m[id], 'remote');
+    if (st.p) for (const key in st.p) if (raw[key]) raw[key].set(+st.p[key], 'remote');
+  }
+  $('devReset').onclick = e => { e.preventDefault(); resetAll(); remote.push({ reset: 1 }); $('devOut').value = ''; };
   $('devCopy').onclick = e => {
     e.preventDefault();
-    const txt = 'параметры: ' + JSON.stringify(changed());
+    const txt = 'настройка: ' + JSON.stringify(changed());
     const out = $('devOut'); out.value = txt; out.style.display = 'block'; out.select();
-    try { navigator.clipboard.writeText(txt).then(() => { $('devCopy').textContent = 'скопировано ✓'; setTimeout(() => { $('devCopy').textContent = 'скопировать изменения'; }, 1500); }, () => {}); } catch (err) {}
+    try { navigator.clipboard.writeText(txt).then(() => { $('devCopy').textContent = 'скопировано ✓'; setTimeout(() => { $('devCopy').textContent = 'скопировать для Клода'; }, 1500); }, () => {}); } catch (err) {}
   };
+
+  // ---------- the remote (пульт) ----------
+  const RELAY = 'https://ntfy.sh/';
+  const pultCode = new URLSearchParams(location.search).get('pult');
+  const isPc = !!pultCode;
+  let code = store.get('vel_pult');
+  if (!code) { code = Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join(''); store.set('vel_pult', code); }
+  if (isPc) code = pultCode.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+  const me = isPc ? 'pc' : 'phone';
+  const st = $('pultSt');
+  const say = t => { st.textContent = t; };
+  let es = null, seen = 0, helloT = null;
+  const remote = {
+    on: false,
+    push(body) {                                        // a change made here goes to the other side
+      if (!remote.on) return;
+      try { fetch(RELAY + 'slalom-' + code, { method: 'POST', body: JSON.stringify(Object.assign({ f: me }, body)) }).catch(() => say('не отправилось — нет связи?')); } catch (e) {}
+    },
+    start() {
+      if (es || typeof EventSource === 'undefined') return;
+      remote.on = true;
+      es = new EventSource(RELAY + 'slalom-' + code + '/sse');
+      es.onopen = () => { say(isPc ? 'связь есть, ищу телефон…' : 'жду пульт… открой на компе ссылку выше'); if (isPc) hello(); else remote.push({ state: changed() }); };
+      es.onerror = () => say('нет связи с ретранслятором, пробую ещё…');
+      es.onmessage = ev => {
+        let d; try { d = JSON.parse(ev.data); d = d.event === 'message' ? JSON.parse(d.message) : null; } catch (e) { return; }
+        if (!d || d.f === me) return;                   // our own message, echoed back
+        seen = Date.now();
+        if (isPc) {
+          if (d.state) { resetAll(); applyState(d.state); say('телефон на связи ✓ — крути, на телефоне меняется сразу'); clearInterval(helloT); }
+        } else {
+          if (d.hello) remote.push({ state: changed() });
+          if (d.reset) resetAll();
+          if (d.m || d.p) applyState(d);
+          say('пульт на связи ✓');
+        }
+      };
+    },
+    stop() { if (es) { es.close(); es = null; } remote.on = false; say(''); },
+  };
+  function hello() { remote.push({ hello: 1 }); clearInterval(helloT); helloT = setInterval(() => { if (Date.now() - seen > 20000) { remote.push({ hello: 1 }); say('жду телефон: на телефоне меню → настройка игры → «ждать пульт»'); } }, 15000); }
+  const link = 'kasatskiy.github.io/slalom/?pult=' + code;
+  $('pultInfo').innerHTML = isPc ? `пульт для телефона с кодом <b>${code}</b>` : `на компе открой <b>${link}</b> и включи тут «ждать пульт». Код ${code}. Связь идёт через бесплатный ретранслятор ntfy.sh, передаются только настройки`;
+  const pultOn = $('pultOn');
+  if (isPc) {
+    pultOn.parentNode.style.display = 'none';
+    document.body.classList.add('pult'); G.pult = true;
+    $('tune').open = true;
+    remote.start();
+  } else {
+    pultOn.checked = store.get('vel_pult_on') === '1';
+    pultOn.addEventListener('change', () => { store.set('vel_pult_on', pultOn.checked ? '1' : '0'); pultOn.checked ? remote.start() : remote.stop(); });
+    if (pultOn.checked) remote.start();
+  }
+  G.devpanel = { setMacro, applyState, changed, remote, code };
 })();
 
 /* ===== game/editor.js — the gate editor: the whole canal from above (downstream up the screen), drag a gate with a finger,
@@ -6729,24 +6905,27 @@ const GAME = {};
   function frame(now) {
     const rawMs = now - last;
     if (window.__runTo !== undefined && frameNo >= window.__runTo) { last = now; requestAnimationFrame(frame); return; }   // tests: hold the picture
-    const dt = window.__fixedDt || Math.min(1 / 30, rawMs / 1000 || 1 / 60); last = now; G.tGame += dt; frameNo++; window.__frameNo = frameNo;
+    if (G.pult) { last = now; requestAnimationFrame(frame); return; }   // the computer as the remote: no game here
+    const dt = window.__fixedDt || Math.min(1 / 30, rawMs / 1000 || 1 / 60); last = now; frameNo++; window.__frameNo = frameNo;
+    const sdt = dt * G.focus.update(dt);                 // the world's time: slower at a red gate (slow-mo), the camera stays real
+    G.tGame += sdt;
     if (G.running && rawMs > 0 && rawMs < 250) quality(rawMs, dt);
     const ts = performance.now();
     const b = G.boat;
-    G.lean.update(dt);
+    G.lean.update(sdt);
     if (G.running && !G.frozen) {
-      G.input.read(dt);
-      S.updateVortices(dt, b.x, b.y);
-      const n = 8, h = dt / n, vx0 = b.vx, vy0 = b.vy;
+      G.input.read(sdt);
+      S.updateVortices(sdt, b.x, b.y);
+      const n = 8, h = sdt / n, vx0 = b.vx, vy0 = b.vy;
       for (let i = 0; i < n; i++) S.step(b, G.race, h, ev);
-      if (G.training) for (let i = 0; i < retry.length; i++) if (retry[i] > 0 && (retry[i] -= dt) <= 0) { G.race.res[i] = 0; G.race.touch[i] = 0; }
+      if (G.training) for (let i = 0; i < retry.length; i++) if (retry[i] > 0 && (retry[i] -= sdt) <= 0) { G.race.res[i] = 0; G.race.touch[i] = 0; }
       const fx = Math.sin(b.th), fy = -Math.cos(b.th), w = S.flowStatic(b.x, b.y);
       b.ur = (b.vx - w[0]) * fx + (b.vy - w[1]) * fy;
-      b.accF = ((b.vx - vx0) * fx + (b.vy - vy0) * fy) / dt;
-      for (const g of S.GATES) if (g.sw) for (let k = 0; k < 2; k++) { g.swv[k] += (-g.sw[k] * 22 - g.swv[k] * 1.6) * dt; g.sw[k] += g.swv[k] * dt * 0.35; }   // poles swing
+      b.accF = ((b.vx - vx0) * fx + (b.vy - vy0) * fy) / sdt;
+      for (const g of S.GATES) if (g.sw) for (let k = 0; k < 2; k++) { g.swv[k] += (-g.sw[k] * 22 - g.swv[k] * 1.6) * sdt; g.sw[k] += g.swv[k] * sdt * 0.35; }   // poles swing
     } else S.updateVortices(dt, b.x, b.y - 10);
     const simMs = performance.now() - ts;
-    G.fx.update(dt); G.updateAnim(dt); G.readout.track();
+    G.fx.update(sdt); G.updateAnim(sdt); G.readout.track();
     if (G.shake > 0) G.shake -= dt;
     if (G.editing) G.editor.cam(); else G.updateCam(dt, false);
     Render.frame(cam, G.VW, G.VH, G.DPRG, { t: G.tGame, boat: G.boat, anim, race: G.race, training: G.training, foam: G.foam, drops: G.drops, vort: S.vort,
@@ -6768,7 +6947,7 @@ const GAME = {};
   function reset() {
     G.boat = S.newBoat(); G.race = S.newRace(); G.fx.clear(); S.vort.length = 0; S.reseed(9876);
     for (const g of S.GATES) { g.sw = [0, 0]; g.swv = [0, 0]; }
-    G.input.reset(); G.lean.reset();
+    G.input.reset(); G.lean.reset(); G.focus.reset();
     G.updateCam(0, true); Render.warm(cam, G.VW, G.VH);
   }
   G.resetRun = () => { reset(); showBest(); };
@@ -6807,12 +6986,7 @@ const GAME = {};
   $('menu').onclick = toMenu;
   $('hMenu').onclick = e => { e.stopPropagation(); toMenu(); };
   // settings: stroke strength sliders, camera turn, readouts
-  for (const inp of document.querySelectorAll('#tune input[type=range][data-k]')) {
-    const key = inp.dataset.k, out = inp.nextElementSibling;
-    { const v = store.get('vel_k_' + key); if (v) inp.value = v; }
-    const apply = () => { S.K[key] = inp.value / 100; out.textContent = inp.value + '%'; store.set('vel_k_' + key, inp.value); };
-    inp.addEventListener('input', apply); apply();
-  }
+  // (the stroke strengths and the rest: devpanel.js)
   const toggle = (id, key, def, fn) => { const el = $(id); const v = store.get(key); el.checked = v === null ? def : v === '1'; const ap = () => { fn(el.checked); store.set(key, el.checked ? '1' : '0'); }; el.addEventListener('change', ap); ap(); };
   // the lean: by the phone / buttons / off; the sensitivity (right = more: the turn of the phone that makes the edge, 8..1 deg);
   // the other way round. The sensitivity and the side show only for the phone
