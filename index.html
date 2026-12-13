@@ -126,7 +126,7 @@
   <div class="row"><div class="ic">◢</div><div><b>крен</b> — чуть поверни телефон вокруг длинной стороны: правый край от себя — крен вправо, левый — влево. Хватает 2–3°, в любой позе: сидя, лёжа, стоймя. Лодка встаёт на кант, гребец отклоняется вбок и назад (прямые ворота так берутся «на голову»). На ходу кант плавно заворачивает лодку. Значок крена — слева над лодкой; тап по нему — «ровно» там, как держишь сейчас.</div></div>
   <div class="row"><div class="ic">◤</div><div><b>свеча</b> — крен наружу разворота, туда, куда уходит корма: правый крен + правый широкий, левый зацеп или левый от кормы (и наоборот). Корма уходит под воду, нос вверх, ход уходит в разворот, лодка крутится почти на месте. Крен внутрь разворота, наоборот, гасит кручение: на ходу лодка режет дугу. Чем резче широкий и быстрее лодка — тем глубже и дальше (до ~160°); на струе у суводи течение докручивает. Выровнял телефон — нос падает, вращение стоп; продольный гребок в этот момент — лодка выпрыгивает вперёд (опоздал — слабее). Гребок без выравнивания тоже роняет свечу, но выход медленнее. В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
   <div class="row"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Нос и корма проходят под вешками. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50.</div></div>
-  <div class="cur"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="38"><output id="curOut">3.8 м/с</output></div>
+  <div class="cur"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="45"><output id="curOut">4.5 м/с</output></div>
   <div id="best"></div>
   <div class="cur"><span>КРЕН</span><div class="seg" id="leanSeg"><button data-m="tilt">телефоном</button><button data-m="bar">кнопками</button><button data-m="off">выкл</button></div></div>
   <div class="sens tiltOnly">
@@ -184,112 +184,2414 @@ const SIM = {};
   Object.assign(SIM, { clamp, sat, smooth, lerp, interp });
 })();
 
-/* ===== sim/canal.js — the Veltrusy canal from the CAD plan: banks, obstacles, holes, eddies ===== */
+/* ===== sim/velmap.js — the Veltrusy canal as Denis checked it on the blueprint (v3 + answers of 2026-12-13).
+   s = metres from the start along the canal (downstream), x = metres from the left (dyke) wall; 'W' = the right wall.
+   Б holes (size S/M/L/XL, hold of 10, length of the suction zone), С eddies, В waves, П structures, gates. ===== */
+SIM.VELMAP = {
+ "note": "Veltrusy canal map: s = metres from the start along the canal (downstream), x = metres from the left (dyke) wall. Edit here; the game and the blueprint both read it.",
+ "walls": [
+  [
+   -10,
+   19.2
+  ],
+  [
+   20,
+   19.2
+  ],
+  [
+   40,
+   19.0
+  ],
+  [
+   60,
+   18.9
+  ],
+  [
+   100,
+   18.9
+  ],
+  [
+   140,
+   18.9
+  ],
+  [
+   160,
+   19.0
+  ],
+  [
+   180,
+   19.3
+  ],
+  [
+   200,
+   19.5
+  ],
+  [
+   220,
+   19.6
+  ],
+  [
+   240,
+   19.8
+  ],
+  [
+   260,
+   19.8
+  ],
+  [
+   280,
+   19.7
+  ],
+  [
+   300,
+   19.5
+  ],
+  [
+   320,
+   19.5
+  ],
+  [
+   340,
+   19.7
+  ],
+  [
+   370,
+   19.8
+  ]
+ ],
+ "bridge": [
+  276.2,
+  278.6
+ ],
+ "start": 0.0,
+ "finish": 351.0,
+ "structures": [
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     28.6,
+     "W"
+    ],
+    [
+     34.2,
+     15.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "было «?», Деня подтвердил",
+   "id": "П1",
+   "look": "box"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     33.8,
+     0
+    ],
+    [
+     41.5,
+     6.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П2",
+   "look": "boxw"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     46.5,
+     "W"
+    ],
+    [
+     50.0,
+     15.6
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "короткая наискосок (правка 3)",
+   "id": "П3",
+   "look": "box"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     61.5,
+     0
+    ],
+    [
+     64.3,
+     5.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П4",
+   "look": "box"
+  },
+  {
+   "kind": "log",
+   "pts": [
+    [
+     61.7,
+     "W"
+    ],
+    [
+     62.1,
+     13.6
+    ]
+   ],
+   "tyres": 0,
+   "seen": false,
+   "note": "только план",
+   "id": "П5",
+   "look": "beam"
+  },
+  {
+   "kind": "block",
+   "pts": [
+    [
+     80.3,
+     "W"
+    ],
+    [
+     80.6,
+     16.2
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "новый блок (правка 7)",
+   "id": "П6",
+   "look": "box"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     89.5,
+     0
+    ],
+    [
+     98.5,
+     6.5
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П7",
+   "look": "box"
+  },
+  {
+   "kind": "log",
+   "pts": [
+    [
+     101.6,
+     "W"
+    ],
+    [
+     106.6,
+     12.4
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П8",
+   "look": "beam"
+  },
+  {
+   "kind": "block",
+   "pts": [
+    [
+     114.0,
+     0
+    ],
+    [
+     114.5,
+     4.8
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "Hokejka: блок слева (правка 10)",
+   "id": "П9",
+   "look": "box"
+  },
+  {
+   "kind": "block",
+   "pts": [
+    [
+     119.6,
+     "W"
+    ],
+    [
+     120.3,
+     15.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "новый блок (правка 11)",
+   "id": "П10",
+   "look": "box"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     129.5,
+     0
+    ],
+    [
+     133.0,
+     4.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П11",
+   "look": "boxw"
+  },
+  {
+   "kind": "block",
+   "pts": [
+    [
+     149.6,
+     "W"
+    ],
+    [
+     150.4,
+     14.4
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "новый блок (правка 12)",
+   "id": "П12",
+   "look": "box"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     154.4,
+     0
+    ],
+    [
+     159.5,
+     5.2
+    ]
+   ],
+   "tyres": 1,
+   "seen": true,
+   "note": "покрышки (фото с воротами 9)",
+   "id": "П13",
+   "look": "tyres"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     163.9,
+     "W"
+    ],
+    [
+     171.0,
+     13.6
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "короткая наискосок (правка 14)",
+   "id": "П14",
+   "look": "boxw"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     176.8,
+     0
+    ],
+    [
+     180.6,
+     4.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П15",
+   "look": "box"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     191.4,
+     "W"
+    ],
+    [
+     195.6,
+     15.6
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "было «?», подтвердил",
+   "id": "П16",
+   "look": "box"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     200.0,
+     0
+    ],
+    [
+     206.3,
+     5.2
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П17",
+   "look": "boxw"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     210.4,
+     "W"
+    ],
+    [
+     213.8,
+     15.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "было «?», подтвердил",
+   "id": "П18",
+   "look": "box"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     226.5,
+     0
+    ],
+    [
+     231.5,
+     6.5
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П19",
+   "look": "box"
+  },
+  {
+   "kind": "tri",
+   "pts": [
+    [
+     228.2,
+     "W"
+    ],
+    [
+     233.3,
+     13.3
+    ],
+    [
+     235.8,
+     "W"
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "Trojúhelník",
+   "id": "П20",
+   "look": "concrete"
+  },
+  {
+   "kind": "sill",
+   "pts": [
+    [
+     245.0,
+     0.3
+    ],
+    [
+     246.5,
+     8.5
+    ]
+   ],
+   "tyres": 1,
+   "seen": true,
+   "note": "порог Tygr",
+   "id": "П21",
+   "look": "sill"
+  },
+  {
+   "kind": "log",
+   "pts": [
+    [
+     255.5,
+     "W"
+    ],
+    [
+     261.5,
+     14.5
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П22",
+   "look": "beam"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     255.6,
+     0
+    ],
+    [
+     259.6,
+     5.8
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "было «?», подтвердил",
+   "id": "П23",
+   "look": "boxw"
+  },
+  {
+   "kind": "block",
+   "pts": [
+    [
+     295.0,
+     "W"
+    ],
+    [
+     295.6,
+     13.8
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "было «?», Деня подтвердил (v3)",
+   "id": "П24",
+   "look": "box"
+  },
+  {
+   "kind": "log",
+   "pts": [
+    [
+     295.5,
+     0
+    ],
+    [
+     298.0,
+     8.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П25",
+   "look": "beam"
+  },
+  {
+   "kind": "log",
+   "pts": [
+    [
+     303.7,
+     0
+    ],
+    [
+     305.8,
+     4.8
+    ]
+   ],
+   "tyres": 1,
+   "seen": false,
+   "note": "только план",
+   "id": "П26",
+   "look": "tyres"
+  },
+  {
+   "kind": "block",
+   "pts": [
+    [
+     310.0,
+     "W"
+    ],
+    [
+     310.5,
+     15.5
+    ]
+   ],
+   "tyres": 1,
+   "seen": true,
+   "note": "",
+   "id": "П27",
+   "look": "tyres"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     324.5,
+     0
+    ],
+    [
+     326.8,
+     1.8
+    ],
+    [
+     328.6,
+     4.0
+    ],
+    [
+     330.6,
+     7.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П28",
+   "look": "box"
+  },
+  {
+   "kind": "log",
+   "pts": [
+    [
+     330.0,
+     "W"
+    ],
+    [
+     333.5,
+     15.0
+    ]
+   ],
+   "tyres": 0,
+   "seen": true,
+   "note": "",
+   "id": "П29",
+   "look": "beam"
+  },
+  {
+   "kind": "log",
+   "pts": [
+    [
+     339.9,
+     "W"
+    ],
+    [
+     340.7,
+     12.8
+    ]
+   ],
+   "tyres": 0,
+   "seen": false,
+   "note": "только план",
+   "id": "П30",
+   "look": "beam"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     346.0,
+     "W"
+    ],
+    [
+     347.0,
+     15.5
+    ]
+   ],
+   "tyres": 1,
+   "seen": true,
+   "note": "финишное крыло",
+   "id": "П31",
+   "look": "tyres"
+  },
+  {
+   "kind": "wing",
+   "pts": [
+    [
+     348.5,
+     0
+    ],
+    [
+     348.0,
+     8.5
+    ]
+   ],
+   "tyres": 1,
+   "seen": true,
+   "note": "финишное крыло",
+   "id": "П32",
+   "look": "tyres"
+  }
+ ],
+ "holes": [
+  {
+   "id": "Б1",
+   "drop": [
+    [
+     50.6,
+     7.0
+    ],
+    [
+     50.0,
+     9.0
+    ],
+    [
+     50.6,
+     11.2
+    ],
+    [
+     52.0,
+     12.6
+    ]
+   ],
+   "foam": [
+    3.5,
+    4.5,
+    4.0,
+    2.5
+   ],
+   "size": "M",
+   "hold": 4,
+   "len": 3.5,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б2",
+   "drop": [
+    [
+     80.8,
+     6.5
+    ],
+    [
+     80.4,
+     8.5
+    ],
+    [
+     80.3,
+     10.5
+    ],
+    [
+     80.6,
+     12.5
+    ],
+    [
+     81.0,
+     14.5
+    ]
+   ],
+   "foam": [
+    4,
+    8,
+    10.5,
+    7,
+    3.5
+   ],
+   "size": "L",
+   "hold": 7,
+   "len": 6.0,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б3",
+   "drop": [
+    [
+     100.8,
+     7.0
+    ],
+    [
+     100.4,
+     9.5
+    ],
+    [
+     101.0,
+     12.0
+    ]
+   ],
+   "foam": [
+    4,
+    5.5,
+    3.5
+   ],
+   "size": "M",
+   "hold": 4,
+   "len": 3.5,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б4",
+   "drop": [
+    [
+     115.6,
+     4.8
+    ],
+    [
+     117.6,
+     6.6
+    ],
+    [
+     119.8,
+     8.6
+    ],
+    [
+     121.4,
+     10.6
+    ],
+    [
+     122.4,
+     12.4
+    ]
+   ],
+   "foam": [
+    2.5,
+    3.0,
+    3.5,
+    3.0,
+    2.2
+   ],
+   "size": "M",
+   "hold": 3,
+   "len": 2.5,
+   "name": "Hokejka",
+   "sure": true
+  },
+  {
+   "id": "Б5",
+   "drop": [
+    [
+     143.4,
+     3.9
+    ],
+    [
+     144.0,
+     5.6
+    ],
+    [
+     144.6,
+     7.6
+    ],
+    [
+     146.3,
+     9.8
+    ]
+   ],
+   "foam": [
+    4.5,
+    5.5,
+    5.0,
+    3.0
+   ],
+   "size": "M",
+   "hold": 4,
+   "len": 3.5,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б6",
+   "drop": [
+    [
+     153.0,
+     14.2
+    ],
+    [
+     155.6,
+     12.4
+    ],
+    [
+     158.6,
+     10.4
+    ]
+   ],
+   "foam": [
+    2.5,
+    3.5,
+    2.5
+   ],
+   "size": "M",
+   "hold": 3,
+   "len": 2.5,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б7",
+   "drop": [
+    [
+     172.0,
+     5.0
+    ],
+    [
+     171.4,
+     7.0
+    ],
+    [
+     171.3,
+     9.0
+    ],
+    [
+     171.6,
+     11.0
+    ],
+    [
+     172.2,
+     12.6
+    ]
+   ],
+   "foam": [
+    8,
+    9.5,
+    9.5,
+    8,
+    4.5
+   ],
+   "size": "L",
+   "hold": 7,
+   "len": 6.0,
+   "name": "Koleno",
+   "sure": true
+  },
+  {
+   "id": "Б8",
+   "drop": [
+    [
+     191.0,
+     5.4
+    ],
+    [
+     190.2,
+     7.5
+    ],
+    [
+     190.0,
+     9.5
+    ],
+    [
+     190.4,
+     11.5
+    ],
+    [
+     191.2,
+     13.8
+    ]
+   ],
+   "foam": [
+    8,
+    9.5,
+    9.5,
+    9,
+    5.5
+   ],
+   "size": "XL",
+   "hold": 9,
+   "len": 7.0,
+   "name": "Žiďák",
+   "sure": true
+  },
+  {
+   "id": "Б9",
+   "drop": [
+    [
+     207.2,
+     5.6
+    ],
+    [
+     207.8,
+     8.0
+    ],
+    [
+     209.0,
+     10.2
+    ]
+   ],
+   "foam": [
+    3.5,
+    4.0,
+    3.0
+   ],
+   "size": "M",
+   "hold": 4,
+   "len": 3.0,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б10",
+   "drop": [
+    [
+     220.6,
+     9.0
+    ],
+    [
+     219.4,
+     12.0
+    ],
+    [
+     220.0,
+     14.6
+    ]
+   ],
+   "foam": [
+    5,
+    6,
+    4
+   ],
+   "size": "M",
+   "hold": 5,
+   "len": 4.0,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б11",
+   "drop": [
+    [
+     230.0,
+     6.8
+    ],
+    [
+     229.8,
+     8.5
+    ],
+    [
+     230.4,
+     10.2
+    ]
+   ],
+   "foam": [
+    2,
+    2.2,
+    1.8
+   ],
+   "size": "S",
+   "hold": 2,
+   "len": 2.0,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б12",
+   "drop": [
+    [
+     236.6,
+     5.0
+    ],
+    [
+     236.0,
+     9.0
+    ],
+    [
+     237.0,
+     12.6
+    ]
+   ],
+   "foam": [
+    3.5,
+    4,
+    3
+   ],
+   "size": "M",
+   "hold": 3,
+   "len": 3.0,
+   "name": "",
+   "sure": false
+  },
+  {
+   "id": "Б13",
+   "drop": [
+    [
+     245.3,
+     0.6
+    ],
+    [
+     246.4,
+     8.5
+    ],
+    [
+     248.0,
+     10.5
+    ],
+    [
+     247.8,
+     13.0
+    ],
+    [
+     247.4,
+     15.8
+    ],
+    [
+     247.0,
+     18.6
+    ]
+   ],
+   "foam": [
+    3,
+    3.5,
+    7.5,
+    8.5,
+    8,
+    5.5
+   ],
+   "size": "XL",
+   "hold": 9,
+   "len": 7.0,
+   "name": "Tygr",
+   "sure": true
+  },
+  {
+   "id": "Б14",
+   "drop": [
+    [
+     265.6,
+     10.0
+    ],
+    [
+     264.9,
+     12.2
+    ],
+    [
+     265.6,
+     14.6
+    ]
+   ],
+   "foam": [
+    6,
+    7.5,
+    5
+   ],
+   "size": "L",
+   "hold": 7,
+   "len": 5.5,
+   "name": "Lávka",
+   "sure": true
+  },
+  {
+   "id": "Б15",
+   "drop": [
+    [
+     284.6,
+     11.8
+    ],
+    [
+     284.3,
+     13.8
+    ],
+    [
+     284.9,
+     15.5
+    ]
+   ],
+   "foam": [
+    3.5,
+    4,
+    3
+   ],
+   "size": "M",
+   "hold": 4,
+   "len": 3.0,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б16",
+   "drop": [
+    [
+     296.3,
+     13.6
+    ],
+    [
+     298.5,
+     12.6
+    ],
+    [
+     300.8,
+     11.8
+    ]
+   ],
+   "foam": [
+    2.5,
+    3.0,
+    2.5
+   ],
+   "size": "M",
+   "hold": 3,
+   "len": 2.5,
+   "name": "",
+   "sure": false
+  },
+  {
+   "id": "Б17",
+   "drop": [
+    [
+     335.3,
+     10.0
+    ],
+    [
+     335.0,
+     11.4
+    ],
+    [
+     335.4,
+     12.6
+    ]
+   ],
+   "foam": [
+    3,
+    3.5,
+    2.5
+   ],
+   "size": "S",
+   "hold": 2,
+   "len": 2.0,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б18",
+   "drop": [
+    [
+     349.3,
+     0.6
+    ],
+    [
+     349.2,
+     8.0
+    ]
+   ],
+   "foam": [
+    2.5,
+    2.5
+   ],
+   "size": "S",
+   "hold": 2,
+   "len": 2.0,
+   "name": "",
+   "sure": true
+  },
+  {
+   "id": "Б19",
+   "drop": [
+    [
+     351.2,
+     9.0
+    ],
+    [
+     352.0,
+     10.5
+    ],
+    [
+     352.0,
+     14.5
+    ],
+    [
+     349.6,
+     16.8
+    ],
+    [
+     349.2,
+     18.8
+    ]
+   ],
+   "foam": [
+    6,
+    6,
+    6,
+    7,
+    7
+   ],
+   "size": "XL",
+   "hold": 8,
+   "len": 6.0,
+   "name": "",
+   "sure": true
+  }
+ ],
+ "eddies": [
+  {
+   "side": 1,
+   "s0": 34.2,
+   "L": 8.5,
+   "P": 4.2,
+   "root": 28.6,
+   "sure": true,
+   "round": false,
+   "id": "С1"
+  },
+  {
+   "side": -1,
+   "s0": 41.5,
+   "L": 14.0,
+   "P": 6.0,
+   "root": 33.8,
+   "sure": true,
+   "round": false,
+   "id": "С2"
+  },
+  {
+   "side": 1,
+   "s0": 50.0,
+   "L": 6.5,
+   "P": 3.8,
+   "root": 46.5,
+   "sure": true,
+   "round": false,
+   "id": "С3"
+  },
+  {
+   "side": -1,
+   "s0": 64.3,
+   "L": 20.7,
+   "P": 5.4,
+   "root": 61.5,
+   "sure": true,
+   "round": false,
+   "id": "С4"
+  },
+  {
+   "side": 1,
+   "s0": 62.1,
+   "L": 9.0,
+   "P": 4.5,
+   "root": 61.7,
+   "sure": false,
+   "round": false,
+   "id": "С5"
+  },
+  {
+   "side": 1,
+   "s": 83.6,
+   "x": 16.6,
+   "r": 2.6,
+   "root": 80.6,
+   "sure": true,
+   "round": true,
+   "id": "С6"
+  },
+  {
+   "side": 1,
+   "s0": 86.6,
+   "L": 14.0,
+   "P": 4.4,
+   "root": 86.6,
+   "sure": true,
+   "round": false,
+   "id": "С7"
+  },
+  {
+   "side": -1,
+   "s0": 98.5,
+   "L": 13.5,
+   "P": 6.5,
+   "root": 89.5,
+   "sure": true,
+   "round": false,
+   "id": "С8"
+  },
+  {
+   "side": 1,
+   "s0": 106.6,
+   "L": 10.5,
+   "P": 5.6,
+   "root": 101.6,
+   "sure": true,
+   "round": false,
+   "id": "С9"
+  },
+  {
+   "side": -1,
+   "s0": 114.5,
+   "L": 9.0,
+   "P": 4.8,
+   "root": 114.0,
+   "sure": true,
+   "round": false,
+   "id": "С10"
+  },
+  {
+   "side": 1,
+   "s0": 120.3,
+   "L": 22.4,
+   "P": 4.6,
+   "root": 119.6,
+   "sure": true,
+   "round": false,
+   "id": "С11"
+  },
+  {
+   "side": -1,
+   "s0": 133.0,
+   "L": 18.0,
+   "P": 4.0,
+   "root": 129.5,
+   "sure": true,
+   "round": false,
+   "id": "С12"
+  },
+  {
+   "side": 1,
+   "s0": 150.4,
+   "L": 9.5,
+   "P": 4.8,
+   "root": 149.6,
+   "sure": true,
+   "round": false,
+   "id": "С13"
+  },
+  {
+   "side": -1,
+   "s0": 159.5,
+   "L": 11.0,
+   "P": 5.2,
+   "root": 154.4,
+   "sure": true,
+   "round": false,
+   "id": "С14"
+  },
+  {
+   "side": 1,
+   "s0": 171.0,
+   "L": 11.0,
+   "P": 5.6,
+   "root": 163.9,
+   "sure": true,
+   "round": false,
+   "id": "С15"
+  },
+  {
+   "side": -1,
+   "s0": 180.6,
+   "L": 14.4,
+   "P": 4.6,
+   "root": 176.8,
+   "sure": true,
+   "round": false,
+   "id": "С16"
+  },
+  {
+   "side": 1,
+   "s0": 195.6,
+   "L": 8.5,
+   "P": 3.8,
+   "root": 191.4,
+   "sure": true,
+   "round": false,
+   "id": "С17"
+  },
+  {
+   "side": -1,
+   "s0": 206.3,
+   "L": 10.5,
+   "P": 5.2,
+   "root": 200.0,
+   "sure": true,
+   "round": false,
+   "id": "С18"
+  },
+  {
+   "side": 1,
+   "s0": 213.8,
+   "L": 8.7,
+   "P": 4.6,
+   "root": 210.4,
+   "sure": true,
+   "round": false,
+   "id": "С19"
+  },
+  {
+   "side": -1,
+   "s0": 231.5,
+   "L": 12.5,
+   "P": 6.5,
+   "root": 226.5,
+   "sure": true,
+   "round": false,
+   "id": "С20"
+  },
+  {
+   "side": 1,
+   "s0": 233.3,
+   "L": 12.5,
+   "P": 6.5,
+   "root": 235.8,
+   "sure": true,
+   "round": false,
+   "id": "С21"
+  },
+  {
+   "side": 1,
+   "s0": 261.5,
+   "L": 10.0,
+   "P": 5.0,
+   "root": 255.5,
+   "sure": true,
+   "round": false,
+   "id": "С22"
+  },
+  {
+   "side": -1,
+   "s0": 259.6,
+   "L": 16.4,
+   "P": 5.5,
+   "root": 255.6,
+   "sure": true,
+   "round": false,
+   "id": "С23"
+  },
+  {
+   "side": -1,
+   "s0": 278.6,
+   "L": 12.5,
+   "P": 7.0,
+   "root": 278.6,
+   "sure": true,
+   "round": false,
+   "id": "С24"
+  },
+  {
+   "side": 1,
+   "s0": 278.6,
+   "L": 8.0,
+   "P": 3.8,
+   "root": 278.6,
+   "sure": true,
+   "round": false,
+   "id": "С25"
+  },
+  {
+   "side": 1,
+   "s0": 295.6,
+   "L": 9.5,
+   "P": 5.6,
+   "root": 295.0,
+   "sure": true,
+   "round": false,
+   "id": "С26"
+  },
+  {
+   "side": -1,
+   "s0": 298.0,
+   "L": 11.0,
+   "P": 8.0,
+   "root": 295.5,
+   "sure": true,
+   "round": false,
+   "id": "С27"
+  },
+  {
+   "side": 1,
+   "s0": 310.5,
+   "L": 10.0,
+   "P": 3.5,
+   "root": 310.0,
+   "sure": true,
+   "round": false,
+   "id": "С28"
+  },
+  {
+   "side": -1,
+   "s0": 330.6,
+   "L": 12.0,
+   "P": 7.0,
+   "root": 324.5,
+   "sure": true,
+   "round": false,
+   "id": "С29"
+  },
+  {
+   "side": 1,
+   "s0": 333.5,
+   "L": 9.0,
+   "P": 4.0,
+   "root": 330.0,
+   "sure": true,
+   "round": false,
+   "id": "С30"
+  }
+ ],
+ "waves": [
+  {
+   "id": "В1",
+   "kind": "arc",
+   "pts": [
+    [
+     18.0,
+     8.0
+    ],
+    [
+     18.7,
+     10.0
+    ],
+    [
+     18.0,
+     12.0
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В2",
+   "kind": "arc",
+   "pts": [
+    [
+     25.0,
+     7.5
+    ],
+    [
+     25.8,
+     10.0
+    ],
+    [
+     25.0,
+     12.5
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В3",
+   "kind": "diag",
+   "pts": [
+    [
+     42.0,
+     6.7
+    ],
+    [
+     45.2,
+     8.0
+    ],
+    [
+     48.4,
+     9.1
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В4",
+   "kind": "diag",
+   "pts": [
+    [
+     50.6,
+     15.1
+    ],
+    [
+     54.0,
+     13.6
+    ],
+    [
+     57.5,
+     11.8
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В5",
+   "kind": "arc",
+   "pts": [
+    [
+     57.6,
+     7.5
+    ],
+    [
+     58.3,
+     9.3
+    ],
+    [
+     57.6,
+     11.0
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В6",
+   "kind": "diag",
+   "pts": [
+    [
+     62.6,
+     13.8
+    ],
+    [
+     66.5,
+     11.2
+    ],
+    [
+     70.0,
+     9.6
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В7",
+   "kind": "diag",
+   "pts": [
+    [
+     64.6,
+     5.2
+    ],
+    [
+     66.6,
+     6.9
+    ],
+    [
+     70.0,
+     9.6
+    ]
+   ],
+   "who": "Деня"
+  },
+  {
+   "id": "В8",
+   "kind": "arc",
+   "pts": [
+    [
+     74.2,
+     8.0
+    ],
+    [
+     75.0,
+     10.5
+    ],
+    [
+     74.2,
+     13.0
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В9",
+   "kind": "arc",
+   "pts": [
+    [
+     93.8,
+     8.0
+    ],
+    [
+     94.6,
+     10.2
+    ],
+    [
+     93.8,
+     12.5
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В10",
+   "kind": "diag",
+   "pts": [
+    [
+     107.0,
+     12.0
+    ],
+    [
+     110.5,
+     10.4
+    ],
+    [
+     113.5,
+     9.2
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В11",
+   "kind": "arc",
+   "pts": [
+    [
+     127.6,
+     7.0
+    ],
+    [
+     128.4,
+     9.5
+    ],
+    [
+     127.6,
+     12.0
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В12",
+   "kind": "arc",
+   "pts": [
+    [
+     150.4,
+     5.0
+    ],
+    [
+     152.6,
+     8.0
+    ],
+    [
+     153.0,
+     10.0
+    ],
+    [
+     151.2,
+     12.5
+    ]
+   ],
+   "who": "Деня"
+  },
+  {
+   "id": "В13",
+   "kind": "arc",
+   "pts": [
+    [
+     164.6,
+     6.0
+    ],
+    [
+     165.4,
+     8.5
+    ],
+    [
+     164.6,
+     11.0
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В14",
+   "kind": "arc",
+   "pts": [
+    [
+     184.4,
+     6.5
+    ],
+    [
+     185.2,
+     9.0
+    ],
+    [
+     184.4,
+     11.5
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В15",
+   "kind": "arc",
+   "pts": [
+    [
+     208.8,
+     10.2
+    ],
+    [
+     208.5,
+     12.2
+    ],
+    [
+     207.7,
+     14.0
+    ],
+    [
+     206.9,
+     14.6
+    ]
+   ],
+   "who": "Деня"
+  },
+  {
+   "id": "В16",
+   "kind": "diag",
+   "pts": [
+    [
+     234.0,
+     12.6
+    ],
+    [
+     238.0,
+     10.9
+    ],
+    [
+     242.0,
+     9.7
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В17",
+   "kind": "arc",
+   "pts": [
+    [
+     259.2,
+     8.0
+    ],
+    [
+     260.0,
+     10.5
+    ],
+    [
+     259.2,
+     13.0
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В18",
+   "kind": "arc",
+   "pts": [
+    [
+     281.0,
+     9.0
+    ],
+    [
+     281.8,
+     11.5
+    ],
+    [
+     281.0,
+     14.0
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В19",
+   "kind": "arc",
+   "pts": [
+    [
+     305.0,
+     9.0
+    ],
+    [
+     305.8,
+     11.5
+    ],
+    [
+     305.0,
+     14.0
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В20",
+   "kind": "diag",
+   "pts": [
+    [
+     311.0,
+     15.0
+    ],
+    [
+     315.0,
+     13.5
+    ],
+    [
+     319.0,
+     12.3
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В21",
+   "kind": "arc",
+   "pts": [
+    [
+     321.8,
+     9.0
+    ],
+    [
+     322.6,
+     11.5
+    ],
+    [
+     321.8,
+     14.0
+    ]
+   ],
+   "who": ""
+  },
+  {
+   "id": "В22",
+   "kind": "arc",
+   "pts": [
+    [
+     342.0,
+     8.0
+    ],
+    [
+     342.8,
+     10.5
+    ],
+    [
+     342.0,
+     13.0
+    ]
+   ],
+   "who": ""
+  }
+ ],
+ "gates": [
+  {
+   "type": "down",
+   "s": 6.0,
+   "x": 11.4,
+   "n": 1
+  },
+  {
+   "type": "down",
+   "s": 21.4,
+   "x": 11.4,
+   "n": 2
+  },
+  {
+   "type": "up",
+   "s": 36.8,
+   "x": 16.9,
+   "eddy": "С1",
+   "n": 3
+  },
+  {
+   "type": "up",
+   "s": 45.7,
+   "x": 3.1,
+   "eddy": "С2",
+   "n": 4
+  },
+  {
+   "type": "up",
+   "s": 52.0,
+   "x": 17.0,
+   "eddy": "С3",
+   "n": 5
+  },
+  {
+   "type": "down",
+   "s": 61.2,
+   "x": 7.6,
+   "n": 6
+  },
+  {
+   "type": "up",
+   "s": 70.5,
+   "x": 2.8,
+   "eddy": "С4",
+   "n": 7
+  },
+  {
+   "type": "down",
+   "s": 77.0,
+   "x": 13.7,
+   "n": 8
+  },
+  {
+   "type": "up",
+   "s": 83.6,
+   "x": 16.6,
+   "eddy": "С6",
+   "n": 9
+  },
+  {
+   "type": "up",
+   "s": 90.8,
+   "x": 16.6,
+   "eddy": "С7",
+   "n": 10
+  },
+  {
+   "type": "up",
+   "s": 102.5,
+   "x": 3.4,
+   "eddy": "С8",
+   "n": 11
+  },
+  {
+   "type": "up",
+   "s": 109.8,
+   "x": 16.0,
+   "eddy": "С9",
+   "n": 12
+  },
+  {
+   "type": "up",
+   "s": 117.2,
+   "x": 2.5,
+   "eddy": "С10",
+   "n": 13
+  },
+  {
+   "type": "up",
+   "s": 127.0,
+   "x": 16.5,
+   "eddy": "С11",
+   "n": 14
+  },
+  {
+   "type": "up",
+   "s": 138.4,
+   "x": 2.1,
+   "eddy": "С12",
+   "n": 15
+  },
+  {
+   "type": "down",
+   "s": 145.8,
+   "x": 12.8,
+   "n": 16
+  },
+  {
+   "type": "up",
+   "s": 153.2,
+   "x": 16.5,
+   "eddy": "С13",
+   "n": 17
+  },
+  {
+   "type": "up",
+   "s": 162.5,
+   "x": 2.7,
+   "eddy": "С14",
+   "n": 18
+  },
+  {
+   "type": "down",
+   "s": 166.0,
+   "x": 8.0,
+   "wave": "В13",
+   "n": 19
+  },
+  {
+   "type": "up",
+   "s": 174.3,
+   "x": 16.3,
+   "eddy": "С15",
+   "n": 20
+  },
+  {
+   "type": "up",
+   "s": 184.9,
+   "x": 2.4,
+   "eddy": "С16",
+   "n": 21
+  },
+  {
+   "type": "up",
+   "s": 198.2,
+   "x": 17.5,
+   "eddy": "С17",
+   "n": 22
+  },
+  {
+   "type": "up",
+   "s": 209.5,
+   "x": 2.7,
+   "eddy": "С18",
+   "n": 23
+  },
+  {
+   "type": "up",
+   "s": 216.4,
+   "x": 17.2,
+   "eddy": "С19",
+   "n": 24
+  },
+  {
+   "type": "down",
+   "s": 225.8,
+   "x": 8.0,
+   "n": 25
+  },
+  {
+   "type": "up",
+   "s": 235.2,
+   "x": 3.4,
+   "eddy": "С20",
+   "n": 26
+  },
+  {
+   "type": "up",
+   "s": 239.6,
+   "x": 16.7,
+   "eddy": "С21",
+   "n": 27
+  },
+  {
+   "type": "down",
+   "s": 257.1,
+   "x": 8.5,
+   "n": 28
+  },
+  {
+   "type": "up",
+   "s": 264.5,
+   "x": 17.2,
+   "eddy": "С22",
+   "n": 29
+  },
+  {
+   "type": "up",
+   "s": 267.8,
+   "x": 2.7,
+   "eddy": "С23",
+   "n": 30
+  },
+  {
+   "type": "down",
+   "s": 274.4,
+   "x": 12.9,
+   "n": 31
+  },
+  {
+   "type": "up",
+   "s": 281.0,
+   "x": 17.7,
+   "eddy": "С25",
+   "n": 32
+  },
+  {
+   "type": "up",
+   "s": 284.9,
+   "x": 3.4,
+   "eddy": "С24",
+   "n": 33
+  },
+  {
+   "type": "down",
+   "s": 291.7,
+   "x": 8.0,
+   "n": 34
+  },
+  {
+   "type": "up",
+   "s": 298.5,
+   "x": 16.6,
+   "eddy": "С26",
+   "n": 35
+  },
+  {
+   "type": "up",
+   "s": 301.3,
+   "x": 4.1,
+   "eddy": "С27",
+   "n": 36
+  },
+  {
+   "type": "up",
+   "s": 313.5,
+   "x": 17.7,
+   "eddy": "С28",
+   "n": 37
+  },
+  {
+   "type": "down",
+   "s": 323.9,
+   "x": 11.6,
+   "n": 38
+  },
+  {
+   "type": "up",
+   "s": 334.2,
+   "x": 3.6,
+   "eddy": "С29",
+   "n": 39
+  },
+  {
+   "type": "up",
+   "s": 338.0,
+   "x": 17.8,
+   "eddy": "С30",
+   "n": 40
+  },
+  {
+   "type": "down",
+   "s": 344.5,
+   "x": 8.1,
+   "n": 41
+  }
+ ],
+ "names": [
+  {
+   "name": "Hokejka",
+   "s": 121.6,
+   "x": 12.6,
+   "video": "0:17–0:19"
+  },
+  {
+   "name": "Koleno",
+   "s": 175.0,
+   "x": 12.6,
+   "video": "0:27–0:29"
+  },
+  {
+   "name": "Žiďák",
+   "s": 194.0,
+   "x": 14.0,
+   "video": "0:31–0:33"
+  },
+  {
+   "name": "Trojúhelník",
+   "s": 232.0,
+   "x": 17.0,
+   "video": "0:38–0:40"
+  },
+  {
+   "name": "Tygr",
+   "s": 251.0,
+   "x": 18.4,
+   "video": "0:42–0:44"
+  },
+  {
+   "name": "Lávka",
+   "s": 269.0,
+   "x": 14.8,
+   "video": "0:46–0:48"
+  }
+ ]
+};
+
+/* ===== sim/canal.js — the Veltrusy canal: banks (left wall from the CAD plan, width from the aerial photo) and every feature
+   from SIM.VELMAP (Denis's checked blueprint): П structures (solid), С eddies, Б holes, В waves ===== */
 (() => {
   'use strict';
   const { clamp, sat, lerp, interp } = SIM;
+  const MAP = SIM.VELMAP;
   const MP = 0.18375;                                     // meters per plan pixel (K1 = 3.5 m)
   const m2w = (mx, my) => [21.875 + (315 - mx) * MP, -(my - 852) * MP];
   const w2my = y => 852 - y / MP;
-  const WALL_L = [[0,228],[300,232],[500,238],[600,242],[700,247],[800,251],[900,256],[1000,260],[1150,268],[1250,269],[1400,273],[1600,278],[1850,276],[2100,274],[2300,270],[2450,266],[2650,262],[2800,258],[3000,254]];
   const LINE_R = [[0,336],[300,338],[500,343],[600,345],[700,350],[800,355],[900,360],[1000,363],[1100,365],[1250,368],[1400,371],[1600,375],[1750,379],[1900,383],[2100,382],[2250,378],[2400,372],[2500,365],[2650,358],[2750,352],[3000,346]];
+  const WIDTH = MAP.walls;                                 // [s, width] measured on the photo
   const bankLo = y => 21.875 + (315 - interp(LINE_R, w2my(y))) * MP;   // left bank: dyke + Vltava
-  const bankHi = y => 21.875 + (315 - interp(WALL_L, w2my(y))) * MP;   // right bank: path, houses, boathouse
+  const widthAt = s => interp(WIDTH, s);
+  const bankHi = y => bankLo(y) + widthAt(-y);                           // right bank: path, houses, boathouse
   const wallX = (ws, y) => (ws < 0 ? bankLo(y) : bankHi(y));
-  const START_Y = 0, FINISH_Y = -(2762 - 852) * MP;
+  const START_Y = -MAP.start, FINISH_Y = -MAP.finish;
   const WORLD_TOP = FINISH_Y - 30, WORLD_BOT = 45;
-  const BRIDGE = [-(2348 - 852) * MP, -(2372 - 852) * MP];
-  const bankPts = side => (side < 0 ? LINE_R : WALL_L).map(p => [-(p[0] - 852) * MP, 21.875 + (315 - p[1]) * MP]); // [y, x]
+  const BRIDGE = [-MAP.bridge[0], -MAP.bridge[1]];
+  const bankPts = side => { const out = []; for (let s = -45; s <= 385; s += 5) { const y = -s; out.push([y, side < 0 ? bankLo(y) : bankHi(y)]); } return out; };
+  // map (s, x | 'W' | 'W-2') -> world [x, y]
+  const W2 = (s, x) => { const y = -s; if (typeof x === 'string') return [bankHi(y) - (x.length > 1 ? parseFloat(x.slice(2)) : 0), y]; return [bankLo(y) + x, y]; };
 
-  // ---------- canal features from the CAD plan ----------
-  // L/R = wall-attached [side, kind, yRoot, tipX, tipY, r, tyres]; M = mid-channel [side, kind, ax, ay, bx, by, r, tyres]
-  const DEFS = [
-    ['L','wood', 725, 279,725, 2.5,0], ['R','wood', 810, 333,810, 2.5,0],
-    ['L','stone',1010,285,1042, 8,0], ['R','stone',1055,343,1085, 8,0],
-    ['L','wood',1107,306,1108, 3.2,1], ['L','wood',1188,293,1190, 3,0],
-    ['R','wood',1217,331,1216, 3.2,1], ['M','wood',308,1292,333,1292, 3.2,1],
-    ['R','stone',1352,347,1395, 8,0], ['L','wood',1405,304,1432, 2.8,0],
-    ['M','wood',304,1457,343,1456, 3.5,1], ['R','wood',1507,350,1507, 3.5,1],
-    ['L','wood',1560,304,1560, 3.5,0], ['R','wood',1612,342,1612, 3.5,1],
-    ['L','wood',1692,306,1693, 3.5,0], ['R','stone',1690,368,1710, 7,0],
-    ['L','wood',1745,338,1748, 2.8,0], ['R','stone',1803,362,1826, 7.5,0],
-    ['M','wood',312,1877,345,1877, 3.5,1], ['L','stone',1895,292,1912, 6.5,0],
-    ['R','wood',1957,339,1969, 3.5,1], ['L','wood',1998,304,2016, 2.8,0],
-    ['M','wood',312,2050,331,2050, 3.5,1], ['R','stone',2060,356,2097, 7.5,0],
-    ['M','wood',324,2152,358,2150, 3,0], ['R','stone',2250,356,2268, 7,0],
-    ['M','wood',306,2262,331,2262, 3,0], ['L','wood',2455,288,2458, 3.5,0],
-    ['R','wood',2457,347,2460, 3.2,0], ['R','wood',2505,338,2516, 4,1],
-    ['L','wood',2540,299,2546, 3,0], ['M','wood',320,2618,357,2616, 3.2,1],
-    ['L','wood',2702,285,2706, 3.2,0], ['M','wood',331,2702,352,2698, 3,0],
-  ];
-  const HOLE_K = [0.50, 0.44, 0.56, 0.40, 0.52, 0.46, 0.42, 0.55, 0.48, 0.45, 0.50, 0.43];
   const feats = [];
-  let holeN = 0, boxN = 0;
-  DEFS.forEach((d, i) => {
-    const side = d[0], kind = d[1];
-    let root, tip, r, tyres;
-    if (side === 'M') { root = m2w(d[2], d[3]); tip = m2w(d[4], d[5]); r = d[6] * MP; tyres = d[7]; }
-    else {
-      const wx = side === 'L' ? interp(WALL_L, d[2]) : interp(LINE_R, d[2]);
-      root = m2w(wx, d[2]); tip = m2w(d[3], d[4]); r = d[5] * MP; tyres = d[6];
+  const reach = f => { f.yc = (f.ymin + f.ymax) / 2; feats.push(f); return f; };
+  // ---------- П: solid structures (wooden boxes, rows of tyres, beams, the concrete triangle); sills lie under the water ----------
+  const HB = { wing: 0.45, block: 0.55, log: 0.3, sill: 0.3 };
+  const HEIGHT = { box: 0.38, boxw: 0.40, tyres: 0.32, beam: 0.26, concrete: 0.55, sill: 0 };
+  for (const st of MAP.structures) {
+    if (!st.seen) continue;                                // only on the old plan, nobody has seen it: not in the water
+    const P = st.pts.map(p => W2(p[0], p[1]));
+    const atWall = pt => { const y = pt[1]; return Math.abs(pt[0] - bankLo(y)) < 0.6 ? -1 : Math.abs(pt[0] - bankHi(y)) < 0.6 ? 1 : 0; };
+    const ws = atWall(P[0]) || atWall(P[P.length - 1]) || 0;
+    const base = { id: st.id, look: st.look, seen: st.seen, ws, tyres: !!st.tyres, height: HEIGHT[st.look] || 0.35 };
+    if (st.kind === 'sill') {                              // under water: no collision, the hole on it does the work
+      reach(Object.assign({ type: 'sill', solid: false, pts: P, ymin: Math.min(P[0][1], P[1][1]) - 2, ymax: Math.max(P[0][1], P[1][1]) + 2 }, base));
+      continue;
     }
-    const ws = side === 'L' ? 1 : side === 'R' ? -1 : 0;
-    const f = { i, ws, root, tip, r, solid: false, poly: null, cap: null, eddy: null, hole: null };
-    if (ws) {
-      root[0] = wallX(ws, root[1]);
-      f.P = Math.abs(tip[0] - wallX(ws, tip[1]));
-      if (kind === 'stone') f.type = 'deflector';
-      else if (tyres) f.type = 'wallhole';
-      else if (f.P > 6) f.type = 'sill';
-      else f.type = (boxN++ % 3 === 2) ? 'pipe' : 'box';
-    } else f.type = tyres ? 'midhole' : 'midsill';
-
-    const into = -ws;                                     // +x direction pointing from the wall into the channel
-    if (f.type === 'deflector') {
-      const b = r * 1.35;
-      const a1 = [wallX(ws, root[1] + b) - into * 0.4, root[1] + b], a2 = [wallX(ws, root[1] - b * 0.6) - into * 0.4, root[1] - b * 0.6];
-      f.poly = [a1, tip, a2]; f.solid = true; f.height = 0.55;
-    } else if (f.type === 'box') {
-      const dx = tip[0] - root[0], dy = tip[1] - root[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
-      const hb = Math.max(0.42, Math.min(0.62, r * 0.95)), nx = -uy, ny = ux;
-      const r0 = [root[0] - ux * 0.4, root[1] - uy * 0.4];
-      f.poly = [[r0[0] + nx * hb, r0[1] + ny * hb], [tip[0] + nx * hb, tip[1] + ny * hb], [tip[0] - nx * hb, tip[1] - ny * hb], [r0[0] - nx * hb, r0[1] - ny * hb]];
-      f.solid = true; f.hb = hb; f.height = 0.38;
-    } else if (f.type === 'pipe') {
-      const dx = tip[0] - root[0], dy = tip[1] - root[1], L = Math.hypot(dx, dy) || 1;
-      f.cap = { a: [root[0] - dx / L * 0.4, root[1] - dy / L * 0.4], b: tip.slice(), rad: 0.2 };
-      f.solid = true; f.height = 0.25;
+    if (st.kind === 'tri') {
+      const tip = P[1], P_ = Math.abs(tip[0] - wallX(ws, tip[1]));
+      const into = -ws * 0.35, poly = [[P[0][0] - into, P[0][1]], tip, [P[2][0] - into, P[2][1]]];
+      reach(Object.assign({ type: 'tri', solid: true, poly, tip, root: P[0], P: P_, ymin: Math.min(P[0][1], P[2][1]) - 4, ymax: Math.max(P[0][1], P[2][1]) + 4 }, base));
+      continue;
     }
-    if (f.solid) {
-      const T = f.type === 'deflector' ? tip : tip;
-      const ext = f.type === 'box' ? f.hb : f.type === 'pipe' ? 0.2 : 0.25;
-      const P = Math.abs(T[0] - wallX(ws, T[1])) + ext;
-      f.eddy = { yo: Math.min(T[1], root[1]) - ext * 0.6, P, Le: clamp(2.7 * P + 3, 6.5, 17), Ue: 0.42 };
+    // a run of straight pieces (the curved wing has three): one solid quad each, the root pushed into the wall
+    for (let k = 0; k + 1 < P.length; k++) {
+      let a = P[k].slice(), b = P[k + 1].slice();
+      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+      if (k === 0 && ws) { a = [a[0] - ux * 0.35, a[1] - uy * 0.35]; }
+      const hb = HB[st.kind] || 0.45, nx = -uy * hb, ny = ux * hb;
+      const poly = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]];
+      const tip = P[P.length - 1], Pj = ws ? Math.abs(tip[0] - wallX(ws, tip[1])) : 0;
+      reach(Object.assign({ type: st.kind, solid: true, poly, hb, seg: [a, b], piece: k, pieces: P.length - 1, tip: k === P.length - 2 ? tip : b, root: P[0], P: Pj,
+        ymin: Math.min(a[1], b[1]) - 4, ymax: Math.max(a[1], b[1]) + 4 }, base));
     }
-    if (f.type === 'wallhole' || f.type === 'midhole' || f.type === 'sill' || f.type === 'midsill') {
-      let A = [root[0], root[1] - r], B = [tip[0], tip[1] - r];
-      if (A[0] > B[0]) { const t = A; A = B; B = t; }
-      const weak = f.type === 'sill' || f.type === 'midsill';
-      f.hole = {
-        A, B, x0: A[0], x1: B[0], mid: (A[0] + B[0]) / 2,
-        Lh: weak ? 1.3 : 2.1, Uh: weak ? 0.10 : HOLE_K[holeN++ % HOLE_K.length],
-        openL: !(ws < 0), openR: !(ws > 0),             // a wall end is closed
-        curv: f.type === 'midhole' ? 0.75 : f.type === 'midsill' ? 0.4 : 0,
-        waveAmp: weak ? 0.16 : 0.10, weak,
-        slope: (B[1] - A[1]) / Math.max(0.5, B[0] - A[0]),
-      };
+  }
+  // ---------- С: eddies behind the structures. Nearly still water with a weak counter-current: calm at the barrier, a little
+  // stronger further down; the pocket between the barrier's face and its tip is the calmest ----------
+  for (const e of MAP.eddies) {
+    if (!e.sure) continue;                                 // the eddy of an unconfirmed structure
+    if (e.round) {
+      const [cx, cy] = W2(e.s, e.x);
+      reach({ id: e.id, type: 'eddy', round: true, ws: 1, sure: e.sure, eddy: { round: true, cx, cy, R: e.r, Ue: 0.15 }, ymin: cy - e.r - 1, ymax: cy + e.r + 1 });
+      continue;
     }
-    // influence range
-    let ymin = Math.min(root[1], tip[1]) - 4, ymax = Math.max(root[1], tip[1]) + 4;
-    if (f.eddy) ymin = Math.min(ymin, f.eddy.yo - f.eddy.Le - 1);
-    if (f.hole) ymin = Math.min(ymin, Math.min(f.hole.A[1], f.hole.B[1]) - f.hole.Lh - 12);
-    f.ymin = ymin; f.ymax = ymax; f.yc = (root[1] + tip[1]) / 2;
-    feats.push(f);
-  });
+    const yo = -e.s0, pocket = Math.max(0, e.s0 - e.root);
+    reach({ id: e.id, type: 'eddy', ws: e.side, sure: e.sure,
+      eddy: { yo, P: e.P, Le: e.L, Ue: 0.15, pocket, yr: -e.root },
+      ymin: yo - e.L - 1, ymax: Math.max(yo, -e.root) + 1.5 });
+  }
+  // ---------- Б: holes on a drop line (polyline across the flow). size S/M/L/XL, hold of 10, length of the suction zone ----------
+  const SIZE = { S: 0.55, M: 0.75, L: 1.0, XL: 1.2 };
+  for (const h of MAP.holes) {
+    const P = h.drop.map((p, i) => { const w = W2(p[0], p[1]); return [w[0], w[1], h.foam[i]]; }).sort((a, b) => a[0] - b[0]);
+    const fmax = Math.max(...h.foam), k = h.len / fmax;
+    const pts = P.map(p => [p[0], p[1], p[2] * k, p[2]]);  // x, y of the drop, suction length, foam length
+    const x0 = pts[0][0], x1 = pts[pts.length - 1][0], yA = pts[0][1], yB = pts[pts.length - 1][1];
+    const closeL = x0 - bankLo(yA) < 1.3, closeR = bankHi(yB) - x1 < 1.3;
+    const weak = h.hold <= 2;
+    const hole = { id: h.id, pts, x0, x1, mid: (x0 + x1) / 2, A: [x0, yA], B: [x1, yB], Lh: h.len, Lf: fmax,
+      Uh: 0.05 + 0.06 * h.hold, hold: h.hold, size: h.size, sizeK: SIZE[h.size] || 0.75, weak, openL: !closeL, openR: !closeR,
+      waveAmp: 0.08 + 0.06 * (SIZE[h.size] || 0.75), name: h.name };
+    const ys = pts.map(p => p[1]);
+    reach({ id: h.id, type: 'hole', ws: closeL ? -1 : closeR ? 1 : 0, hole, sure: h.sure, ymin: Math.min(...ys) - fmax - 12, ymax: Math.max(...ys) + 3 });
+  }
+  // ---------- В: waves that do not hold (standing crests across the flow, diagonal waves off the tips) ----------
+  for (const w of MAP.waves) {
+    const P = w.pts.map(p => W2(p[0], p[1])).sort((a, b) => a[0] - b[0]);
+    const ys = P.map(p => p[1]);
+    reach({ id: w.id, type: 'wave', wave: { pts: P, kind: w.kind, x0: P[0][0], x1: P[P.length - 1][0], amp: w.kind === 'diag' ? 0.8 : 1 },
+      ymin: Math.min(...ys) - 3, ymax: Math.max(...ys) + 2 });
+  }
+  feats.forEach((f, i) => { f.i = i; });
   const solids = feats.filter(f => f.solid);
   const holes = feats.filter(f => f.hole && !f.hole.weak);
   const sills = feats.filter(f => f.hole && f.hole.weak);
   const eddies = feats.filter(f => f.eddy);
+  const waves = feats.filter(f => f.wave);
+
+  // the y of a polyline (sorted by x) at x, clamped at its ends; and the value of column c
+  function lineAt(pts, x, c) {
+    if (x <= pts[0][0]) return pts[0][c];
+    for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const a = pts[i - 1], b = pts[i], t = (x - a[0]) / Math.max(1e-6, b[0] - a[0]); return a[c] + (b[c] - a[c]) * t; }
+    return pts[pts.length - 1][c];
+  }
 
   const BUCK = 4, BY0 = WORLD_TOP - 40, buckets = [], NONE = [];
   for (const f of feats) {
@@ -298,14 +2600,15 @@ const SIM = {};
   }
   const near = y => buckets[Math.floor((y - BY0) / BUCK)] || NONE;
 
-  Object.assign(SIM, { MP, m2w, w2my, bankLo, bankHi, wallX, START_Y, FINISH_Y, WORLD_TOP, WORLD_BOT, BRIDGE, bankPts, feats, solids, holes, sills, eddies, near });
+  Object.assign(SIM, { MP, m2w, w2my, bankLo, bankHi, widthAt, wallX, START_Y, FINISH_Y, WORLD_TOP, WORLD_BOT, BRIDGE, bankPts, W2,
+    feats, solids, holes, sills, eddies, waves, near, lineAt });
 })();
 
 /* ===== sim/flow.js — the water: static flow field, vortices and boils, surface height, render grids ===== */
 (() => {
   'use strict';
-  const { clamp, sat, smooth, lerp, bankLo, bankHi, WORLD_TOP, WORLD_BOT, feats, holes, sills, eddies, near } = SIM;
-  let U = 3.8;                                            // main current, m/s
+  const { clamp, sat, smooth, lerp, bankLo, bankHi, WORLD_TOP, WORLD_BOT, feats, holes, sills, eddies, near, lineAt } = SIM;
+  let U = 4.5;                                            // main current, m/s
   let FEAT = true;                                        // test hook: disable canal features
   const setFeatures = v => { FEAT = v; };
   const setCurrent = v => { U = v; };
@@ -316,94 +2619,157 @@ const SIM = {};
   // ---------- static flow field (+ optional render fields) ----------
   // o: {vx, vy, foam, turb, calm, glassy, hole, wave}
   function eddyW(e, d) { const q = d / e.Le; return Math.max(0.05, e.P * Math.sqrt(Math.max(0, 1 - q * q)) * (1 + 0.16 * Math.sin(Math.PI * sat(q)))); }
+  // how wide an eddy is at y, from its wall (0 outside it): its pocket behind the barrier, then the free eddy below the tip
+  function eddyWidth(e, y) {
+    const d = e.yo - y;
+    if (d >= 0) return d < e.Le ? eddyW(e, d) : 0;
+    const up = -d;
+    if (e.pocket > 0.3) return up < e.pocket ? e.P * (1 - up / e.pocket) : 0;
+    return up < 0.6 ? e.P : 0;
+  }
   function field(x, y, o, aux) {
     const lo = bankLo(y), hi = bankHi(y), W = hi - lo;
-    const t = sat((x - lo) / W);
+    const list = FEAT ? near(y) : NONE;
+    // the eddies take part of the width: the current squeezes between them and runs faster (the jet keeps off their lines)
+    let wL = 0, wR = 0;
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i]; if (!f.eddy) continue;
+      const e = f.eddy;
+      if (e.round) { const dy = y - e.cy; if (Math.abs(dy) < e.R) wR = Math.max(wR, hi - (e.cx - Math.sqrt(e.R * e.R - dy * dy))); continue; }
+      const w = eddyWidth(e, y);
+      if (w > 0) { if (f.ws < 0) wL = Math.max(wL, w); else wR = Math.max(wR, w); }
+    }
+    const squeeze = clamp(1 + 0.45 * (W / Math.max(W * 0.4, W - wL - wR) - 1), 1, 1.28);
+    const flo = lo + 0.8 * wL, fhi = hi - 0.8 * wR;
+    const t = sat((x - flo) / Math.max(1, fhi - flo));
     const sw = Math.min(x - lo, hi - x);
-    let vm = U * (0.42 + 0.58 * Math.pow(Math.sin(Math.PI * t), 0.55));
+    let vm = U * squeeze * (0.42 + 0.58 * Math.pow(Math.sin(Math.PI * t), 0.55));
     vm *= 0.62 + 0.38 * smooth(sw / 1.1);
     const calmStart = smooth((y - 6) / 30);              // calmer above the start
     vm *= 1 - 0.25 * calmStart;
     const slope = ((bankLo(y - 1) + bankHi(y - 1)) - (bankLo(y + 1) + bankHi(y + 1))) / 4;
     let vx = vm * slope, vy = -vm;
-    let foam = (0.10 + 0.05 * smooth(1 - sw / 1.5)) * (1 - calmStart * 0.8), turb = 0.25 * (1 - calmStart), calm = 0, glassy = 0, hole = 0, wave = 0;
-    const list = FEAT ? near(y) : NONE;
-    // pass 1: jets and pillows around solid obstacles, holes and sills
+    let foam = (0.10 + 0.05 * smooth(1 - sw / 1.5)) * (1 - calmStart * 0.8), turb = 0.25 * (1 - calmStart), calm = 0, glassy = 0, hole = 0, wave = 0, pile = 0;
+    // pass 1: jets and pillows around the structures, holes, waves
     for (let i = 0; i < list.length; i++) {
       const f = list[i];
-      if (f.solid) {
-        const ws = f.ws, s = ws < 0 ? x - lo : hi - x, T = f.tip, d = T[1] - y, P = f.eddy.P;
+      if (aux && f.seg) {                                  // (render only) foam piled against the faces that meet the current
+        const a = f.seg[0], b = f.seg[1], ex = b[0] - a[0], ey = b[1] - a[1], L2 = ex * ex + ey * ey || 1;
+        const t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / L2, 0, 1), dist = Math.hypot(a[0] + ex * t - x, a[1] + ey * t - y) - f.hb;
+        if (dist > -0.05 && dist < 0.75) {
+          const L = Math.sqrt(L2); let nx = -ey / L, ny = ex / L; if (ny < 0) { nx = -nx; ny = -ny; }
+          if ((x - a[0]) * nx + (y - a[1]) * ny > 0 && ny > 0.2) { const k = (1 - dist / 0.75) * Math.min(1, (ny - 0.2) * 1.6); pile = Math.max(pile, k); foam += 0.3 * k; turb += 0.35 * k; }
+        }
+      }
+      if (f.solid && f.ws && f.P > 0.5 && f.piece === (f.pieces || 1) - 1 || (f.solid && f.type === 'tri')) {
+        const ws = f.ws, s = ws < 0 ? x - lo : hi - x, T = f.tip, d = T[1] - y, P = f.P;
         if (d > -3.5 && d < 5 && s > P - 0.3 && s < P + 5) {
           const k = Math.exp(-((d - 0.6) * (d - 0.6)) / 6) * (1 - (s - P) / 5);
-          vy *= 1 + 0.30 * k; turb += 0.25 * k;
+          vy *= 1 + 0.20 * k; turb += 0.25 * k;
         }
         if (d > -3.2 && d < 0.3 && s < P + 1.6) {
           const kp = smooth((d + 3.2) / 3) * (1 - smooth((s - P) / 1.6));
           vy *= 1 - 0.45 * kp * (s < P ? 1 : 0.4);
           vx += -ws * 0.32 * U * kp;
-          if (aux) { foam += 0.55 * kp * smooth((d + 1.2) / 1.2); turb += 0.5 * kp; }
+          if (aux) {                                       // foam only on the face that meets the current, not in the pocket behind a leaning wing
+            let up = 1;
+            if (f.seg) { const a = f.seg[0], b = f.seg[1], ex = b[0] - a[0], ey = b[1] - a[1], sg = ex >= 0 ? 1 : -1; up = ((x - a[0]) * -ey * sg + (y - a[1]) * ex * sg) > 0 ? 1 : 0; }
+            foam += 0.55 * kp * smooth((d + 1.2) / 1.2) * up; turb += 0.5 * kp; pile = Math.max(pile, 0.8 * kp * smooth((d + 1.2) / 1.2) * up);
+          }
         }
-      }
-      if (f.hole) {
+      } else if (f.hole) {
         const h = f.hole;
         if (x < h.x0 - 1.4 || x > h.x1 + 1.4) continue;
-        const tx = sat((x - h.x0) / Math.max(0.01, h.x1 - h.x0)), cu = (2 * tx - 1);
-        const yl = h.A[1] + (h.B[1] - h.A[1]) * tx - h.curv * cu * cu;
-        const d = yl - y;                                  // downstream distance from the hole line
-        if (d < -2.4 || d > h.Lh + 12) continue;
+        const yl = lineAt(h.pts, x, 1), Lh = Math.max(0.8, lineAt(h.pts, x, 2)), Lf = Math.max(Lh, lineAt(h.pts, x, 3));
+        const d = yl - y;                                  // downstream distance from the drop line
+        if (d < -2.4 || d > Lf + 12) continue;
         const eL = h.openL ? x - h.x0 : 9, eR = h.openR ? h.x1 - x : 9;
         const ke = smooth(Math.min(eL, eR) / 1.1);
         const inX = x >= h.x0 && x <= h.x1 ? 1 : 0;
         if (d < 0) {                                       // tongue: smooth green water accelerating over the obstacle
           const kt = smooth((d + 2.4) / 2.4) * ke * inX;
-          vy *= 1 + 0.33 * kt; if (aux) glassy = Math.max(glassy, kt * (h.weak ? 0.6 : 1));
-        } else if (d < h.Lh) {                             // recirculating band
-          const kb = smooth(d / 0.22) * smooth((h.Lh - d) / 0.45);
-          const up = h.Uh * U * Math.pow(Math.sin(Math.PI * d / h.Lh), 0.6);
+          vy *= 1 + 0.20 * kt; if (aux) glassy = Math.max(glassy, kt * (h.weak ? 0.6 : 1));
+        } else if (d < Lh) {                               // the suction zone: a hard core at the drop, then a long slack tail that slows you
+          const Lc = Math.min(Lh, 1.6 + 0.8 * h.sizeK), core = 1 - smooth((d - 0.55 * Lc) / (0.45 * Lc + 0.01));
+          const tail = (0.15 + 0.025 * h.hold) * (1 - smooth((d - Lc) / (Lh - Lc + 0.01)));
+          const kb = smooth(d / 0.22) * smooth((Lh - d) / 0.45);
+          const up = h.Uh * U * Math.max(core, tail);
           const kk = kb * ke * inX;
           vy = vy * (1 - kk) + up * kk;
-          vy -= 0.28 * U * kb * (1 - ke) * (inX || smooth(1 - Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1)) / 1.4));
-          if (!h.weak) {
-            if (f.ws) vx += f.ws * 0.10 * U * kk; else vx += -Math.sign(x - h.mid) * 0.09 * U * kk;
-          } else vx += -h.slope * 0.22 * U * kk;
-          if (aux) { const outD = inX ? 0 : Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1)); hole = Math.max(hole, kk * (h.weak ? 0.25 : 1)); foam += (h.weak ? 0.45 : 1.15) * kb * (0.3 + 0.7 * ke) * Math.exp(-outD / 0.5); turb += 0.9 * kb; }
-        } else {                                           // outflow, boils, wave train
-          const dd = d - h.Lh;
+          vy -= 0.28 * U * kb * (1 - ke) * core * (inX || smooth(1 - Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1)) / 1.4));
+          if (f.ws) vx += f.ws * 0.10 * U * kk * core; else vx += -Math.sign(x - h.mid) * 0.09 * U * kk * core;
+          if (aux) {
+            const outD = inX ? 0 : Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1));
+            hole = Math.max(hole, kk * h.sizeK * (h.weak ? 0.45 : 1) * (core + 0.22 * (1 - core)));
+            foam += (h.weak ? 0.55 : 1.15) * kb * (0.3 + 0.7 * ke) * Math.exp(-outD / 0.5) * (0.8 + 0.25 * h.sizeK) * (0.55 + 0.45 * core);
+            turb += 0.9 * kb * (0.7 + 0.3 * h.sizeK) * (0.5 + 0.5 * core);
+          }
+        } else {                                           // outflow, boils, the foam carried on, the wave train
+          const dd = d - Lh;
           const ko = Math.exp(-dd / 2.2) * ke * inX;
           vx += (x - h.mid) * 0.05 * U * ko;
-          if (h.weak) vx += -h.slope * 0.18 * U * Math.exp(-dd / 5) * inX;
-          const wv = Math.cos(2 * Math.PI * (dd - 0.4) / 2.2) * Math.exp(-dd / (h.weak ? 7 : 4.5)) * smooth(dd / 0.6) * ke * inX;
+          const wv = Math.cos(2 * Math.PI * (dd - 0.4) / 2.2) * Math.exp(-dd / (h.weak ? 6 : 4.5)) * smooth(dd / 0.6) * ke * inX;
           vy *= 1 + h.waveAmp * wv;
-          if (aux) { foam += (h.weak ? 0.12 : 0.55) * ko + 0.22 * Math.max(0, wv); turb += 0.6 * ko + 0.3 * Math.abs(wv); wave = Math.max(wave, Math.max(0, wv)); }
+          if (aux) {
+            const kf = d < Lf ? 1 - smooth((d - Lh) / Math.max(0.5, Lf - Lh)) * 0.6 : 0.4 * Math.exp(-(d - Lf) / 2.5);
+            foam += (h.weak ? 0.2 : 0.55) * ko + 0.22 * Math.max(0, wv) + 0.45 * kf * ke * inX * (0.6 + 0.4 * h.sizeK);
+            turb += 0.6 * ko + 0.3 * Math.abs(wv); wave = Math.max(wave, Math.max(0, wv));
+          }
         }
+      } else if (f.wave) {                                 // a crest that does not hold: the water climbs it, a diagonal one steers it
+        const wv = f.wave;
+        if (x < wv.x0 - 1.2 || x > wv.x1 + 1.2) continue;
+        const yc = lineAt(wv.pts, x, 1), d = yc - y;
+        if (d < -2.5 || d > 3.5) continue;
+        const ex = smooth((Math.min(x - wv.x0, wv.x1 - x) + 1.2) / 1.8);
+        const g = Math.exp(-(d - 0.15) * (d - 0.15) / 0.7) * ex * wv.amp;
+        vy *= 1 - 0.07 * g;
+        if (wv.kind === 'diag') {
+          const P = wv.pts, sl = (P[P.length - 1][1] - P[0][1]) / Math.max(0.5, P[P.length - 1][0] - P[0][0]);
+          vx += -Math.sign(sl) * 0.07 * U * g;
+        }
+        if (aux) { wave = Math.max(wave, g); turb += 0.35 * g; foam += 0.14 * g; }
       }
     }
-    // pass 2: eddies behind solid obstacles (override, sharp eddy line)
+    // pass 2: the eddies (override, sharp eddy line): nearly still water, a weak counter-current along the wall
     for (let i = 0; i < list.length; i++) {
       const f = list[i]; if (!f.eddy) continue;
-      const e = f.eddy, ws = f.ws, d = e.yo - y;
-      if (d < -0.6 || d > e.Le) continue;
-      const s = ws < 0 ? x - lo : hi - x;
-      const w = eddyW(e, Math.max(0, d)), del = 0.15 + 0.012 * Math.max(0, d);
+      const e = f.eddy;
+      if (e.round) {                                       // a round one behind a block: turns slowly on the spot
+        const dx = x - e.cx, dy = y - e.cy, r = Math.hypot(dx, dy);
+        if (r > e.R + 0.5) continue;
+        const k = 1 - smooth((r - (e.R - 0.35)) / 0.7);
+        const vt = e.Ue * U * 4 * (r / e.R) * Math.max(0, 1 - r / e.R), rr = r || 1;
+        vx = vx * (1 - k) + (-dy / rr) * vt * k;
+        vy = vy * (1 - k) + (dx / rr) * vt * k;
+        if (aux) { const seam = Math.exp(-((r - e.R) * (r - e.R)) / 0.12); calm = Math.max(calm, k * 0.8); foam = foam * (1 - 0.7 * k) + 0.55 * seam; turb = turb * (1 - 0.8 * k) + 0.8 * seam; }
+        continue;
+      }
+      const d = e.yo - y, pk = e.pocket;
+      if (d < -(pk + 0.6) || d > e.Le) continue;
+      const s = f.ws < 0 ? x - lo : hi - x;
+      const w = eddyWidth(e, y);
+      if (w < 0.05) continue;
+      const del = 0.15 + 0.012 * Math.max(0, d);
       if (s > w + 2.5 * del) continue;
       const q = sat(d / e.Le), eta = Math.min(1.25, s / w);
-      const env = Math.pow(Math.sin(Math.PI * q), 0.45);
+      const env = d < 0 ? 0.10 : Math.pow(Math.sin(Math.PI * Math.pow(q, 1.6)), 0.5) * (0.3 + 0.7 * smooth(q / 0.3));
       const vd = -e.Ue * U * (1 - 1.6 * eta * eta) * env;                       // downstream-positive
-      const vs = e.Ue * U * (w / e.Le) * Math.sin(Math.PI * Math.min(1, eta)) * Math.cos(Math.PI * q) * 1.3;
+      const vs = e.Ue * U * (w / e.Le) * Math.sin(Math.PI * Math.min(1, eta)) * Math.cos(Math.PI * q) * 1.3 * (d < 0 ? 0.3 : 1);
       const kb = 1 - smooth((s - (w - del)) / (2 * del));
-      const kq = smooth((d + 0.6) / 0.9) * (1 - smooth((d - e.Le * 0.82) / (e.Le * 0.18)));
+      const kq = d >= 0 ? 1 - smooth((d - e.Le * 0.82) / (e.Le * 0.18)) : smooth((d + pk + 0.6) / 0.9);
       const k = kb * kq;
-      vx = vx * (1 - k) + (-ws * vs) * k;
+      vx = vx * (1 - k) + (-f.ws * vs) * k;
       vy = vy * (1 - k) + (-vd) * k;
       if (aux) {
-        const seam = Math.exp(-((s - w) * (s - w)) / (del * del * 2.2)) * kq * (1 - 0.6 * q);
+        const seam = Math.exp(-((s - w) * (s - w)) / (del * del * 2.2)) * kq * (1 - 0.6 * q) * (d < 0 ? 0.5 : 1);
         calm = Math.max(calm, k * (1 - 0.55 * eta));
         foam = foam * (1 - 0.75 * k) + 0.62 * seam;
         turb = turb * (1 - 0.8 * k) + 0.9 * seam;
       }
     }
     o.vx = vx; o.vy = vy;
-    if (aux) { o.foam = foam; o.turb = Math.min(1.5, turb); o.calm = calm; o.glassy = glassy; o.hole = hole; o.wave = wave; }
+    if (aux) { o.foam = foam; o.turb = Math.min(1.5, turb); o.calm = calm; o.glassy = glassy; o.hole = hole; o.wave = wave; o.pile = pile; }
     return o;
   }
   const tmp = { vx: 0, vy: 0 };
@@ -415,25 +2781,27 @@ const SIM = {};
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const reseed = s => { seed = s; };
   function spawn(cx, cy, dt) {
-    const kU = U / 3.8;
+    const kU = U / 4.5;
     for (const f of feats) {
       if (Math.abs(f.yc - cy) > 60) continue;
       if (f.eddy) {
-        f.acc = (f.acc || 0) + dt * 1.6 * kU;
+        const e = f.eddy;
+        f.acc = (f.acc || 0) + dt * (e.round ? 0.8 : 1.4) * kU;
         while (f.acc > 1) {
           f.acc -= 1 + rnd() * 0.7;
-          const e = f.eddy, q = 0.04 + 0.55 * rnd(), d = q * e.Le, y = e.yo - d, w = eddyW(e, d);
-          const x = f.ws < 0 ? bankLo(y) + w : bankHi(y) - w;
-          vort.push({ x, y, r: 0.32 + 0.38 * rnd(), amp: f.ws * (0.45 + 0.4 * rnd()) * 0.26 * U, age: 0, life: 2.0 + 2.2 * rnd(), boil: false });
+          let x, y;
+          if (e.round) { const a = rnd() * 6.2832; x = e.cx + Math.cos(a) * e.R; y = e.cy + Math.sin(a) * e.R; }
+          else { const q = 0.04 + 0.6 * rnd(), d = q * e.Le; y = e.yo - d; const w = eddyW(e, d); x = f.ws < 0 ? bankLo(y) + w : bankHi(y) - w; }
+          vort.push({ x, y, r: 0.32 + 0.38 * rnd(), amp: f.ws * (0.45 + 0.4 * rnd()) * 0.24 * U, age: 0, life: 2.0 + 2.2 * rnd(), boil: false });
         }
       }
       if (f.hole) {
         const h = f.hole;
-        f.bacc = (f.bacc || 0) + dt * (h.weak ? 0.8 : 2.2) * kU;
+        f.bacc = (f.bacc || 0) + dt * (h.weak ? 0.8 : 1.6 + 0.8 * h.sizeK) * kU;
         while (f.bacc > 1) {
           f.bacc -= 1 + rnd() * 0.5;
-          const x = lerp(h.x0, h.x1, rnd()), yl = h.A[1] + (h.B[1] - h.A[1]) * sat((x - h.x0) / Math.max(0.01, h.x1 - h.x0));
-          vort.push({ x, y: yl - h.Lh - 0.3 - rnd() * 1.6, r: 0.5 + 0.6 * rnd(), amp: (h.weak ? 0.07 : 0.13) * U, age: 0, life: 1.1 + 0.9 * rnd(), boil: true });
+          const x = lerp(h.x0, h.x1, rnd()), yl = lineAt(h.pts, x, 1), Lh = lineAt(h.pts, x, 2);
+          vort.push({ x, y: yl - Lh - 0.3 - rnd() * 1.6, r: 0.5 + 0.6 * rnd() * h.sizeK, amp: (h.weak ? 0.07 : 0.11 + 0.03 * h.sizeK) * U, age: 0, life: 1.1 + 0.9 * rnd(), boil: true });
         }
       }
     }
@@ -478,26 +2846,31 @@ const SIM = {};
       if (f.hole) {
         const H = f.hole;
         if (x < H.x0 - 1.2 || x > H.x1 + 1.2) continue;
-        const tx = sat((x - H.x0) / Math.max(0.01, H.x1 - H.x0)), cu = 2 * tx - 1;
-        const yl = H.A[1] + (H.B[1] - H.A[1]) * tx - H.curv * cu * cu, d = yl - y;
-        if (d < -2.8 || d > H.Lh + 11) continue;
+        const yl = lineAt(H.pts, x, 1), Lh = Math.max(0.8, lineAt(H.pts, x, 2)), d = yl - y;
+        if (d < -2.8 || d > Lh + 11) continue;
         const eL = H.openL ? x - H.x0 : 9, eR = H.openR ? H.x1 - x : 9;
         const ke = 0.35 + 0.65 * smooth(Math.min(eL, eR) / 1.2);
         const inX = smooth((Math.min(x - H.x0, H.x1 - x) + 0.5) / 0.9);
-        const A = H.weak ? 0.5 : 1;
+        const A = H.sizeK * (H.weak ? 0.6 : 1);
         let hh;
         if (d < 0) hh = -0.30 * A * Math.pow(smooth((d + 2.8) / 2.8), 2.2);                 // tongue sliding down
-        else if (d < H.Lh) {                                                               // roller on the rising jump
-          const q = d / H.Lh;
-          hh = A * (-0.30 + 0.33 * smooth(q / 0.85) + 0.11 * Math.pow(Math.sin(Math.PI * q), 0.8));
+        else if (d < Lh) {                                                                 // roller on the rising jump
+          const q = d / Lh, qr = Math.min(1, d / Math.min(Lh, 2.4 + 0.6 * H.sizeK));
+          hh = A * (-0.30 + 0.33 * smooth(qr / 0.85) + 0.11 * Math.pow(Math.sin(Math.PI * qr), 0.8)) + A * 0.04 * Math.sin(Math.PI * q);
         } else {                                                                           // boil line, tail waves
-          const dd = d - H.Lh;
-          hh = A * (0.03 * Math.exp(-dd / 0.8)) + (H.weak ? 0.12 : 0.15) * Math.cos(2 * Math.PI * (dd - 0.5) / 2.2) * Math.exp(-dd / (H.weak ? 7 : 4.2)) * smooth(dd / 0.9);
+          const dd = d - Lh;
+          hh = A * (0.03 * Math.exp(-dd / 0.8)) + (H.weak ? 0.10 : 0.10 + 0.05 * H.sizeK) * Math.cos(2 * Math.PI * (dd - 0.5) / 2.2) * Math.exp(-dd / (H.weak ? 6 : 4.2)) * smooth(dd / 0.9);
         }
         h += hh * ke * inX;
-      }
-      if (f.solid) {                                                                       // pillow on the upstream face
-        const lo = bankLo(y), hi = bankHi(y), ws = f.ws, sd = ws < 0 ? x - lo : hi - x, T = f.tip, d = T[1] - y, P = f.eddy.P;
+      } else if (f.wave) {                                                                 // a standing crest
+        const W = f.wave;
+        if (x < W.x0 - 1.2 || x > W.x1 + 1.2) continue;
+        const d = lineAt(W.pts, x, 1) - y;
+        if (d < -2.5 || d > 3) continue;
+        const ex = smooth((Math.min(x - W.x0, W.x1 - x) + 1.2) / 1.8);
+        h += (0.21 * Math.exp(-d * d / 0.55) - 0.08 * Math.exp(-(d + 1.1) * (d + 1.1) / 0.6) - 0.06 * Math.exp(-(d - 1.2) * (d - 1.2) / 0.6)) * ex * W.amp;
+      } else if (f.solid && f.ws && f.P > 0.5 && f.piece === (f.pieces || 1) - 1 || (f.solid && f.type === 'tri')) {   // pillow on the upstream face
+        const lo = bankLo(y), hi = bankHi(y), ws = f.ws, sd = ws < 0 ? x - lo : hi - x, T = f.tip, d = T[1] - y, P = f.P;
         if (d > -2.6 && d < 0.4 && sd < P + 1.2) h += 0.16 * smooth((d + 2.6) / 2.4) * (1 - smooth((sd - P + 0.3) / 1.3)) * (1 - smooth(d / 0.4));
       }
     }
@@ -517,7 +2890,7 @@ const SIM = {};
     const x0 = 8, x1 = 40, y0 = WORLD_TOP - 20, y1 = WORLD_BOT + 25;
     const nx = Math.ceil((x1 - x0) / h) + 1, ny = Math.ceil((y1 - y0) / h) + 1, N = nx * ny;
     const vx = new Float32Array(N), vy = new Float32Array(N), src = new Float32Array(N), turb = new Float32Array(N),
-      calm = new Float32Array(N), glassy = new Float32Array(N), hole = new Float32Array(N), wave = new Float32Array(N), hgt = new Float32Array(N);
+      calm = new Float32Array(N), glassy = new Float32Array(N), hole = new Float32Array(N), wave = new Float32Array(N), hgt = new Float32Array(N), pile = new Float32Array(N);
     const o = {}, kU = sat(U / 2.4);                     // still water: no foam, no holes
     for (let j = 0; j < ny; j++) {
       const y = y0 + j * h, lo = bankLo(y), hi = bankHi(y);
@@ -526,7 +2899,7 @@ const SIM = {};
         const xc = clamp(x, lo + 0.02, hi - 0.02);
         field(xc, y, o, true);
         const nz = fbm2(x * 0.75, y * 0.55);
-        vx[k] = o.vx; vy[k] = o.vy; src[k] = o.foam * (0.35 + 1.25 * nz) * kU; turb[k] = o.turb * kU; calm[k] = o.calm * kU; glassy[k] = o.glassy * kU; hole[k] = o.hole * kU; wave[k] = o.wave * kU;
+        vx[k] = o.vx; vy[k] = o.vy; src[k] = o.foam * (0.35 + 1.25 * nz) * kU; turb[k] = o.turb * kU; calm[k] = o.calm * kU; glassy[k] = o.glassy * kU; hole[k] = o.hole * kU; wave[k] = o.wave * kU; pile[k] = o.pile * kU;
         hgt[k] = (heightAt(xc, y) - 0.05 * o.calm) * kU;
       }
     }
@@ -554,7 +2927,7 @@ const SIM = {};
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let s = 0, n = 0; for (let d = -r; d <= r; d++) { const jj = j + d; if (jj < 0 || jj >= ny) continue; s += T[jj * nx + i]; n++; } A[j * nx + i] = s / n; }
     };
     const fsrc = Float32Array.from(src);
-    blur(F, 1); blur(hole, 2); blur(glassy, 1); blur(calm, 1); blur(hgt, 1); blur(fsrc, 1);
+    blur(F, 1); blur(hole, 2); blur(glassy, 1); blur(calm, 1); blur(hgt, 1); blur(fsrc, 1); blur(pile, 1);
     // smoothed velocity for the surface pattern (the flow map smears at sharp shear)
     const bvx = Float32Array.from(vx), bvy = Float32Array.from(vy), tx = new Float32Array(N), ty = new Float32Array(N);
     for (let pass = 0; pass < 1; pass++) {
@@ -569,36 +2942,28 @@ const SIM = {};
         bvx[j * nx + i] = sx / n; bvy[j * nx + i] = sy / n;
       }
     }
-    return { x0, y0, h, nx, ny, vx: bvx, vy: bvy, rvx: vx, rvy: vy, foam: F, fsrc, turb, calm, glassy, hole, wave, hgt };
+    return { x0, y0, h, nx, ny, vx: bvx, vy: bvy, rvx: vx, rvy: vy, foam: F, fsrc, turb, calm, glassy, hole, wave, hgt, pile };
   }
 
   // the water's velocity at a point, vortices included (shared scratch object: read it at once)
   const fl = { vx: 0, vy: 0 };
   function waterAt(x, y) { field(x, y, fl, false); vortAdd(x, y, fl); return fl; }
 
-  Object.assign(SIM, { setFeatures, setCurrent, getCurrent, featOn, eddyW, field, flowStatic, vort, updateVortices, vortAdd, flow, reseed, heightAt, buildGrids, waterAt });
+  Object.assign(SIM, { setFeatures, setCurrent, getCurrent, featOn, eddyW, eddyWidth, field, flowStatic, vort, updateVortices, vortAdd, flow, reseed, heightAt, buildGrids, waterAt });
 })();
 
-/* ===== sim/course.js — the course: 21 gates (7 upstream gates in the eddies) ===== */
+/* ===== sim/course.js — the course from SIM.VELMAP: a red (upstream) gate in every eddy, green ones along the current ===== */
 (() => {
   'use strict';
-  const { lerp, bankLo, bankHi, feats } = SIM;
+  const { W2 } = SIM;
   // ---------- gates (meters). type: 'down' green, 'up' red ----------
   const GATES = [];
   const GATE_HALF = 0.9;                                    // 1.8 m between the poles (ICF 2025: 1.4 m; ours for now)
   const POLE_R = 0.02, POLE_Z = 0.20;                       // poles: 4 cm thick, their ends hang 20 cm above the water
-  function setGates(list) { GATES.length = 0; for (const g of list) GATES.push({ x: g[1], y: g[2], type: g[0], half: g[3] || GATE_HALF }); }
-  // course: ['down', y, across 0..1] or ['up', feature, metres below the eddy top, metres from the wall]
-  const COURSE = [
-    ['down', -14, 0.57], ['down', -28, 0.36], ['up', 3, 4.8, 1.9], ['down', -60, 0.52], ['up', 5, 5.0, 2.1], ['down', -88, 0.47],
-    ['up', 8, 4.6, 1.9], ['down', -120, 0.50], ['up', 12, 5.0, 2.3], ['down', -150, 0.36], ['down', -162, 0.58], ['down', -174, 0.33],
-    ['up', 17, 4.2, 2.1], ['down', -197, 0.48], ['down', -209, 0.60], ['up', 21, 5.0, 2.4], ['down', -236, 0.46], ['up', 25, 4.6, 1.9],
-    ['down', -286, 0.55], ['down', -318, 0.58], ['down', -336, 0.42]];
-  setGates(COURSE.map(g => {
-    if (g[0] === 'down') return ['down', lerp(bankLo(g[1]), bankHi(g[1]), g[2]), g[1]];
-    const f = feats[g[1]], E = f.eddy, y = E.yo - g[2];
-    return ['up', f.ws < 0 ? bankLo(y) + g[3] : bankHi(y) - g[3], y];
-  }));
+  function setGates(list) { GATES.length = 0; for (const g of list) GATES.push({ x: g[1], y: g[2], type: g[0], half: g[3] || GATE_HALF, eddy: g[4] || null }); }
+  // course: [type, s (m from the start), x (m from the left wall)]
+  const COURSE = SIM.VELMAP.gates.map(g => [g.type, g.s, g.x, g.eddy || null]);
+  setGates(COURSE.map(g => { const w = W2(g[1], g[2]); return [g[0], w[0], w[1], 0, g[3]]; }));
   const firstPending = race => { const i = race.res.indexOf(0); return i < 0 ? GATES.length : i; };
 
   Object.assign(SIM, { GATES, setGates, COURSE, firstPending, GATE_HALF, POLE_R, POLE_Z });
@@ -1465,8 +3830,8 @@ const GFX = {};
     // grass: mottled, aerial look
     const grass = paint(N, (i, j) => {
       const k = j * N + i, a = n1[k], b = n2[k], c = n3[k];
-      let col = mix3([62, 98, 44], [104, 138, 62], a);
-      col = mix3(col, [150, 150, 86], Math.max(0, b - 0.62) * 1.4);
+      let col = mix3([80, 98, 50], [120, 132, 72], a);        // olive, a little dry (the photo: #737a48)
+      col = mix3(col, [152, 148, 90], Math.max(0, b - 0.62) * 1.4);
       const f = (c - 0.5) * 26; return [col[0] + f, col[1] + f * 1.1, col[2] + f * 0.6];
     });
     const dry = paint(N, (i, j) => {
@@ -1508,7 +3873,7 @@ const GFX = {};
     });
     const lawn = paint(N, (i, j) => {
       const k = j * N + i, a = n1[(j * N + ((i + 64) % N))], c = n3[k];
-      const col = mix3([74, 112, 50], [96, 132, 60], a); const f = (c - 0.5) * 16; return [col[0] + f, col[1] + f, col[2] + f];
+      const col = mix3([82, 106, 52], [108, 126, 64], a); const f = (c - 0.5) * 16; return [col[0] + f, col[1] + f, col[2] + f];
     });
     const P = (c, metres) => {
       const pat = document.createElement('canvas').getContext('2d').createPattern(c, 'repeat');
@@ -1563,11 +3928,11 @@ const GFX = {};
       const y2 = Y0 + rnd() * (Y1 - Y0), e = riverEdge(y2);
       bushes.push({ x: e + 1.5 + rnd() * 7, y: y2, r: 0.8 + rnd() * 1.8, h: 1.5 + rnd() * 2.5, c: rnd() });
     }
-    for (let y2 = Y1; y2 > Y0; y2 -= 3) posts.push({ x: S.bankLo(y2) - 4.5, y: y2 });
+    for (let y2 = Y1; y2 > Y0; y2 -= 3) posts.push({ x: S.bankLo(y2) - 6.0, y: y2 });
     // spectators near the start and the finish
     for (let i = 0; i < 26; i++) {
       const atFin = i > 12, yy = atFin ? S.FINISH_Y + 6 - rnd() * 22 : 6 - rnd() * 20;
-      const right = rnd() < 0.7, x = right ? S.bankHi(yy) + 2.2 + rnd() * 1.4 : S.bankLo(yy) - 2.4 - rnd() * 1.6;
+      const right = rnd() < 0.7, x = right ? S.bankHi(yy) + 2.8 + rnd() * 1.2 : S.bankLo(yy) - 2.9 - rnd() * 1.4;
       people.push({ x, y: yy, c: ['#c33', '#246', '#eee', '#f90', '#3a6', '#222', '#a5c'][i % 7], ang: right ? Math.PI : 0 });
     }
   }
@@ -1602,26 +3967,25 @@ const GFX = {};
     ctx.fillStyle = pats.stone; band(y => riverEdge(y), y => riverEdge(y) + 2.2);
     ctx.fillStyle = 'rgba(70,60,40,.25)'; band(y => riverEdge(y), y => riverEdge(y) + 2.2);
     // dyke grass (tall, dry), the dyke path and its worn middle
-    ctx.fillStyle = pats.dry; band(y => riverEdge(y) + 2.2, y => S.bankLo(y) - 4.2);
-    ctx.fillStyle = pats.dirt; band(y => S.bankLo(y) - 4.2, y => S.bankLo(y) - 1.6);
-    ctx.fillStyle = 'rgba(255,250,235,.10)'; band(y => S.bankLo(y) - 3.4, y => S.bankLo(y) - 2.6);
+    ctx.fillStyle = pats.dry; band(y => riverEdge(y) + 2.2, y => S.bankLo(y) - 5.6);
+    ctx.fillStyle = pats.dirt; band(y => S.bankLo(y) - 5.6, y => S.bankLo(y) - 3.3);
+    ctx.fillStyle = 'rgba(255,250,235,.10)'; band(y => S.bankLo(y) - 4.8, y => S.bankLo(y) - 4.0);
+    ctx.fillStyle = pats.grass; band(y => S.bankLo(y) - 3.3, y => S.bankLo(y) + 0.2);
     // right side: verge, path, grass, the road
-    ctx.fillStyle = pats.grass; band(y => S.bankHi(y) + 1.6, y => S.bankHi(y) + 8.2);
-    ctx.fillStyle = pats.dirt; band(y => S.bankHi(y) + 3.4, y => S.bankHi(y) + 5.5);
-    ctx.fillStyle = 'rgba(60,90,40,.35)'; band(y => S.bankHi(y) + 3.4, y => S.bankHi(y) + 3.8); band(y => S.bankHi(y) + 5.1, y => S.bankHi(y) + 5.5);
+    ctx.fillStyle = pats.grass; band(y => S.bankHi(y) - 0.2, y => S.bankHi(y) + 8.2);
+    ctx.fillStyle = pats.dirt; band(y => S.bankHi(y) + 3.6, y => S.bankHi(y) + 5.7);
+    ctx.fillStyle = 'rgba(60,90,40,.35)'; band(y => S.bankHi(y) + 3.6, y => S.bankHi(y) + 4.0); band(y => S.bankHi(y) + 5.3, y => S.bankHi(y) + 5.7);
     ctx.fillStyle = pats.asphalt; band(y => S.bankHi(y) + 46, y => S.bankHi(y) + 53);
     ctx.fillStyle = 'rgba(240,240,230,.5)'; band(y => S.bankHi(y) + 49.4, y => S.bankHi(y) + 49.6);
     // boathouse yard (gravel) and parking
     ctx.fillStyle = pats.dirt; ctx.fillRect(S.bankHi(-70) + 8.4, -100, 25, 52);
     ctx.fillStyle = pats.asphalt; ctx.fillRect(S.bankHi(-70) + 25, -96, 6.5, 20);
-    // canal slopes: stone paving, lit and shaded faces, the damp lower part
-    ctx.fillStyle = pats.stone; band(y => S.bankLo(y) - 1.3, y => S.bankLo(y) + 0.2); band(y => S.bankHi(y) - 0.2, y => S.bankHi(y) + 1.3);
-    ctx.fillStyle = 'rgba(255,245,220,.10)'; band(y => S.bankHi(y), y => S.bankHi(y) + 1.3);
-    ctx.fillStyle = 'rgba(0,10,10,.26)'; band(y => S.bankLo(y) - 1.3, y => S.bankLo(y));
-    ctx.fillStyle = 'rgba(20,30,20,.35)'; band(y => S.bankLo(y) - 0.35, y => S.bankLo(y) + 0.2); band(y => S.bankHi(y) - 0.2, y => S.bankHi(y) + 0.35);
-    // concrete coping on top of the slopes
-    ctx.fillStyle = pats.concrete; band(y => S.bankLo(y) - 1.62, y => S.bankLo(y) - 1.3); band(y => S.bankHi(y) + 1.3, y => S.bankHi(y) + 1.62);
-    ctx.fillStyle = 'rgba(0,0,0,.18)'; band(y => S.bankLo(y) - 1.33, y => S.bankLo(y) - 1.3); band(y => S.bankHi(y) + 1.3, y => S.bankHi(y) + 1.33);
+    // canal slopes (rip-rap): the water shader draws the stones over this; without WebGL this is what shows
+    if (!GFX.gl) {
+      ctx.fillStyle = pats.stone; band(y => S.bankLo(y) - 2.4, y => S.bankLo(y) + 0.2); band(y => S.bankHi(y) - 0.2, y => S.bankHi(y) + 2.4);
+      ctx.fillStyle = 'rgba(0,10,10,.22)'; band(y => S.bankLo(y) - 2.4, y => S.bankLo(y));
+      ctx.fillStyle = 'rgba(20,30,20,.35)'; band(y => S.bankLo(y) - 0.4, y => S.bankLo(y) + 0.2); band(y => S.bankHi(y) - 0.2, y => S.bankHi(y) + 0.4);
+    }
     // shadows of tall things
     ctx.fillStyle = 'rgba(10,25,10,.22)';
     for (const tr of trees) if (near(tr.x, tr.y, 14)) ell(tr.x + SUN[0] * tr.h * 0.8, tr.y + SUN[1] * tr.h * 0.8, tr.r * 1.05, tr.r * 0.9, 0.5);
@@ -1961,7 +4325,7 @@ void main(){ gl_FragColor = texture2D(uTex, vT) * vC; }`;
 
 /* ===== render/water.js — the canal's water (WebGL, on the world canvas): height-field lighting + living foam advected on the GPU ===== */
 const Water = (() => {
-  let gl = null, quadBuf = null, progR = null, progA = null, uR = {}, uA = {}, tFlow, tAux, tHgt, tNoise, tBank = null, G = null, ok = false;
+  let gl = null, quadBuf = null, progR = null, progA = null, uR = {}, uA = {}, tFlow, tAux, tHgt, tNoise, tCells, tBank = null, G = null, ok = false;
   const foamTex = [null, null], foamFB = [null, null];
   let fcur = 0, foamOK = false, fwin = null, foamFirst = 1, lastT = 0;
   const VMAX = 7, FW = 256, FH = 512, FX0 = 8, FXW = 32, FYH = 64;
@@ -1971,7 +4335,7 @@ const Water = (() => {
   const FA = `
 precision highp float;
 uniform sampler2D uPrev; uniform sampler2D uFlow; uniform sampler2D uAux; uniform sampler2D uHgt; uniform sampler2D uNoise;
-uniform vec4 uGrid; uniform vec4 uWinN; uniform vec4 uWinO; uniform vec2 uTex; uniform float uDt; uniform float uTime; uniform float uFirst;
+uniform vec4 uGrid; uniform vec4 uGTex; uniform vec4 uWinN; uniform vec4 uWinO; uniform vec2 uTex; uniform float uDt; uniform float uTime; uniform float uFirst;
 uniform vec4 uSplash[8]; uniform vec4 uVort[16];
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
@@ -1995,7 +4359,7 @@ void main(){
   float stat = F.b * 1.4;
   float prev = mix(stat * 0.3, texture2D(uPrev, ouv).r, inside);
   float calm = A.r, hole = A.b;
-  float life = mix(3.2, 8.0, calm) * (1.0 - 0.5 * smoothstep(0.2, 0.8, hole));
+  float life = mix(3.4, 18.0, calm) * (1.0 - 0.5 * smoothstep(0.2, 0.8, hole));   // in an eddy the foam drifts round for a long time
   float d = prev * (1.0 - uDt / life) - uDt * 0.012 - uDt * 0.5 * smoothstep(0.4, 1.0, prev) * (1.0 - smoothstep(0.6, 0.92, hole));
   // sources: patchy and flickering, like breaking crests and a tumbling roller
   float n1 = texture2D(uNoise, w * vec2(0.21, 0.15) + vec2(uTime * 0.11, -uTime * 0.19)).r;
@@ -2003,6 +4367,10 @@ void main(){
   float gate = smoothstep(0.40, 0.80, n1 * 0.6 + n2 * 0.55);
   d += X.g * 1.5 * gate * uDt * 1.1;
   d += smoothstep(0.35, 0.8, hole) * uDt * 0.6 * (0.2 + n2);
+  // the eddy line: the shear tears the surface, a hair of foam runs along it and is pulled into the eddy
+  d += calm * uDt * 0.035 * smoothstep(0.45, 0.8, n1 * 0.7 + n2 * 0.5);   // a little foam always drifts round an eddy
+  float seamA = clamp(abs(texture2D(uAux, guv + vec2(uGTex.x, 0.0)).r - texture2D(uAux, guv - vec2(uGTex.x, 0.0)).r) * 2.2, 0.0, 1.0) * (1.0 - hole);
+  d += seamA * uDt * 0.55 * smoothstep(0.35, 0.75, n1 * 0.5 + n2 * 0.6);
   for (int i = 0; i < 8; i++) {
     vec4 sp = uSplash[i];
     if (sp.w == 0.0) continue;
@@ -2016,9 +4384,28 @@ void main(){
   const FR = `
 precision highp float;
 uniform vec2 uRes; uniform vec4 uCam; uniform vec4 uRot; uniform vec4 uBankY; uniform vec2 uView; uniform vec4 uGrid; uniform vec4 uGTex; uniform float uTime; uniform float uFoamOn;
-uniform sampler2D uFlow; uniform sampler2D uAux; uniform sampler2D uHgt; uniform sampler2D uNoise; uniform sampler2D uBank; uniform sampler2D uFoam;
+uniform sampler2D uFlow; uniform sampler2D uAux; uniform sampler2D uHgt; uniform sampler2D uNoise; uniform sampler2D uBank; uniform sampler2D uFoam; uniform sampler2D uCells;
 uniform vec4 uFWin; uniform vec4 uVort[16];
 float dec16(float a, float b){ return floor(a * 255.0 + 0.5) * 256.0 + floor(b * 255.0 + 0.5); }
+float thrLace(float d){ return 1.0 - d * 0.62; }
+const float SLOPE = 2.4;                                  // the stone slope of the canal, metres in plan
+// rip-rap: rounded stones (a dome on every cell) lit by the sun, dark joints; u metres up the slope, side -1 left, +1 right
+vec3 ripRap(vec2 w, float u, float side, vec3 Ld, out float joint){
+  vec2 sp = w * 0.21;
+  vec4 C = texture2D(uCells, sp);
+  vec2 to = (C.ba - 0.5) * 2.0;
+  vec2 cid = floor(sp * 16.0 + to);
+  float h1 = fract(sin(dot(cid, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 7.13 + 0.31);
+  float r = C.r * 1.1;
+  joint = 1.0 - smoothstep(0.02, 0.08, C.g * 0.9);
+  vec3 nn = normalize(vec3(-to * (0.8 + 1.2 * h2) * smoothstep(0.1, 0.7, r) + vec2(-side * 0.5, 0.0), 1.0));
+  float lit = 0.60 + 0.52 * max(dot(nn, Ld), 0.0);
+  vec3 st = mix(vec3(0.46, 0.44, 0.39), vec3(0.67, 0.64, 0.57), h1);     // grey-brown (the photo: #797261), some paler
+  st = mix(st, vec3(0.55, 0.47, 0.39), step(0.80, h2) * 0.55);            // and a few rusty ones
+  st = mix(st, vec3(0.36, 0.38, 0.31), step(h2, 0.12) * 0.5);             // and a few dark, mossy ones
+  st *= 0.86 + 0.26 * texture2D(uNoise, w * 1.7).r;
+  return st * lit;
+}
 vec4 nz(vec2 p){ return texture2D(uNoise, p); }
 void main(){
   // screen -> world: the camera turns with the boat (uRot = cos, sin, anchor px)
@@ -2029,7 +4416,25 @@ void main(){
   vec4 b0 = texture2D(uBank, vec2((bi + 0.5) / uBankY.z, 0.5)), b1 = texture2D(uBank, vec2((bi + 1.5) / uBankY.z, 0.5));
   float lo = mix(dec16(b0.r, b0.g), dec16(b1.r, b1.g), bf) / 1000.0, hi = mix(dec16(b0.b, b0.a), dec16(b1.b, b1.a), bf) / 1000.0;
   float dm = min(w.x - lo, hi - w.x), edgePx = dm / uCam.z;
-  if (edgePx < -1.5) discard;
+  vec3 Ld = normalize(vec3(-0.55, -0.42, 0.72));
+  float side = (w.x - lo) < (hi - w.x) ? -1.0 : 1.0;
+  if (dm < 0.0) {
+    float u = -dm;
+    if (u > SLOPE) discard;
+    float joint; vec3 c = ripRap(w, u, side, Ld, joint);
+    float grassK = smoothstep(0.4, 1.9, u) * smoothstep(0.35, 0.65, nz(w * 0.45).b + (u - 1.2) * 0.25);
+    vec3 jointC = mix(vec3(0.13, 0.12, 0.095), vec3(0.29, 0.34, 0.16) * (0.8 + 0.4 * nz(w * 3.1).r), grassK);
+    c = mix(c, jointC, joint);
+    float tuft = smoothstep(0.58, 0.72, nz(w * 0.9).r + (u - 1.6) * 0.22) * smoothstep(0.7, 2.0, u);
+    c = mix(c, vec3(0.38, 0.41, 0.22) * (0.75 + 0.5 * nz(w * 4.0).b), tuft * 0.9);
+    float wet = 1.0 - smoothstep(0.05, 0.6, u + (nz(w * 0.9).r - 0.5) * 0.3);
+    c = mix(c, c * vec3(0.52, 0.55, 0.45), wet);
+    c = mix(c, vec3(0.19, 0.21, 0.13), wet * 0.35 * (1.0 - joint));
+    c *= side < 0.0 ? 0.90 : 1.03;                        // the left slope faces away from the sun
+    float a = 1.0 - smoothstep(SLOPE - 0.4, SLOPE, u + (nz(w * 0.7).r - 0.5) * 0.5);
+    gl_FragColor = vec4(c * a, a);
+    return;
+  }
   float dWall = max(0.0, dm);
   vec2 guv = vec2((w.x - uGrid.x) * uGrid.z, (w.y - uGrid.y) * uGrid.w);
   vec4 F = texture2D(uFlow, guv); vec4 A = texture2D(uAux, guv);
@@ -2040,6 +4445,7 @@ void main(){
   float hx1 = texture2D(uHgt, guv + vec2(uGTex.x, 0.0)).r, hx0 = texture2D(uHgt, guv - vec2(uGTex.x, 0.0)).r;
   float hy1 = texture2D(uHgt, guv + vec2(0.0, uGTex.y)).r, hy0 = texture2D(uHgt, guv - vec2(0.0, uGTex.y)).r;
   vec2 slope = vec2(hx1 - hx0, hy1 - hy0) * (1.2 / (2.0 * uGTex.z));
+  vec2 slopeH = slope;                                    // the big shapes only: standing waves, tongues, pillows
   float T = uTime;
   // whirlpools on the eddy lines, boils below the holes
   vec2 q = w; float core = 0.0; float boilK = 0.0;
@@ -2082,8 +4488,15 @@ void main(){
   float seam = clamp(abs(cx1 - cx0) * 2.2, 0.0, 1.0) * (1.0 - hole);
   float rough = clamp(0.42 + 0.7 * turb, 0.0, 1.0) * (1.0 - 0.78 * calm) * (1.0 - 0.7 * glassy) * smoothstep(0.0, 1.2, spd + calm * 2.0);
   rough = max(rough, 0.10 * (1.0 - smoothstep(0.3, 1.0, spd)));
-  slope += (vec2(M.r, M.b) - 0.5) * 0.95 * rough + (vec2(Sn.r, Sn.b) - 0.5) * 0.24 * rough + (vec2(L.r, L.b) - 0.5) * (0.08 + 0.10 * rough);
-  slope += (vec2(M.b, M.r) - 0.5) * 0.28 * calm + (vec2(Sn.b, Sn.r) - 0.5) * 0.16 * calm;
+  rough = max(rough, seam * 0.8);                       // the eddy line: a strip of choppy water
+  float boilZ = smoothstep(0.08, 0.30, hole);             // a hole's slack tail: slow but boiling, never smooth
+  rough = max(rough, boilZ * 0.95);
+  // fine chop stretched along the current: the scales of fast water
+  vec4 Fa = nz(vec2(pa.x * 0.62, pa.y * 0.30)), Fb = nz(vec2(pb.x * 0.62, pb.y * 0.30) + 0.43);
+  vec4 Fn = mix(Fb, Fa, wa);
+  slope += (vec2(M.r, M.b) - 0.5) * 0.50 * rough + (vec2(Sn.r, Sn.b) - 0.5) * 0.36 * rough + (vec2(Fn.r, Fn.b) - 0.5) * 0.42 * rough
+         + (vec2(L.r, L.b) - 0.5) * (0.05 + 0.05 * rough);
+  slope += (vec2(M.b, M.r) - 0.5) * 0.16 * calm + (vec2(Sn.b, Sn.r) - 0.5) * 0.10 * calm;
   // standing waves: they stay put while the water runs through them (crests across the flow)
   float sw = smoothstep(1.4, 4.0, spd) * (0.45 + 0.55 * clamp(turb, 0.0, 1.0)) * (1.0 - calm) * (1.0 - 0.8 * glassy) * (1.0 - hk);
   vec2 sq = vec2(w.x * 0.30, w.y * 0.78) + vec2(0.0, 0.06 * sin(T * 0.7 + w.x * 0.4));
@@ -2093,64 +4506,89 @@ void main(){
   float swCrest = smoothstep(0.62, 0.86, s0) * sw;
   // light: sun up-left, viewer a little south of the zenith
   vec3 n = normalize(vec3(-slope, 1.0));
-  vec3 Ld = normalize(vec3(-0.55, -0.42, 0.72));
   vec3 V = normalize(vec3(uView, 1.0));
   float diff = max(dot(n, Ld), 0.0);
   vec3 Rf = reflect(-V, n);
-  float fres = 0.03 + 0.97 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
-  vec3 sky = mix(vec3(0.50, 0.56, 0.62), vec3(0.80, 0.81, 0.80), pow(1.0 - clamp(Rf.z, 0.0, 1.0), 1.6));
-  // body: murky olive-brown Vltava; aerated water milky, tongues and eddies dark and smooth
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  vec3 sky = mix(vec3(0.58, 0.64, 0.70), vec3(0.88, 0.89, 0.87), pow(1.0 - clamp(Rf.z, 0.0, 1.0), 1.3));
+  // body: turbid, light brown-olive water that glows from inside (it scatters the light, so the slope hardly darkens it);
+  // milky where it is full of air, darker and a little greener in the eddies and on the smooth tongues
   float live0 = uFoamOn > 0.5 ? texture2D(uFoam, (w - uFWin.xy) / uFWin.zw).r : foamS * 0.55;
-  float aer = clamp(turb * 0.42 + hole * 0.35 + wave * 0.35 + boilK * 0.5 + live0 * 0.45, 0.0, 1.0);
-  vec3 body = mix(vec3(0.315, 0.305, 0.228), vec3(0.47, 0.455, 0.36), aer * 0.75);
-  body = mix(body, vec3(0.17, 0.185, 0.135), glassy * 0.9);
-  body = mix(body, vec3(0.235, 0.232, 0.172), calm * 0.7);
-  vec3 col = body * (0.22 + 1.08 * diff);
+  float aer = clamp(turb * 0.40 + hole * 0.35 + boilZ * 0.35 + wave * 0.30 + boilK * 0.5 + live0 * 0.40, 0.0, 1.0);
+  vec3 body = mix(vec3(0.352, 0.338, 0.255), vec3(0.515, 0.497, 0.398), aer * 0.8);
+  body = mix(body, vec3(0.205, 0.214, 0.160), glassy * 0.85);
+  body = mix(body, vec3(0.255, 0.256, 0.196), calm * 0.78);
+  body *= 0.93 + 0.14 * L.b;                             // big slow patches of murkier and clearer water
+  vec3 col = body * (0.80 + 0.30 * diff);
+  col *= 1.0 + clamp(-dot(slopeH, Ld.xy) * 2.0, -0.18, 0.30);   // a standing wave: its sunny face light, the other dark
   float crest = smoothstep(0.55, 0.9, M.g) * rough;
-  col *= 1.0 + 0.14 * crest - 0.10 * rough * smoothstep(0.5, 0.9, 1.0 - L.g);
-  col = mix(col, sky, clamp(fres * 1.6, 0.0, 0.85));
+  col *= 1.0 + 0.10 * crest;
+  // the wavelets' far faces show the sky: streaks of light in the current, a soft sheen in the eddies
+  col = mix(col, sky * 0.93, clamp(fres * 2.4, 0.0, 0.62));
   // tongue: glassy streaks converging over the obstacle (V-lines)
   vec2 vs = vec2(pa.x * 0.9, pa.y * 0.3);
   float vline = smoothstep(0.90, 0.985, 1.0 - abs(2.0 * nz(vs * 0.5).r - 1.0));
   col = mix(col, sky * 0.85, vline * glassy * 0.12);
-  float spec = pow(max(dot(Rf, Ld), 0.0), 70.0) * (0.3 + 0.7 * rough);
-  col += vec3(1.0, 0.96, 0.86) * spec * 0.5;
+  float spec = pow(max(dot(Rf, Ld), 0.0), 140.0) * (0.2 + 0.8 * rough);
+  col += vec3(1.0, 0.97, 0.88) * spec * 1.1;             // the sun glints on the chop
   col *= 1.0 - 0.18 * clamp(core, 0.0, 1.0);
-  col *= 0.66 + 0.34 * smoothstep(0.0, 1.1, dWall);
+  // the eddy line: a step in the tone along the seam
+  col = mix(col, col * 1.07 + vec3(0.015), seam * 0.4);
+  // shallow along the walls: the toe of the rip-rap shows through the murk, then the wall's own shade
+  float toe = 1.0 - smoothstep(0.0, 0.9, dWall);
+  if (toe > 0.0) { float jt; vec3 sc = ripRap(w, 0.0, side, Ld, jt) * (1.0 - 0.6 * jt); col = mix(col, sc * vec3(0.50, 0.52, 0.40), toe * 0.42); }
+  col *= 0.74 + 0.26 * smoothstep(0.0, 1.0, dWall);
+  col *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.07, dWall));   // the wet line where the water meets the stones
   // ---- foam: density from the living (advected) foam + the roller + whitecaps, lace from noise, lit by the surface
   float live = uFoamOn > 0.5 ? texture2D(uFoam, (w - uFWin.xy) / uFWin.zw).r : foamS * 0.55;
   float hn = nz(q * 0.38 + vec2(T * 0.05, T * 0.21)).r;
   float hr = smoothstep(0.32, 0.78, hole + (hn - 0.5) * 0.55 * smoothstep(0.05, 0.4, hole));
+  vec4 Sa2 = nz(vec2(pa.x * 0.95, pa.y * 0.36)), Sb2 = nz(vec2(pb.x * 0.95, pb.y * 0.36) + 0.21);
+  vec4 St = mix(Sb2, Sa2, wa);
   float dens = max(live * 0.95, foamS * 0.22) + 0.38 * boilK + 0.18 * clamp(core, 0.0, 1.0);
   dens += hr * 0.55;
-  dens += 0.16 * wave * smoothstep(0.5, 0.8, M.g);
+  dens += 0.16 * wave * smoothstep(0.5, 0.8, M.g) + 0.62 * wave * smoothstep(0.50, 0.80, Sn.g * 0.7 + St.r * 0.5 + wave * 0.2 - 0.1);   // whitecaps on the crests
   dens += 0.12 * smoothstep(0.6, 0.85, L.g) * rough + 0.08 * crest + 0.30 * swCrest;
   dens *= 1.0 - 0.3 * calm;
   dens += 0.30 * (1.0 - smoothstep(0.0, 0.35, dWall)) * clamp(spd / 3.5, 0.0, 1.0);
   dens += seam * (0.35 + 0.4 * Sn.r);
-  float lace = Sn.g * 0.34 + Sn.r * 0.30 + M.r * 0.22 + L.r * 0.14;
-  float thr = 1.0 - clamp(dens, 0.0, 1.4) * 0.72;
-  float fm = smoothstep(thr - 0.07, thr + 0.09, lace);
+  float pileF = texture2D(uHgt, guv).b;                  // foam heaped against a barrier's face and round its tip
+  dens += pileF * (0.75 + 0.6 * Sn.r);
+  float lace = mix(St.g * 0.36 + Sn.r * 0.22 + St.r * 0.22 + M.r * 0.20, Sn.g * 0.34 + Sn.r * 0.30 + M.r * 0.22 + L.r * 0.14, calm);
+  float dd = clamp(dens, 0.0, 1.4);
+  // the shape: foam lies on the walls of a raft of bubbles (cells), stretched along the current; thin threads where there is
+  // little of it, fat walls and closed cells where there is a lot, and the rafts break into patches
+  vec2 fsc = vec2(0.50, mix(0.24, 0.45, calm));
+  vec4 Wo = mix(texture2D(uCells, pb * fsc + 0.37), texture2D(uCells, pa * fsc), wa);
+  vec4 Wv = mix(texture2D(uCells, pb * fsc * 0.41 + 0.13), texture2D(uCells, pa * fsc * 0.41 + 0.61), wa);
+  float raft = smoothstep(0.32, 0.72, dd + (mix(St.r, Sn.r, calm) - 0.5) * 0.8) * (0.55 + 0.45 * smoothstep(0.3, 0.7, L.r + (M.b - 0.5) * 0.6));
+  float web = 1.0 - smoothstep(0.012, 0.05 + 0.34 * dd, Wo.g);
+  float web2 = 1.0 - smoothstep(0.012, 0.04 + 0.30 * dd, Wv.g);
+  float fm = max(web, web2 * 0.85) * raft;
+  fm = max(fm, smoothstep(thrLace(dd), thrLace(dd) + 0.12, lace) * 0.6);
   float sheet = smoothstep(0.95, 1.3, dens) * (0.12 + 0.88 * hr);
-  fm = max(fm, sheet * (0.80 + 0.20 * Sn.b));
-  fm *= 1.0 - 0.4 * smoothstep(0.62, 0.86, Sn.a) * (1.0 - sheet);
-  float fl = clamp(0.30 + 0.85 * diff, 0.0, 1.0);
+  fm = max(fm, sheet * (0.82 + 0.18 * Sn.b));
+  float fl = clamp(0.35 + 0.8 * diff, 0.0, 1.0) * (0.9 + 0.1 * web);
   if (hr > 0.02) {
-    vec2 rq = q * 0.85 + vec2(0.0, T * 0.45);
-    float l0 = nz(rq * 0.55).r * 0.55 + nz(rq * 1.45).b * 0.45;
-    float lx = nz((rq + vec2(0.05, 0.0)) * 0.55).r * 0.55 + nz((rq + vec2(0.05, 0.0)) * 1.45).b * 0.45;
-    float ly = nz((rq + vec2(0.0, 0.05)) * 0.55).r * 0.55 + nz((rq + vec2(0.0, 0.05)) * 1.45).b * 0.45;
-    vec3 ln = normalize(vec3(-(lx - l0) / 0.05 * 0.32 - slope.x * 0.6, -(ly - l0) / 0.05 * 0.32 - slope.y * 0.6, 1.0));
-    float rl = clamp(0.40 + 0.75 * max(dot(ln, Ld), 0.0), 0.0, 1.05);
-    float crev = smoothstep(0.50, 0.27, l0) * (1.0 - 0.3 * hr);
-    fl = mix(fl, rl * (0.80 + 0.3 * l0), hr);
-    fm = mix(fm, max(fm, smoothstep(0.15, 0.45, l0 + hr * 0.5)) * (1.0 - 0.78 * crev), hr);
+    // the roller: a heap of tumbling bubbly lumps (a dome on every cell) lit by the sun, thin dark seams of water between them
+    vec2 rq = q * vec2(0.13, 0.11) + vec2(0.0, T * 0.09);
+    vec4 R1 = texture2D(uCells, rq), R2 = texture2D(uCells, rq * 2.3 + 0.29);
+    vec2 to1 = (R1.ba - 0.5) * 2.0, to2 = (R2.ba - 0.5) * 2.0;
+    vec3 ln = normalize(vec3(-(to1 * 2.2 * smoothstep(0.0, 0.8, R1.r) + to2 * 0.9 * smoothstep(0.0, 0.8, R2.r) + slope * 0.4), 1.0));
+    float rl = clamp(0.42 + 0.75 * max(dot(ln, Ld), 0.0), 0.0, 1.12);
+    float crev = (1.0 - smoothstep(0.0, 0.09, R1.g)) * 0.75 + (1.0 - smoothstep(0.0, 0.05, R2.g)) * 0.35;
+    float heap = smoothstep(0.62 - hr * 0.75, 0.74 - hr * 0.75, 1.0 - R1.r * 0.8 - R2.r * 0.3);   // lumpy edge: the domes stick out first
+    fl = mix(fl, rl * (0.88 + 0.12 * R2.r), hr);
+    fm = mix(fm, max(fm, heap * (1.0 - 0.6 * crev * (1.0 - 0.35 * hr))), smoothstep(0.0, 0.25, hr));
   }
-  vec3 foamC = mix(vec3(0.58, 0.565, 0.49), vec3(0.95, 0.925, 0.86), fl);
+  vec3 foamC = mix(vec3(0.60, 0.575, 0.50), vec3(0.945, 0.915, 0.82), fl);
   foamC *= 0.95 + 0.08 * (Sn.b - 0.5) * (1.0 - hr);
+  if (uFoamOn > 0.5) {                                   // a thick patch throws a soft shadow away from the sun
+    float liveS = texture2D(uFoam, (w - vec2(0.55, 0.42) * 0.22 - uFWin.xy) / uFWin.zw).r;
+    col *= 1.0 - 0.28 * smoothstep(0.0, 0.5, liveS - live) * (1.0 - hr);
+  }
   col = mix(col, foamC, clamp(fm, 0.0, 1.0) * (0.38 + 0.62 * smoothstep(0.12, 0.85, dens)));
-  float a = clamp(edgePx + 0.5, 0.0, 1.0);
-  gl_FragColor = vec4(col * a, a);
+  gl_FragColor = vec4(col, 1.0);
 }`;
 
   function sh(type, src) {
@@ -2205,6 +4643,24 @@ void main(){
     return out;
   }
 
+  // tileable cells (Worley): R distance to the nearest centre, G distance to the cell wall (F2 - F1), BA the way to that centre
+  function makeCells(N, cells) {
+    const out = new Uint8Array(N * N * 4);
+    let sd = 4242; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const J = []; for (let i = 0; i < cells * cells; i++) J.push([0.12 + 0.76 * rnd(), 0.12 + 0.76 * rnd()]);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = (x + 0.5) / N * cells, v = (y + 0.5) / N * cells, ci = Math.floor(u), cj = Math.floor(v);
+      let d1 = 9, d2 = 9, bx = 0, by = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const ii = ci + di, jj = cj + dj, jt = J[((jj + cells) % cells) * cells + ((ii + cells) % cells)];
+        const px = ii + jt[0] - u, py = jj + jt[1] - v, d = Math.hypot(px, py);
+        if (d < d1) { d2 = d1; d1 = d; bx = px; by = py; } else if (d < d2) d2 = d;
+      }
+      const k = (y * N + x) * 4, cl = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+      out[k] = cl(d1 / 1.1); out[k + 1] = cl((d2 - d1) / 0.9); out[k + 2] = cl(0.5 + bx * 0.5); out[k + 3] = cl(0.5 + by * 0.5);
+    }
+    return out;
+  }
   function setGrids(grids) {
     G = grids;
     const N = G.nx * G.ny, fl = new Uint8Array(N * 4), ax = new Uint8Array(N * 4), hg = new Uint8Array(N * 4);
@@ -2213,7 +4669,7 @@ void main(){
       fl[k * 4] = b(G.vx[k] / (2 * VMAX) + 0.5, 255); fl[k * 4 + 1] = b(G.vy[k] / (2 * VMAX) + 0.5, 255);
       fl[k * 4 + 2] = b(G.foam[k] / 1.4, 255); fl[k * 4 + 3] = b(G.turb[k] / 1.5, 255);
       ax[k * 4] = b(G.calm[k], 255); ax[k * 4 + 1] = b(G.glassy[k], 255); ax[k * 4 + 2] = b(G.hole[k], 255); ax[k * 4 + 3] = b(G.wave[k], 255);
-      hg[k * 4] = b(0.5 + G.hgt[k] / 1.2, 255); hg[k * 4 + 1] = b(G.fsrc[k] / 1.5, 255); hg[k * 4 + 2] = 0; hg[k * 4 + 3] = 255;
+      hg[k * 4] = b(0.5 + G.hgt[k] / 1.2, 255); hg[k * 4 + 1] = b(G.fsrc[k] / 1.5, 255); hg[k * 4 + 2] = b(G.pile ? G.pile[k] : 0, 255); hg[k * 4 + 3] = 255;
     }
     for (const t of [tFlow, tAux, tHgt]) if (t) gl.deleteTexture(t);
     tFlow = tex(G.nx, G.ny, fl, gl.LINEAR, gl.CLAMP_TO_EDGE);
@@ -2225,15 +4681,16 @@ void main(){
   function init(grids) {
     gl = GFX.gl; tBank = null; fwin = null; foamFirst = 1;
     if (!gl) return (ok = false);
-    const r = program(VS, FR, ['uRes', 'uCam', 'uRot', 'uBankY', 'uView', 'uGrid', 'uGTex', 'uTime', 'uFoamOn', 'uFlow', 'uAux', 'uHgt', 'uNoise', 'uBank', 'uFoam', 'uFWin', 'uVort']);
+    const r = program(VS, FR, ['uRes', 'uCam', 'uRot', 'uBankY', 'uView', 'uGrid', 'uGTex', 'uTime', 'uFoamOn', 'uFlow', 'uAux', 'uHgt', 'uNoise', 'uBank', 'uFoam', 'uCells', 'uFWin', 'uVort']);
     if (!r) return (ok = false);
     [progR, uR] = r;
-    const a = program(VS, FA, ['uPrev', 'uFlow', 'uAux', 'uHgt', 'uNoise', 'uGrid', 'uWinN', 'uWinO', 'uTex', 'uDt', 'uTime', 'uFirst', 'uSplash', 'uVort']);
+    const a = program(VS, FA, ['uPrev', 'uFlow', 'uAux', 'uHgt', 'uNoise', 'uGrid', 'uGTex', 'uWinN', 'uWinO', 'uTex', 'uDt', 'uTime', 'uFirst', 'uSplash', 'uVort']);
     if (a) [progA, uA] = a;
     quadBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     setGrids(grids);
     tNoise = tex(256, 256, makeNoise(256), gl.LINEAR, gl.REPEAT);
+    tCells = tex(256, 256, makeCells(256, 16), gl.LINEAR, gl.REPEAT);
     // living foam: two RGBA8 targets, ping-pong
     if (progA) {
       foamOK = true;
@@ -2294,7 +4751,7 @@ void main(){
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tHgt);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, foamTex[fcur]);
       gl.uniform1i(uA.uFlow, 0); gl.uniform1i(uA.uAux, 1); gl.uniform1i(uA.uNoise, 2); gl.uniform1i(uA.uHgt, 4); gl.uniform1i(uA.uPrev, 5);
-      gl.uniform4f(uA.uGrid, gridU[0], gridU[1], gridU[2], gridU[3]);
+      gl.uniform4f(uA.uGrid, gridU[0], gridU[1], gridU[2], gridU[3]); gl.uniform4f(uA.uGTex, 1 / G.nx, 1 / G.ny, G.h, 0);
       gl.uniform4f(uA.uWinN, win[0], win[1], win[2], win[3]); gl.uniform4f(uA.uWinO, old[0], old[1], old[2], old[3]);
       gl.uniform2f(uA.uTex, FW, FH); gl.uniform1f(uA.uDt, dt); gl.uniform1f(uA.uTime, time % 1000); gl.uniform1f(uA.uFirst, foamFirst);
       gl.uniform4fv(uA.uSplash, sbuf); gl.uniform4fv(uA.uVort, vbuf);
@@ -2312,7 +4769,8 @@ void main(){
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tNoise);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tHgt);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, foamOK ? foamTex[fcur] : tNoise);
-    gl.uniform1i(uR.uFlow, 0); gl.uniform1i(uR.uAux, 1); gl.uniform1i(uR.uNoise, 2); gl.uniform1i(uR.uBank, 3); gl.uniform1i(uR.uHgt, 4); gl.uniform1i(uR.uFoam, 5);
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tCells);
+    gl.uniform1i(uR.uFlow, 0); gl.uniform1i(uR.uAux, 1); gl.uniform1i(uR.uNoise, 2); gl.uniform1i(uR.uBank, 3); gl.uniform1i(uR.uHgt, 4); gl.uniform1i(uR.uFoam, 5); gl.uniform1i(uR.uCells, 6);
     gl.uniform2f(uR.uRes, W, H);
     gl.uniform4f(uR.uCam, cam.cx, cam.cy, cam.mpp, 0);
     gl.uniform4f(uR.uRot, cam.ca, cam.sa, cam.ax, cam.ay);
@@ -2346,52 +4804,105 @@ void main(){
   }
   // ---------- canal objects ----------
   function polyPath(pts, lift) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] - lift) : ctx.moveTo(p[0], p[1] - lift)); ctx.closePath(); }
-  function drawSolid(f) {
-    const h = f.height;
-    if (f.poly) {
-      // shadow on water
-      ctx.fillStyle = 'rgba(0,10,8,.35)'; polyPath(f.poly.map(p => [p[0] + SUN[0] * h, p[1] + SUN[1] * h]), 0); ctx.fill();
-      // side faces (toward the viewer)
-      const top = f.poly.map(p => [p[0] + LX * h, p[1] + LY * h]);
-      let gx = 0, gy = 0; for (const p of f.poly) { gx += p[0]; gy += p[1]; } gx /= f.poly.length; gy /= f.poly.length;
-      for (let i = 0; i < f.poly.length; i++) {
-        const a = f.poly[i], b = f.poly[(i + 1) % f.poly.length];
-        if (b[0] - a[0] === 0 && b[1] - a[1] === 0) continue;
-        let nx = b[1] - a[1], ny = -(b[0] - a[0]); if (nx * ((a[0] + b[0]) / 2 - gx) + ny * ((a[1] + b[1]) / 2 - gy) < 0) { nx = -nx; ny = -ny; }
-        if (nx * LX + ny * LY >= 0) continue;
-        ctx.fillStyle = f.type === 'box' ? '#3b2f24' : '#6f6c63';
-        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(top[(i + 1) % top.length][0], top[(i + 1) % top.length][1]); ctx.lineTo(top[i][0], top[i][1]); ctx.closePath(); ctx.fill();
-      }
-      if (f.type === 'deflector') {
-        ctx.fillStyle = pats.concrete; polyPath(top, 0); ctx.fill();
-        ctx.fillStyle = 'rgba(60,70,50,.18)'; polyPath(top, 0); ctx.fill();
-        ctx.strokeStyle = 'rgba(30,30,25,.55)'; ctx.lineWidth = 0.06; polyPath(top, 0); ctx.stroke();
-      } else {
-        // wooden planks in a steel frame
-        ctx.save(); polyPath(top, 0); ctx.clip();
-        const [a, b, c2] = top, ux = b[0] - a[0], uy = b[1] - a[1], L = Math.hypot(ux, uy) || 1;
-        ctx.fillStyle = '#7a6a55'; polyPath(top, 0); ctx.fill();
-        ctx.strokeStyle = 'rgba(40,30,20,.65)'; ctx.lineWidth = 0.04;
-        const nx = c2[0] - b[0], ny = c2[1] - b[1], W = Math.hypot(nx, ny);
-        for (let k = 0.16; k < W; k += 0.18) { ctx.beginPath(); ctx.moveTo(a[0] + nx / W * k, a[1] + ny / W * k); ctx.lineTo(b[0] + nx / W * k, b[1] + ny / W * k); ctx.stroke(); }
-        ctx.restore();
-        ctx.strokeStyle = '#2a2b2c'; ctx.lineWidth = 0.09; polyPath(top, 0); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(top[0][0], top[0][1]); ctx.lineTo(top[1][0], top[1][1]); ctx.stroke();
-      }
-    } else if (f.cap) {
-      const { a, b, rad } = f.cap;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(0,10,8,.35)'; ctx.lineWidth = rad * 2; ctx.beginPath(); ctx.moveTo(a[0] + SUN[0] * h, a[1] + SUN[1] * h); ctx.lineTo(b[0] + SUN[0] * h, b[1] + SUN[1] * h); ctx.stroke();
-      ctx.strokeStyle = '#1b1d1e'; ctx.lineWidth = rad * 2; ctx.beginPath(); ctx.moveTo(a[0] + LX * h, a[1] + LY * h); ctx.lineTo(b[0] + LX * h, b[1] + LY * h); ctx.stroke();
-      ctx.strokeStyle = '#5a4a3c'; ctx.lineWidth = rad * 1.2; ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = rad * 0.35; ctx.beginPath(); ctx.moveTo(a[0] + LX * h - rad * 0.3, a[1] + LY * h - rad * 0.4); ctx.lineTo(b[0] + LX * h - rad * 0.3, b[1] + LY * h - rad * 0.4); ctx.stroke();
-      ctx.lineCap = 'butt';
+  // a stable pseudo-random number per structure and index (plank shades, foam blobs)
+  const hsh = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const lightOf = (nx, ny) => { const l = Math.hypot(nx, ny) || 1; return Math.max(0, -(nx * LIGHT[0] + ny * LIGHT[1]) / l); };
+  const rgb = (c, k) => `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`;
+  // the faces of a prism standing on the water: shadow, the sides that face the viewer (lit by their turn to the sun), the water
+  // piling white against the faces that meet the current; returns the top polygon
+  function prism(poly, h, side, foamUp) {
+    ctx.fillStyle = 'rgba(0,10,8,.38)'; polyPath(poly.map(p => [p[0] + SUN[0] * h, p[1] + SUN[1] * h]), 0); ctx.fill();
+    const top = poly.map(p => [p[0] + LX * h, p[1] + LY * h]);
+    let gx = 0, gy = 0; for (const p of poly) { gx += p[0]; gy += p[1]; } gx /= poly.length; gy /= poly.length;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length];
+      if (b[0] === a[0] && b[1] === a[1]) continue;
+      let nx = b[1] - a[1], ny = -(b[0] - a[0]); if (nx * ((a[0] + b[0]) / 2 - gx) + ny * ((a[1] + b[1]) / 2 - gy) < 0) { nx = -nx; ny = -ny; }
+      if (nx * LX + ny * LY >= 0) continue;
+      ctx.fillStyle = rgb(side, 0.75 + 0.45 * lightOf(nx, ny));
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(top[(i + 1) % top.length][0], top[(i + 1) % top.length][1]); ctx.lineTo(top[i][0], top[i][1]); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(20,24,18,.45)';                 // wet and dark at the waterline
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(b[0] + LX * h * 0.3, b[1] + LY * h * 0.3); ctx.lineTo(a[0] + LX * h * 0.3, a[1] + LY * h * 0.3); ctx.closePath(); ctx.fill();
     }
+    return top;
+  }
+  const WOOD = [52, 40, 31], WOOD_SIDE = [36, 28, 22];
+  // dark wet wooden box (some with a white-painted frame on top): planks along the box, dark gaps, worn lighter edges
+  function drawBox(f) {
+    const h = f.height, top = prism(f.poly, h, WOOD_SIDE, true);
+    const [a, b, c2, d] = top, ux = b[0] - a[0], uy = b[1] - a[1], L = Math.hypot(ux, uy) || 1, vx = d[0] - a[0], vy = d[1] - a[1], W = Math.hypot(vx, vy) || 1;
+    ctx.save(); polyPath(top, 0); ctx.clip();
+    ctx.fillStyle = rgb(WOOD, 1); polyPath(top, 0); ctx.fill();
+    const n = Math.max(3, Math.round(W / 0.16));
+    for (let k = 0; k < n; k++) {                          // planks
+      const t0 = k / n, t1 = (k + 1) / n, sh = 0.78 + 0.42 * hsh(f.i, k);
+      ctx.fillStyle = rgb(WOOD, sh);
+      ctx.beginPath(); ctx.moveTo(a[0] + vx * t0, a[1] + vy * t0); ctx.lineTo(b[0] + vx * t0, b[1] + vy * t0); ctx.lineTo(b[0] + vx * t1, b[1] + vy * t1); ctx.lineTo(a[0] + vx * t1, a[1] + vy * t1); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(12,9,7,.8)'; ctx.lineWidth = 0.022; ctx.beginPath(); ctx.moveTo(a[0] + vx * t0, a[1] + vy * t0); ctx.lineTo(b[0] + vx * t0, b[1] + vy * t0); ctx.stroke();
+      for (let j = 0; j < L / 1.2; j++) if (hsh(f.i * 7 + k, j) > 0.55) {   // butt joints of the planks
+        const s0 = (j + hsh(k, j)) * 1.2 / L; if (s0 > 0.97) continue;
+        ctx.beginPath(); ctx.moveTo(a[0] + ux * s0 + vx * t0, a[1] + uy * s0 + vy * t0); ctx.lineTo(a[0] + ux * s0 + vx * t1, a[1] + uy * s0 + vy * t1); ctx.stroke();
+      }
+    }
+    // a wet sheen and the grain, lighter worn edge toward the sun
+    const g = ctx.createLinearGradient(a[0], a[1], d[0], d[1]); g.addColorStop(0, 'rgba(255,240,220,.10)'); g.addColorStop(0.5, 'rgba(255,240,220,0)'); g.addColorStop(1, 'rgba(0,0,0,.12)');
+    ctx.fillStyle = g; polyPath(top, 0); ctx.fill();
+    ctx.restore();
+    if (f.look === 'boxw') {                               // the white-painted frame
+      ctx.strokeStyle = '#e4e0d4'; ctx.lineWidth = 0.075; polyPath(top, 0); ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,115,100,.5)'; ctx.lineWidth = 0.02; polyPath(top.map(p => [p[0] + 0.03, p[1] + 0.03]), 0); ctx.stroke();
+    } else { ctx.strokeStyle = 'rgba(14,10,8,.9)'; ctx.lineWidth = 0.05; polyPath(top, 0); ctx.stroke(); }
+  }
+  // a row of old tyres on top of each other: rings of black rubber, the tread catching the light, dark holes
+  function drawTyres(f) {
+    const h = f.height, [p, q] = f.seg, dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy) || 1, R = Math.min(0.36, f.hb * 0.85);
+    const n = Math.max(1, Math.round(L / (R * 1.85)));
+    ctx.fillStyle = 'rgba(0,10,8,.38)';
+    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, x = p[0] + dx * t, y = p[1] + dy * t; ell(x + SUN[0] * h, y + SUN[1] * h, R, R); ctx.fill(); }
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n, x = p[0] + dx * t, y = p[1] + dy * t, tx = x + LX * h, ty = y + LY * h;
+      ctx.fillStyle = 'rgba(238,233,214,.45)'; ell(x, y + 0.04, R + 0.06, R + 0.04); ctx.fill();   // water swirling round it
+      ctx.fillStyle = '#121213';                            // the stack's side
+      ctx.beginPath(); ctx.moveTo(x - R, y); ctx.lineTo(tx - R, ty); ctx.lineTo(tx + R, ty); ctx.lineTo(x + R, y); ctx.closePath(); ctx.fill(); ell(x, y, R, R); ctx.fill();
+      ctx.strokeStyle = 'rgba(70,70,70,.5)'; ctx.lineWidth = 0.025;
+      for (let z = 0.1; z < h; z += 0.11) { ctx.beginPath(); ctx.moveTo(x - R + LX * z, y + LY * z); ctx.lineTo(x + R + LX * z, y + LY * z); ctx.stroke(); }
+      const g = ctx.createRadialGradient(tx - R * 0.35, ty - R * 0.35, R * 0.1, tx, ty, R);
+      g.addColorStop(0, '#4a4a4a'); g.addColorStop(0.6, '#262627'); g.addColorStop(1, '#171718');
+      ctx.fillStyle = g; ell(tx, ty, R, R); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,150,145,.35)'; ctx.lineWidth = 0.03; ctx.setLineDash([0.05, 0.05]); ell(tx, ty, R * 0.82, R * 0.82); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#0b0c0c'; ell(tx + 0.02, ty + 0.02, R * 0.45, R * 0.45); ctx.fill();
+      ctx.fillStyle = 'rgba(64,62,44,.9)'; ell(tx + 0.04, ty + 0.05, R * 0.32, R * 0.32); ctx.fill();   // water and grit in the hole
+    }
+  }
+  // a beam (a squared log) lying in the water
+  function drawBeam(f) {
+    const top = prism(f.poly, f.height, [40, 31, 24], true);
+    ctx.fillStyle = rgb([70, 54, 40], 1); polyPath(top, 0); ctx.fill();
+    const [a, b, , d] = top;
+    ctx.strokeStyle = 'rgba(255,235,210,.16)'; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo((a[0] * 2 + d[0]) / 3, (a[1] * 2 + d[1]) / 3); ctx.lineTo((b[0] * 2 + top[2][0]) / 3, (b[1] * 2 + top[2][1]) / 3); ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,14,10,.6)'; ctx.lineWidth = 0.02;
+    for (let t = 0.3; t < 0.9; t += 0.3) { ctx.beginPath(); ctx.moveTo(a[0] + (d[0] - a[0]) * t, a[1] + (d[1] - a[1]) * t); ctx.lineTo(b[0] + (top[2][0] - b[0]) * t, b[1] + (top[2][1] - b[1]) * t); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(14,10,8,.85)'; ctx.lineWidth = 0.04; polyPath(top, 0); ctx.stroke();
+  }
+  // the concrete triangle: weathered concrete, darker and greenish where the water washes it
+  function drawConcrete(f) {
+    const top = prism(f.poly, f.height, [96, 94, 86], true);
+    ctx.fillStyle = pats.concrete; polyPath(top, 0); ctx.fill();
+    ctx.fillStyle = 'rgba(70,72,50,.22)'; polyPath(top, 0); ctx.fill();
+    ctx.strokeStyle = 'rgba(240,238,230,.35)'; ctx.lineWidth = 0.04; ctx.beginPath(); ctx.moveTo(top[0][0], top[0][1]); ctx.lineTo(top[1][0], top[1][1]); ctx.stroke();
+    ctx.strokeStyle = 'rgba(30,30,25,.6)'; ctx.lineWidth = 0.05; polyPath(top, 0); ctx.stroke();
+  }
+  function drawSolid(f) {
+    if (!f.poly) return;
+    if (f.look === 'tyres') drawTyres(f);
+    else if (f.look === 'beam') drawBeam(f);
+    else if (f.look === 'concrete') drawConcrete(f);
+    else drawBox(f);
   }
   const WIRE_Z = 4.2;
   function drawGateShadow(g) {
     const lo = S.bankLo(g.y) - 4, hi = S.bankHi(g.y) + 4;
-    ctx.strokeStyle = 'rgba(0,8,6,.28)'; ctx.lineWidth = 0.035;
+    ctx.strokeStyle = 'rgba(0,8,6,.13)'; ctx.lineWidth = 0.03;
     ctx.beginPath(); ctx.moveTo(lo + SUN[0] * WIRE_Z, g.y + SUN[1] * WIRE_Z); ctx.lineTo(hi + SUN[0] * WIRE_Z, g.y + SUN[1] * WIRE_Z); ctx.stroke();
     ctx.lineWidth = 0.07; ctx.strokeStyle = 'rgba(0,8,6,.32)';
     for (const sx of [-1, 1]) {
@@ -2402,7 +4913,7 @@ void main(){
   function drawGate(g, i, state) {
     const res = state.race.res[i], cur = S.firstPending(state.race) === i;
     const lo = S.bankLo(g.y) - 4, hi = S.bankHi(g.y) + 4, WX = LX * WIRE_Z, WY = LY * WIRE_Z;
-    ctx.strokeStyle = 'rgba(30,30,30,.75)'; ctx.lineWidth = 0.03;
+    ctx.strokeStyle = 'rgba(25,25,25,.6)'; ctx.lineWidth = 0.022;
     ctx.beginPath(); ctx.moveTo(lo + WX, g.y + WY); ctx.lineTo(hi + WX, g.y + WY); ctx.stroke();
     const col = g.type === 'down' ? '#1f9d55' : '#d7262b';
     const done = res === 1, miss = res === 2;
@@ -2508,7 +5019,7 @@ void main(){
         for (const p of L) { const x = p.x + LX * p.z, y = p.y + LY * p.z; ctx.moveTo(x + p.r, y); ctx.arc(x, y, p.r, 0, 6.2832); }
         ctx.fill();
       } else {
-        ctx.fillStyle = `rgba(236,238,232,${(0.75 * a).toFixed(3)})`; ctx.beginPath();
+        ctx.fillStyle = `rgba(238,233,216,${(0.75 * a).toFixed(3)})`; ctx.beginPath();
         for (const p of L) { ctx.moveTo(p.x + p.r, p.y); ctx.arc(p.x, p.y, p.r, 0, 6.2832); }
         ctx.fill();
       }
@@ -2714,7 +5225,7 @@ void main(){
     // in a hole: the white water piles over the deck, the boat sits buried in it to the cockpit
     const ih = capsized ? 0 : S.clamp(((b.inHole || 0) - 0.25) / 0.5, 0, 1);
     if (ih > 0.02) {
-      ctx.fillStyle = `rgba(238,238,230,${0.82 * ih})`;
+      ctx.fillStyle = `rgba(236,231,214,${0.82 * ih})`;
       for (let i = 0; i < 16; i++) { const u = -1.7 + 3.4 * ((i * 7) % 16) / 15, ph = t * (3 + (i % 4)) + i * 1.9;
         if (Math.abs(u) < 0.45) continue;
         const r = 0.12 + 0.08 * (0.5 + 0.5 * Math.sin(ph)), vv = (S.hw(u) + 0.05) * Math.sin(ph * 0.7 + i);
@@ -2828,6 +5339,17 @@ void main(){
     }
     if (highPaddle) paddle();
     ctx.restore();
+    // a big hole (L, XL): the pile comes over the paddler too, and for a moment the boat is gone in the foam
+    const deep = capsized ? 0 : S.clamp(((b.inHole || 0) - 0.8) / 0.35, 0, 1);
+    if (deep > 0.02) {
+      const pul = 0.5 + 0.5 * Math.sin(t * 2.1 + b.x * 0.7), a = deep * (0.5 + 0.5 * pul);
+      for (let i = 0; i < 24; i++) {
+        const u = -1.9 + 3.8 * ((i * 5) % 24) / 23, ph = t * (2.5 + (i % 5) * 0.6) + i * 2.3, c = (i % 3) * 5;
+        const r = (0.2 + 0.12 * (0.5 + 0.5 * Math.sin(ph))) * (0.7 + 0.5 * deep), vv = (S.hw(u) * 1.6 + 0.1) * Math.sin(ph * 0.6 + i * 1.3);
+        ctx.fillStyle = `rgba(${232 + c},${226 + c},${206 + c},${Math.min(0.95, a * (0.75 + 0.25 * Math.cos(ph)))})`;
+        ctx.beginPath(); ctx.arc(vv, -u + 0.1 * Math.cos(ph), r, 0, 6.2832); ctx.fill();
+      }
+    }
     // training: the head's point on the water (what crosses the gate line) and a thread up to the helmet
     if (training) {
       const hz = lift(headZ);
@@ -3737,10 +6259,10 @@ const GAME = {};
   // ---------- screens ----------
   const startEl = $('start'), finEl = $('finish'), cur = $('cur'), curOut = $('curOut'), dbgEl = G.readout.el;
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
-  { const sv = store.get('vel_cur'); if (sv) cur.value = sv; }
-  const applyCur = () => { const v = cur.value / 10; curOut.textContent = v.toFixed(1) + ' м/с'; if (!G.training) S.setCurrent(v); store.set('vel_cur', cur.value); };
+  { const sv = store.get('vel2_cur'); if (sv) cur.value = sv; }
+  const applyCur = () => { const v = cur.value / 10; curOut.textContent = v.toFixed(1) + ' м/с'; if (!G.training) S.setCurrent(v); store.set('vel2_cur', cur.value); };
   cur.addEventListener('input', applyCur); applyCur();
-  const bestKey = () => 'vel_best_' + S.getCurrent().toFixed(1);
+  const bestKey = () => 'vel2_best_' + S.getCurrent().toFixed(1);   // the new Veltrusy map (v11): records start over
   function showBest() { const b = parseFloat(store.get(bestKey())); $('best').textContent = b ? 'лучший: ' + G.fmt(b) : ''; }
   cur.addEventListener('change', showBest); showBest();
   function reset() {
