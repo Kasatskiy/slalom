@@ -74,7 +74,7 @@
   #edTabs{display:flex;gap:6px;margin:0 0 8px}#edTabs button{flex:1;padding:8px 4px;font:800 13px var(--f);border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#f4f2ea}
   #edTabs button.on{background:rgba(242,106,27,.85);border-color:#f26a1b}
   #ed .edC{display:none}#ed.canal .edC{display:flex}#ed.canal .edG{display:none}
-  #edParams{max-height:24vh;overflow-y:auto;margin:0 2px 4px}#edParams .dr.mr{margin:4px 0}#edParams .dl{display:none}
+  #edParams{max-height:24vh;overflow-y:auto;margin:0 2px 4px}#edParams .ecPts{display:flex;align-items:center;gap:6px;margin:2px 0 6px}#edParams .ecPts span{flex:2 1 auto;font:600 11.5px var(--f);color:#cfe3ea}#edParams .ecPts button{flex:0 0 auto;padding:6px 10px;font-size:12px}#edParams .dr.mr{margin:4px 0}#edParams .dl{display:none}
   #ed .edb{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}#ed .edb::-webkit-scrollbar{display:none}
   #ed .edb button{flex:0 0 auto;padding:9px 11px}
   #edInfo{font-size:11.5px;margin:0 2px 6px}#edTabs{margin:0 0 6px}#edTabs button{padding:6px 4px}
@@ -2754,7 +2754,10 @@ SIM.VELMAP = {
       const P = st.pts.map(p => W2(p[0], p[1]));
       const atWall = pt => { const y = pt[1]; return Math.abs(pt[0] - bankLo(y)) < 0.6 ? -1 : Math.abs(pt[0] - bankHi(y)) < 0.6 ? 1 : 0; };
       const ws = atWall(P[0]) || atWall(P[P.length - 1]) || 0;
-      const base = { id: st.id, look: st.look, seen: st.seen, ws, tyres: !!st.tyres, height: HEIGHT[st.look] || 0.35 };
+      // v18: a wall can stand off its bank (st.gap, m): the water runs through behind it, and its eddy is weaker for it
+      const gap = ws && st.kind !== 'tri' && atWall(P[0]) && st.gap > 0.02 ? Math.min(3, st.gap) : 0;
+      if (gap) P[0] = [P[0][0] - ws * gap, P[0][1]];
+      const base = { id: st.id, look: st.look, seen: st.seen, ws, tyres: !!st.tyres, height: HEIGHT[st.look] || 0.35, gap };
       if (st.kind === 'sill') {                              // under water: no collision, the hole on it does the work
         reach(Object.assign({ type: 'sill', solid: false, pts: P, ymin: Math.min(P[0][1], P[1][1]) - 2, ymax: Math.max(P[0][1], P[1][1]) + 2 }, base));
         continue;
@@ -2769,7 +2772,7 @@ SIM.VELMAP = {
       for (let k = 0; k + 1 < P.length; k++) {
         let a = P[k].slice(), b = P[k + 1].slice();
         const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
-        if (k === 0 && ws) { a = [a[0] - ux * 0.35, a[1] - uy * 0.35]; }
+        if (k === 0 && ws && !gap) { a = [a[0] - ux * 0.35, a[1] - uy * 0.35]; }
         const hb = HB[st.kind] || 0.45, nx = -uy * hb, ny = ux * hb;
         const poly = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]];
         const tip = P[P.length - 1], Pj = ws ? Math.abs(tip[0] - wallX(ws, tip[1])) : 0;
@@ -2799,9 +2802,10 @@ SIM.VELMAP = {
           e._sig = sig; e.side = si.side; e.s0 = si.s0 + e._ds0; e.root = si.root; e.P = Math.max(0.3, si.P + e._dP); e.Wd = e.P + e.add;
         }
       }
-      const yo = -e.s0, pocket = Math.max(0, e.s0 - e.root), Ue0 = e.Ue !== undefined ? e.Ue : 0.32;
+      const gap = e.of && byId[e.of] && byId[e.of].kind !== 'tri' ? Math.min(3, byId[e.of].gap || 0) : 0;
+      const yo = -e.s0, pocket = Math.max(0, e.s0 - e.root), Ue0 = (e.Ue !== undefined ? e.Ue : 0.32) * (1 - 0.55 * clamp(gap / 1.2, 0, 1));
       reach({ id: e.id, type: 'eddy', ws: e.side, sure: e.sure, src: e,
-        eddy: { yo, P: e.P, Wd: e.Wd || e.P, Le: e.L, Ue: Ue0 * k, Ue0, pocket, yr: -e.root },
+        eddy: { yo, P: e.P, Wd: e.Wd || e.P, Le: e.L, Ue: Ue0 * k, Ue0, pocket, yr: -e.root, gap },
         ymin: yo - e.L - 1, ymax: Math.max(yo, -e.root) + 1.5 });
     }
     // ---------- Б: holes on a drop line (polyline across the flow). size S/M/L/XL, hold of 10, length of the suction zone ----------
@@ -2825,7 +2829,7 @@ SIM.VELMAP = {
       const P = w.pts.map(p => W2(p[0], p[1])).sort((a, b) => a[0] - b[0]);
       const ys = P.map(p => p[1]);
       const H = waveH(w);
-      reach({ id: w.id, type: 'wave', src: w, wave: { pts: P, kind: w.kind, x0: P[0][0], x1: P[P.length - 1][0], amp: H / 0.12, H },
+      reach({ id: w.id, type: 'wave', src: w, wave: { pts: P, kind: w.kind, x0: P[0][0], x1: P[P.length - 1][0], amp: H / 0.12, H, lam: w.lam, train: w.train },
         ymin: Math.min(...ys) - 3, ymax: Math.max(...ys) + 2 });
     }
     // a diagonal wave runs off the tip of every barrier that sticks out of a wall: across the current and downstream
@@ -2976,7 +2980,7 @@ SIM.VELMAP = {
         const ex = smooth((Math.min(x - wv.x0, wv.x1 - x) + 1.2) / 1.8);
         const g = Math.exp(-(d - 0.15) * (d - 0.15) / 0.7) * ex * wv.amp;
         // the water slows as it climbs a crest; a real one (В15 ~20 cm) slows it enough on its face for a boat to surf there
-        const Hw = wv.H !== undefined ? wv.H : 0.12 * wv.amp, lam = 1.4 + 3 * Hw, dc = d + 0.2 * lam;
+        const Hw = wv.H !== undefined ? wv.H : 0.12 * wv.amp, lam = wv.lam || 1.4 + 3 * Hw, dc = d + 0.2 * lam;
         vy *= 1 - 0.07 * g - 3.0 * Math.max(0, Hw - 0.1) * Math.exp(-dc * dc / (0.18 * lam * lam)) * ex;
         if (wv.kind === 'diag' || wv.kind === 'tip') {
           const P = wv.pts, sl = (P[P.length - 1][1] - P[0][1]) / Math.max(0.5, P[P.length - 1][0] - P[0][0]);
@@ -3021,6 +3025,14 @@ SIM.VELMAP = {
       const k = kb * kq;
       vx = vx * (1 - k) + (-f.ws * vs) * k;
       vy = vy * (1 - k) + (-vd) * k;
+      // v18: a wall standing off its bank: the water shoots through the gap behind it, down along the bank, for a few metres
+      if (e.gap > 0.02 && d < 4.5) {
+        const kg = (1 - smooth((s - e.gap) / 0.35)) * (1 - smooth((d - 0.5) / 4)) * clamp(e.gap / 0.6, 0.3, 1);
+        if (kg > 0) {
+          vy = vy * (1 - kg) - U * 0.75 * kg; vx *= 1 - kg;
+          if (aux) { calm *= 1 - kg; turb += 0.5 * kg; foam += 0.25 * kg; }
+        }
+      }
       if (aux) {
         const seam = Math.exp(-((s - w) * (s - w)) / (del * del * 2.2)) * kq * (1 - 0.6 * q) * (d < 0 ? 0.5 : 1);
         calm = Math.max(calm, k * (1 - 0.55 * eta));
@@ -3139,9 +3151,9 @@ SIM.VELMAP = {
         if (d < -3.5 || d > 6) continue;
         const ex = smooth((Math.min(x - W.x0, W.x1 - x) + 1.2) / 1.8);
         // H trough to crest (В15 ~20 cm): the boat sits in the trough on the crest's upstream face — that is the surf
-        const Hw = W.H !== undefined ? W.H : 0.12 * W.amp, lam = 1.4 + 3 * Hw, sg = lam * lam / 9;
-        // and behind it a short train: two smaller crests, fading (a real standing wave is never alone)
-        const tr = (k, a) => a * Math.exp(-(d - lam * k) * (d - lam * k) / sg);
+        const Hw = W.H !== undefined ? W.H : 0.12 * W.amp, lam = W.lam || 1.4 + 3 * Hw, sg = lam * lam / 9, tk = W.train !== undefined ? W.train : 1;
+        // and behind it a short train: two smaller crests, fading (a real standing wave is never alone); W.train scales it
+        const tr = (k, a) => tk * a * Math.exp(-(d - lam * k) * (d - lam * k) / sg);
         h += (0.55 * Hw * Math.exp(-d * d / sg) - 0.45 * Hw * Math.exp(-(d + lam * 0.5) * (d + lam * 0.5) / sg)
           - tr(0.5, 0.30 * Hw) + tr(1.0, 0.30 * Hw) - tr(1.5, 0.16 * Hw) + tr(2.0, 0.14 * Hw)) * ex;
       } else if (f.solid && f.ws && f.P > 0.5 && f.piece === (f.pieces || 1) - 1 || (f.solid && f.type === 'tri')) {   // pillow on the upstream face
@@ -3329,6 +3341,7 @@ SIM.VELMAP = {
     ['CDLX', 22, 1, 40, 'свеча', 'выровнял лодку — кант снят: как быстро кончается свободное кручение (1/с)'],
     ['CDLC', 3.5, 0, 4, 'свеча', 'выровнял лодку — нос падает в воду и ловит кручение (добавка гашения)'],
     ['JUMP', 0.7, 0, 2, 'свеча', 'выпрыгивание: прибавка скорости от гребка после свечи (в момент падения носа), м/с'],
+    ['JUMPUP', 0.6, 0, 2, 'свеча', 'выпрыгивание из обратных без свечи: первый гребок вперёд за 1.6 с после взятия (доля от JUMP)'],
     ['CDL0', 0.3, 0, 1, 'свеча', 'глубина свечи: база'],
     ['CDLE', 0.45, 0, 1.5, 'свеча', 'глубина свечи: от силы широкого'],
     ['CDLSP', 0.08, 0, 0.4, 'свеча', 'глубина свечи: от скорости хода (на м/с сверх 2)'],
@@ -3420,7 +3433,7 @@ SIM.VELMAP = {
       else tu += 0.15 * Math.max(-1, Math.min(1, bu / 1.2));
       tv += 0.04 * side;
     }
-    tu += -0.45 * (b.cdl || 0) + 0.35 * (b.jumpA || 0);
+    tu += -0.45 * (b.cdl || 0) + 0.5 * (b.jumpA || 0) * Math.min(1.3, 0.6 + 0.5 * (b.jumpE || 1));
     // the paddler ducks his head and shoulders away from a pole about to hit them, keeping a few cm to spare: it is what lets
     // a head go through a gate a hand's width from a pole. A person's reach and speed: up to ~22 cm sideways, ~20 cm back,
     // looking ~0.3 s ahead (where the pole will be, the way the boat moves past it). P.DODGE scales it (0: no dodging)
@@ -3463,7 +3476,7 @@ SIM.VELMAP = {
         tv = Math.max(-0.45, Math.min(0.45, tv));
       }
     }
-    const k = Math.min(1, dt * (b.dodge ? 14 : 10));
+    const k = Math.min(1, dt * (b.dodge ? 14 : (b.jumpA || 0) > 0.3 ? 24 : 10));   // the throw forward is quick
     b.headU = (b.headU === undefined ? tu : b.headU + (tu - b.headU) * k);
     b.headV = (b.headV === undefined ? tv : b.headV + (tv - b.headV) * k);
     const fx = Math.sin(b.th), fy = -Math.cos(b.th), rx = Math.cos(b.th), ry = Math.sin(b.th);
@@ -3923,6 +3936,14 @@ SIM.VELMAP = {
         b.jumpT = 0.28; b.jumpE = b.popE * b.jumpQ; b.popT = 0;
       }
     }
+    // v18: the jump out of an upstream gate (no candle needed): a strong forward stroke within 1.6 s of taking it throws the
+    // paddler forward and the boat punches out across the eddy line. P.JUMPUP: its share of the candle's pop (0 = off)
+    if (b.upExitT > 0) {
+      b.upExitT -= dt;
+      if (!(b.jumpT > 0) && !(b.popT > 0) && P.JUMP > 0.01 && c && c.planted && !c.rudder && !c.brace && !c.draw && (c.lu || 0) < -1.0 && (c.rel || 0) < 0.3 && (P.JUMPUP || 0) > 0) {
+        b.jumpT = 0.28; b.jumpE = P.JUMPUP; b.upExitT = 0;
+      }
+    }
     if (b.jumpT > 0) {
       b.jumpT -= dt;
       const fj = P.MF * P.JUMP * (b.jumpE || 1) / 0.28;    // P.JUMP m/s added over the stroke's catch
@@ -4039,6 +4060,7 @@ SIM.VELMAP = {
             else if (!right) { race.res[i] = 2; race.pen += 50; ev('miss', i, xc, 'не в ту сторону'); }
             else if (hullAcross(b, g.y, g.x - g.half, g.x + g.half)) {
               race.res[i] = 1; ev('gate', i);
+              if (g.type === 'up') b.upExitT = 1.6;            // out of an upstream gate: the next forward stroke jumps the boat out
               if (!race.free) for (let j = 0; j < i; j++) if (!race.res[j]) { race.res[j] = 2; race.pen += 50; ev('miss', j, 0, 'пропуск'); }
             } else ev('nohull', i);                           // the head alone, the boat outside: not taken, try again
             continue;
@@ -4765,6 +4787,14 @@ vec3 ripRap(vec2 w, float u, float side, vec3 Ld, out float joint){
   return st * lit;
 }
 vec4 nz(vec2 p){ return texture2D(uNoise, p); }
+// v18: no visible repeats. The cells are looked up with an offset that changes from place to place (a slow index noise picks
+// one of many offsets, and two neighbouring offsets are blended where the index changes), so the same patch never comes back
+vec4 cellsV(vec2 uv, float idx){
+  float l = idx * 9.0, f = fract(l), i0 = floor(l);
+  vec2 o0 = fract(vec2(0.6180, 0.2570) * (i0 * 3.17 + 0.5)), o1 = fract(vec2(0.6180, 0.2570) * ((i0 + 1.0) * 3.17 + 0.5));
+  vec4 a = texture2D(uCells, uv + o0), b = texture2D(uCells, uv + o1);
+  return mix(a, b, smoothstep(0.2, 0.8, f - 0.1 * (a.r + a.g - b.r - b.g)));
+}
 void main(){
   // screen -> world: the camera turns with the boat (uRot = cos, sin, anchor px)
   vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) - uRot.zw;
@@ -4809,12 +4839,21 @@ void main(){
   // ---- the look (v17, three styles to choose from): A «дрон» the real murky Vltava, B «сочный» deep teal and jade,
   // C «кино» glossy, dark and shiny. Body colours (deep jet, full of air, glassy tongue, eddy), sky, sun glints
   vec3 cDeep, cAer, cGlass, cCalm, skyLo, skyHi; float fresK, specE, specK, glitK, sat;
+  vec3 fSun = vec3(0.975, 0.97, 0.935), fShade = vec3(0.60, 0.67, 0.71); float amp = 1.0, wcK = 1.0, trK = 1.0;
   if (uStyle < 0.5) { cDeep = vec3(0.205, 0.245, 0.195); cAer = vec3(0.50, 0.555, 0.49); cGlass = vec3(0.105, 0.150, 0.120); cCalm = vec3(0.125, 0.160, 0.130);
     skyLo = vec3(0.50, 0.62, 0.74); skyHi = vec3(0.86, 0.90, 0.93); fresK = 2.4; specE = 240.0; specK = 1.5; glitK = 1.0; sat = 1.0; }
   else if (uStyle < 1.5) { cDeep = vec3(0.060, 0.215, 0.190); cAer = vec3(0.40, 0.72, 0.62); cGlass = vec3(0.025, 0.120, 0.110); cCalm = vec3(0.035, 0.140, 0.130);
     skyLo = vec3(0.42, 0.66, 0.80); skyHi = vec3(0.82, 0.93, 0.96); fresK = 2.1; specE = 300.0; specK = 1.9; glitK = 1.3; sat = 1.18; }
-  else { cDeep = vec3(0.080, 0.135, 0.125); cAer = vec3(0.40, 0.50, 0.48); cGlass = vec3(0.020, 0.055, 0.055); cCalm = vec3(0.030, 0.075, 0.075);
+  else if (uStyle < 2.5) { cDeep = vec3(0.080, 0.135, 0.125); cAer = vec3(0.40, 0.50, 0.48); cGlass = vec3(0.020, 0.055, 0.055); cCalm = vec3(0.030, 0.075, 0.075);
     skyLo = vec3(0.55, 0.66, 0.76); skyHi = vec3(0.96, 0.95, 0.90); fresK = 3.6; specE = 70.0; specK = 1.1; glitK = 0.8; sat = 1.02; }
+  else {
+    // v18 «фото» (default): the colours measured off Denis's photos of the canal — grey-olive water (median ~#46493f, the
+    // shade ~#31352f, the sky in it ~#71776f), a brown glassy tongue, cream foam (in the sun ~#f5ecd2, its shade ~#948a6c)
+    cDeep = vec3(0.165, 0.180, 0.158); cAer = vec3(0.40, 0.405, 0.355); cGlass = vec3(0.20, 0.175, 0.125); cCalm = vec3(0.150, 0.158, 0.146);
+    skyLo = vec3(0.29, 0.32, 0.33); skyHi = vec3(0.80, 0.81, 0.78); fresK = 3.0; specE = 110.0; specK = 0.9; glitK = 0.45; sat = 0.96;
+    fSun = vec3(0.995, 0.96, 0.85); fShade = vec3(0.60, 0.565, 0.46);
+    amp = 1.45; wcK = 2.2; trK = 1.35;                    // the photos: busier, more contrasty fast water, white streaks everywhere
+  }
   float isC = step(1.5, uStyle);
   // whirlpools on the eddy lines, boils below the holes
   vec2 q = w; float core = 0.0; float boilK = 0.0; float boilRing = 0.0; float boilIn = 0.0;
@@ -4851,6 +4890,10 @@ void main(){
   float wa = 1.0 - abs(1.0 - 2.0 * ph0);
   vec2 drift = vec2(0.04, 0.06) * T * (1.0 - smoothstep(0.0, 0.6, spd));
   vec2 pa = q - vel * ph0 * 2.0 - drift, pb = q - vel * ph1 * 2.0 + vec2(0.37, 0.61) - drift;
+  // a slow, static warp of every fine layer (several metres): the lattice of the tiled noise never lines up
+  vec2 aw = (nz(w * 0.023 + 0.17).rb - 0.5) * 7.0 + (nz(w * 0.061 + 0.71).br - 0.5) * 2.4;
+  float cid = nz(w * 0.047 + 0.33).g;                    // which offset the cells take here (cellsV)
+  pa += aw; pb += aw;
   vec2 sa = vec2(pa.x, pa.y * 0.72), sb = vec2(pb.x, pb.y * 0.72);
   vec4 La = nz(sa * 0.085), Lb = nz(sb * 0.085);
   vec4 Ma = nz(sa * 0.26 + 0.5), Mb = nz(sb * 0.26 + 0.5);
@@ -4871,7 +4914,7 @@ void main(){
          + (vec2(L.r, L.b) - 0.5) * (0.05 + 0.05 * rough);
   slope += (vec2(M.b, M.r) - 0.5) * 0.16 * calm + (vec2(Sn.b, Sn.r) - 0.5) * 0.10 * calm;
   {
-    vec4 Ga = texture2D(uCells, vec2(pa.x * 0.95, pa.y * 0.42)), Gb = texture2D(uCells, vec2(pb.x * 0.95, pb.y * 0.42) + 0.5);
+    vec4 Ga = cellsV(vec2(pa.x * 0.95, pa.y * 0.42), cid), Gb = cellsV(vec2(pb.x * 0.95, pb.y * 0.42) + 0.5, cid);
     vec2 g2 = mix(Gb.ba - 0.5, Ga.ba - 0.5, wa) * 2.0;
     float gd = smoothstep(0.05, 0.75, mix(Gb.r, Ga.r, wa));
     slope += g2 * 0.42 * gd * rough * smoothstep(1.0, 3.5, spd) * (1.0 - calm) * glitK;
@@ -4888,6 +4931,7 @@ void main(){
   vec2 sgr = vec2(s1 - s0, s2 - s0) / 0.035 * vec2(0.30, 0.78) * 0.5;
   slope += sgr * 0.85 * sw;
   float swCrest = smoothstep(0.62, 0.86, s0) * sw;
+  slope = slopeH + (slope - slopeH) * amp;             // the style's chop (the big shapes stay as they are)
   // light: sun up-left, viewer a little south of the zenith
   vec3 n = normalize(vec3(-slope, 1.0));
   vec3 V = normalize(vec3(uView, 1.0));
@@ -4927,15 +4971,7 @@ void main(){
   col = mix(col, sky * 0.85, vline * glassy * mix(0.12, 0.38, isC));
   float spec = pow(max(dot(Rf, Ld), 0.0), specE) * (0.2 + 0.8 * rough);
   col += vec3(1.0, 0.97, 0.88) * spec * specK;           // the sun glints on the chop
-  // sparkles: the sun caught by single wavelets of fast water, a crisp glitter that runs with the current
-  {
-    vec4 Ka = texture2D(uCells, vec2(pa.x * 2.3, pa.y * 1.1) + 0.21), Kb = texture2D(uCells, vec2(pb.x * 2.3, pb.y * 1.1) + 0.73);
-    vec2 kn = mix(Kb.ba - 0.5, Ka.ba - 0.5, wa) * 1.6;
-    vec3 n2 = normalize(vec3(-(slope + kn), 1.0)), R2 = reflect(-V, n2);
-    float sp2 = pow(max(dot(R2, Ld), 0.0), specE * 2.0) * smoothstep(1.2, 3.5, spd) * (1.0 - calm) * rough;
-    col += vec3(1.0, 0.98, 0.92) * sp2 * specK * 2.2 * glitK;
-  }
-  if (uStyle > 1.5) col += vec3(1.0, 0.93, 0.80) * pow(max(dot(Rf, Ld), 0.0), 12.0) * 0.10;   // C: a broad, soft sheen
+  if (uStyle > 1.5) col += vec3(1.0, 0.93, 0.80) * pow(max(dot(Rf, Ld), 0.0), 12.0) * mix(0.10, 0.06, step(2.5, uStyle));   // C: a broad, soft sheen
   col *= 1.0 - 0.18 * clamp(core, 0.0, 1.0);
   // the eddy line: a step in the tone along the seam
   col = mix(col, col * 1.07 + vec3(0.015), seam * 0.4);
@@ -4956,11 +4992,11 @@ void main(){
   float hr = smoothstep(0.34, 0.82, hole + (hn - 0.5) * 0.75 * smoothstep(0.05, 0.4, hole));
   vec4 Sa2 = nz(vec2(pa.x * 0.95, pa.y * 0.36)), Sb2 = nz(vec2(pb.x * 0.95, pb.y * 0.36) + 0.21);
   vec4 St = mix(Sb2, Sa2, wa);
-  float trail = live * (0.55 + 0.45 * smoothstep(0.2, 0.7, hole + calm));   // out in the jet a trail is lace, not a sheet
+  float trail = live * (0.55 + 0.45 * smoothstep(0.2, 0.7, hole + calm)) * trK;   // out in the jet a trail is lace, not a sheet
   float dens = max(trail * 0.85, foamS * 0.18) + 0.38 * boilK + 0.18 * clamp(core, 0.0, 1.0);
   dens += hr * 0.55;
-  dens += 0.10 * wave * smoothstep(0.5, 0.8, M.g) + 0.30 * wave * smoothstep(0.55, 0.85, Sn.g * 0.7 + St.r * 0.5 + wave * 0.2 - 0.1);   // whitecaps on the crests (the mane is below)
-  dens += 0.06 * smoothstep(0.6, 0.85, L.g) * rough + 0.05 * crest + 0.16 * swCrest + 0.30 * chopCrest * (0.55 + 0.45 * Sn.r);
+  dens += (0.10 * wave * smoothstep(0.5, 0.8, M.g) + 0.30 * wave * smoothstep(0.55, 0.85, Sn.g * 0.7 + St.r * 0.5 + wave * 0.2 - 0.1)) * wcK;   // whitecaps on the crests (the mane is below)
+  dens += (0.06 * smoothstep(0.6, 0.85, L.g) * rough + 0.05 * crest + 0.16 * swCrest + 0.30 * chopCrest * (0.55 + 0.45 * Sn.r)) * wcK;
   dens += 0.75 * boilRing * (0.6 + 0.4 * Sn.r);
   // a standing wave's mane: broken white along its crest (where the surface is up), and nothing on its smooth green faces
   float mane = smoothstep(0.035, 0.085, hH) * smoothstep(0.06, 0.4, wave + swCrest) * smoothstep(0.30, 0.70, St.r * 0.55 + Sn.g * 0.55 + (hH - 0.06) * 3.0);
@@ -4975,8 +5011,8 @@ void main(){
   // the shape: foam lies on the walls of a raft of bubbles (cells), stretched along the current; thin threads where there is
   // little of it, fat walls and closed cells where there is a lot, and the rafts break into patches
   vec2 fsc = vec2(0.50, mix(0.24, 0.45, calm));
-  vec4 Wo = mix(texture2D(uCells, pb * fsc + 0.37), texture2D(uCells, pa * fsc), wa);
-  vec4 Wv = mix(texture2D(uCells, pb * fsc * 0.41 + 0.13), texture2D(uCells, pa * fsc * 0.41 + 0.61), wa);
+  vec4 Wo = mix(cellsV(pb * fsc + 0.37, cid), cellsV(pa * fsc, cid), wa);
+  vec4 Wv = mix(cellsV(pb * fsc * 0.41 + 0.13, 1.0 - cid), cellsV(pa * fsc * 0.41 + 0.61, 1.0 - cid), wa);
   float raft = smoothstep(0.32, 0.72, dd + (mix(St.r, Sn.r, calm) - 0.5) * 0.8) * (0.55 + 0.45 * smoothstep(0.3, 0.7, L.r + (M.b - 0.5) * 0.6));
   float web = 1.0 - smoothstep(0.012, 0.05 + 0.34 * dd, Wo.g);
   float web2 = 1.0 - smoothstep(0.012, 0.04 + 0.30 * dd, Wv.g);
@@ -4988,7 +5024,7 @@ void main(){
   if (hr > 0.02) {
     // the roller: a heap of tumbling bubbly lumps (a dome on every cell) lit by the sun, thin dark seams of water between them
     vec2 rq = q * vec2(0.19, 0.15) + vec2(0.0, T * 0.12);
-    vec4 R1 = texture2D(uCells, rq), R2 = texture2D(uCells, rq * 2.3 + 0.29);
+    vec4 R1 = cellsV(rq, cid), R2 = cellsV(rq * 2.3 + 0.29, 1.0 - cid);
     vec2 to1 = (R1.ba - 0.5) * 2.0, to2 = (R2.ba - 0.5) * 2.0;
     vec3 ln = normalize(vec3(-(to1 * 2.2 * smoothstep(0.0, 0.8, R1.r) + to2 * 0.9 * smoothstep(0.0, 0.8, R2.r) + slope * 0.4), 1.0));
     float rl = clamp(0.52 + 0.5 * max(dot(ln, Ld), 0.0), 0.0, 1.05);
@@ -4999,7 +5035,7 @@ void main(){
     float dense = mix(0.55, 0.92, smoothstep(0.45, 0.95, hr));            // thick white in the middle of the roller, frayed at its edges
     fm = mix(fm, max(fm, heap * (dense + 0.08 * St.r) * (1.0 - 0.75 * crev) * (0.55 + 0.45 * gaps)), smoothstep(0.0, 0.35, hr));
   }
-  vec3 foamC = mix(vec3(0.60, 0.67, 0.71), vec3(0.975, 0.97, 0.935), fl);   // cool in its own shade, near white in the sun
+  vec3 foamC = mix(fShade, fSun, fl);                    // in its own shade / in the sun (the photo style: cream)
   foamC = mix(foamC, foamC * 1.06 + vec3(0.02), isC * (0.5 + 0.5 * hr));            // C: whiter, the roller brightest
   foamC *= 0.95 + 0.08 * (Sn.b - 0.5) * (1.0 - hr);
   if (uFoamOn > 0.5) {                                   // a thick patch throws a soft shadow away from the sun
@@ -5196,10 +5232,10 @@ void main(){
     gl.uniform4f(uR.uCam, cam.cx, cam.cy, cam.mpp, 0);
     gl.uniform4f(uR.uRot, cam.ca, cam.sa, cam.ax, cam.ay);
     gl.uniform4f(uR.uBankY, BANK_Y0, BANK_N / (BANK_Y1 - BANK_Y0), BANK_N, 0);
-    gl.uniform2f(uR.uView, -cam.sa * 0.34, cam.ca * 0.34);
+    const vk = 0.34 * Math.tan(cam.tilt || 0.349) / 0.364; gl.uniform2f(uR.uView, -cam.sa * vk, cam.ca * vk);   // a lower camera sees more sky in the water
     gl.uniform4f(uR.uGrid, gridU[0], gridU[1], gridU[2], gridU[3]);
     gl.uniform4f(uR.uGTex, 1 / G.nx, 1 / G.ny, G.h, 0);
-    gl.uniform1f(uR.uTime, time % 1000); gl.uniform1f(uR.uFoamOn, foamOK ? 1 : 0); gl.uniform1f(uR.uStyle, window.__waterStyle !== undefined ? window.__waterStyle : 2);
+    gl.uniform1f(uR.uTime, time % 1000); gl.uniform1f(uR.uFoamOn, foamOK ? 1 : 0); gl.uniform1f(uR.uStyle, window.__waterStyle !== undefined ? window.__waterStyle : 3);
     const fw = fwin || [FX0, 0, FXW, FYH];
     gl.uniform4f(uR.uFWin, fw[0], fw[1], fw[2], fw[3]);
     gl.uniform4fv(uR.uVort, vbuf);
@@ -5584,7 +5620,7 @@ void main(){
       }
       else { hullPath(1, u => shd(0.12)); ctx.fill(); }
       if (!capsized) {
-        const s2 = shd(0.75); ctx.beginPath(); ctx.ellipse(s2[0] + 0, s2[1] + 0.05, 0.3, 0.2, 0, 0, 6.2832); ctx.fill();
+        const s2 = shd(0.75), hv0 = (b.headV || 0) * 0.8, hu0 = ((b.headU === undefined ? 0.1 : b.headU) - 0.1) * 0.8; ctx.beginPath(); ctx.ellipse(s2[0] + hv0, s2[1] + 0.05 - hu0, 0.3, 0.2 + Math.max(0, hu0) * 0.5, 0, 0, 6.2832); ctx.fill();
         // paddle shadow
         const P = q => { const s = shd(Math.max(0, q[2])); return [q[1] + s[0], -q[0] + s[1]]; };
         const a = P(an.L), c = P(an.R);
@@ -5782,38 +5818,56 @@ void main(){
     const P3 = (u, v, z) => { const l = lift(z); return [v + l[0], -u + l[1]]; };
     const rot = (u, v) => [u * Math.cos(yaw) - v * Math.sin(yaw), u * Math.sin(yaw) + v * Math.cos(yaw)];
     const hip = [-0.08, 0];
-    // the body follows the head out to the low side (b.headV, the judged head; see SIM.updateHead)
-    const sideV = 0.7 * (b.headV || 0);
-    const shoulder = sv => { const r = rot(0.02 + lean, sv * 0.21); return [hip[0] + r[0], r[1] + sideV, 0.62]; };
+    // one body: the head is where the gates judge it (b.headU/V, SIM.updateHead); the shoulders carry it, so they go most of the
+    // way with it (forward over the deck, out to the side, the throw of a jump) and the trunk leans from the hips in the cockpit
+    // up to them; leaning, the shoulders and the head come down
+    const hu = b.headU === undefined ? 0.1 : b.headU, hv = b.headV || 0;
+    const lk = S.clamp(lean - 0.07, -0.05, 0.25) * 0.3;
+    const shU = hip[0] + (hu - hip[0]) * 0.8 - 0.04 + lk, shV = hv * 0.85;
+    const fwd = S.clamp((hu - hip[0] - 0.16) / 0.4, 0, 1);
+    const shZ = 0.64 - 0.22 * fwd, headZ = shZ + 0.33 - 0.05 * fwd;
+    const shoulder = sv => { const r = rot(0, sv * 0.21); return [shU + r[0], shV + r[1], shZ]; };
     const SR = shoulder(1), SL = shoulder(-1);
-    // torso: a low-profile race PFD over the cag (shoulders, chest, back as seen from above), the start bib over it with the
-    // number on the back, the collar round the helmet
+    const Wc = P3(hip[0], 0, 0.26), Sc = P3(shU, shV, shZ), Hc = P3(hu, hv, headZ);
+    // torso: the trunk from the waist (in the spray deck's tunnel) to the shoulders, then a low-profile race PFD over the cag
+    // (shoulders, chest, back seen from above), the start bib over it with the number on the back, the collar, the neck
     {
-      const c = P3(hip[0] + rot(lean * 0.6, 0)[0] + 0.02, rot(lean * 0.6, 0)[1] + sideV * 0.85, 0.5);
-      ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(yaw);
+      const pg = ctx.createRadialGradient(Sc[0] - lp[0] * 0.08, Sc[1] - lp[1] * 0.06, 0.02, Sc[0], Sc[1], 0.3);
+      pg.addColorStop(0, '#34507a'); pg.addColorStop(0.6, '#22385a'); pg.addColorStop(1, '#152238');
+      // the trunk: a band from the waist to the shoulders (it shows when he leans: forward, sideways, thrown out of a gate)
+      const dx = Sc[0] - Wc[0], dy = Sc[1] - Wc[1], dl = Math.hypot(dx, dy);
+      ctx.fillStyle = '#1a2c47'; ctx.beginPath(); ctx.ellipse(Wc[0], Wc[1], 0.165, 0.125, yaw * 0.5, 0, 6.2832); ctx.fill();
+      if (dl > 0.01) {
+        const nx = -dy / dl, ny = dx / dl;
+        ctx.beginPath(); ctx.moveTo(Wc[0] + nx * 0.16, Wc[1] + ny * 0.16); ctx.lineTo(Sc[0] + nx * 0.21, Sc[1] + ny * 0.21);
+        ctx.lineTo(Sc[0] - nx * 0.21, Sc[1] - ny * 0.21); ctx.lineTo(Wc[0] - nx * 0.16, Wc[1] - ny * 0.16); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = `rgba(0,0,0,${Math.min(0.25, dl * 0.8)})`; ctx.fill();   // the back in its own shade
+      }
+      ctx.save(); ctx.translate(Sc[0], Sc[1]); ctx.rotate(yaw);
       const body = (sx, f, bk) => {                        // half-width, how far the chest and the back reach
         ctx.beginPath(); ctx.moveTo(-sx, 0.0);
         ctx.bezierCurveTo(-sx * 1.02, -f * 0.7, -sx * 0.5, -f, 0, -f); ctx.bezierCurveTo(sx * 0.5, -f, sx * 1.02, -f * 0.7, sx, 0);
         ctx.bezierCurveTo(sx * 0.98, bk * 0.65, sx * 0.5, bk, 0, bk); ctx.bezierCurveTo(-sx * 0.5, bk, -sx * 0.98, bk * 0.65, -sx, 0); ctx.closePath();
       };
-      ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.save(); ctx.translate(0.02, 0.025); body(0.24, 0.15, 0.19); ctx.fill(); ctx.restore();
-      const pg = ctx.createRadialGradient(-lp[0] * 0.08, -0.02 - lp[1] * 0.06, 0.02, 0, 0.01, 0.26);
-      pg.addColorStop(0, '#34507a'); pg.addColorStop(0.6, '#22385a'); pg.addColorStop(1, '#152238');
-      body(0.235, 0.145, 0.185); ctx.fillStyle = pg; ctx.fill();
-      // the bib: two panels (chest, back) joined over the shoulders, white with a red band; the number on the back
+      ctx.fillStyle = 'rgba(0,0,0,.20)'; ctx.save(); ctx.translate(0.02, 0.025); body(0.24, 0.15, 0.19); ctx.fill(); ctx.restore();
+      ctx.fillStyle = pg; body(0.235, 0.145, 0.185); ctx.save(); ctx.rotate(-yaw); ctx.translate(-Sc[0], -Sc[1]); ctx.fill(); ctx.restore();
       ctx.save(); body(0.235, 0.145, 0.185); ctx.clip();
       ctx.fillStyle = '#f2f1ec';
       ctx.beginPath(); ctx.ellipse(0, 0.07, 0.165, 0.125, 0, 0, 6.2832); ctx.fill();
       ctx.beginPath(); ctx.ellipse(0, -0.11, 0.15, 0.08, 0, 0, 6.2832); ctx.fill();
       ctx.fillStyle = '#d7262b'; ctx.fillRect(-0.2, 0.17, 0.4, 0.03);
-      ctx.fillStyle = '#121212'; ctx.font = '800 0.115px "Helvetica Neue",Arial,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('7', 0, 0.095);
+      ctx.fillStyle = '#121212'; ctx.font = '800 0.115px "Helvetica Neue",Arial,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('7', 0, 0.12);
       ctx.fillStyle = '#f26a1b'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sd * 0.19, -0.01, 0.045, 0.075, 0, 0, 6.2832); ctx.fill(); }   // the PFD's shoulder panels
       const sh = ctx.createLinearGradient(-0.24, 0, 0.24, 0);   // round shoulders: light on the sun's side
       sh.addColorStop(0, `rgba(0,0,0,${0.10 + 0.25 * (lp[0] > 0 ? 1 : 0)})`); sh.addColorStop(0.35, 'rgba(0,0,0,0)'); sh.addColorStop(0.65, 'rgba(0,0,0,0)'); sh.addColorStop(1, `rgba(0,0,0,${0.10 + 0.25 * (lp[0] > 0 ? 0 : 1)})`);
       ctx.fillStyle = sh; ctx.fillRect(-0.3, -0.2, 0.6, 0.45);
       ctx.restore();
-      ctx.fillStyle = '#10161f'; ctx.beginPath(); ctx.ellipse(0, -0.005, 0.11, 0.1, 0, 0, 6.2832); ctx.fill();   // the collar
       ctx.restore();
+      // the neck up to the head, inside the collar: head and shoulders never come apart
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#c9997a'; ctx.lineWidth = 0.1; ctx.beginPath(); ctx.moveTo(Sc[0], Sc[1]); ctx.lineTo(Hc[0], Hc[1]); ctx.stroke();
+      ctx.fillStyle = '#10161f'; ctx.beginPath(); ctx.ellipse(Sc[0], Sc[1], 0.115, 0.105, yaw, 0, 6.2832); ctx.fill();   // the collar
+      ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 0.012; ctx.beginPath(); ctx.ellipse(Sc[0], Sc[1], 0.1, 0.09, yaw, 3.4, 5.9); ctx.stroke();
     }
     // paddle geometry
     const R = an.R, Lb = an.L;
@@ -5892,14 +5946,11 @@ void main(){
         ctx.restore();
       }
     };
-    const headZ = 0.98;
     const highPaddle = Math.max(R[2], Lb[2]) > headZ + 0.05;
     if (!highPaddle) paddle();
-    // helmet: exactly where the gates judge the head (drawn outside the 1.15 enlargement of the body)
-    const hu = b.headU === undefined ? 0.1 : b.headU, hv = b.headV || 0;
+    // the helmet: exactly where the gates judge the head, on the neck
     {
-      const c0 = P3(hu, hv, headZ), c = [c0[0] / BS, 0.06 + (c0[1] - 0.06) / BS];
-      ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(yaw * 0.35 + (an.look || 0));   // the head turns to the next gate
+      ctx.save(); ctx.translate(Hc[0], Hc[1]); ctx.rotate(yaw * 0.35 + (an.look || 0));   // the head turns to the next gate
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0.02, 0.03, 0.12, 0.135, 0, 0, 6.2832); ctx.fill();
       // the face under the peak, looking ahead (it shows from above as the nose and cheeks in front of the helmet)
       ctx.fillStyle = SKIN; ctx.beginPath(); ctx.ellipse(0, -0.105, 0.06, 0.045, 0, 0, 6.2832); ctx.fill();
@@ -6018,13 +6069,29 @@ const GAME = {};
   // ---------- the camera tilt (2.5D): the world and top canvases lean back by TILT_A under a perspective, about the boat's spot
   // on the screen; they are drawn bigger than the screen (VW x VH, offset OX, OY) so the far edge still covers it ----------
   const TILT_A = 20 * Math.PI / 180, ANCH = 0.70;
+  // v18: at a red gate (slow-mo) the camera goes ~18 deg lower: the tilt grows to TILT_A + TILT_F * k, with a CSS scale about
+  // the boat's spot that keeps the screen covered (the camera's own zoom takes it back, so the world does not jump)
+  const TILT_F = 18 * Math.PI / 180;
+  G.tiltA = TILT_A; G.tiltS = 1;
+  function coverScale(a) {
+    const P = G.TP, H = G.H, W = G.W, up = G.OY + ANCH * H, dn = (1 - ANCH) * H, hw = G.VW / 2, ca = Math.cos(a), sa = Math.sin(a);
+    const kT = P / (P + up * sa), kB = P / Math.max(1, P - dn * sa);
+    return Math.max(1, (ANCH * H) / (up * ca * kT), W / (2 * hw * kT), ((1 - ANCH) * H) / (dn * ca * kB)) * 1.01;
+  }
+  let lastTf = '';
+  G.setTilt = k => {                                   // k: the slow-mo moment, 0..1 (every frame)
+    const on = G.tiltOn(), a = TILT_A + TILT_F * (on ? k : 0), sc = on ? coverScale(a) : 1;
+    G.tiltA = a; G.tiltS = sc;
+    const tf = on ? `perspective(${G.TP}px) rotateX(${(a * 180 / Math.PI).toFixed(2)}deg) scale(${sc.toFixed(4)})` : 'none';
+    if (tf !== lastTf) { lastTf = tf; G.cvT.style.transform = tf; G.cvW.style.transform = tf; }
+  };
   try { G.tilt = localStorage.getItem('vel_tilt') !== '0'; } catch (e) { G.tilt = true; }
   G.tiltOn = () => G.tilt && !G.editing;
   // a point on the (drawn) view canvas -> where it shows on the screen
   G.v2s = (vx, vy) => {
     if (!G.tiltOn()) return [vx - G.OX, vy - G.OY];
-    const dx = vx - G.OX - G.W / 2, dy = vy - G.OY - ANCH * G.H, P = G.TP, z = dy * Math.sin(TILT_A), k = P / (P - z);
-    return [G.W / 2 + dx * k, ANCH * G.H + dy * Math.cos(TILT_A) * k];
+    const a = G.tiltA, s = G.tiltS, dx = (vx - G.OX - G.W / 2) * s, dy = (vy - G.OY - ANCH * G.H) * s, P = G.TP, z = dy * Math.sin(a), k = P / (P - z);
+    return [G.W / 2 + dx * k, ANCH * G.H + dy * Math.cos(a) * k];
   };
   // viewport (css px) and pixel ratios: top layer (crisp boat and gates) and world (ground, water; lowered when frames are slow)
   G.W = innerWidth; G.H = innerHeight; G.DPR = 1; G.DPRG = 1; G.worldScale = 1;
@@ -6037,8 +6104,9 @@ const GAME = {};
     for (const [c, d] of [[G.cvT, G.DPR], [G.cvW, G.DPRG]]) {
       c.width = Math.round(G.VW * d); c.height = Math.round(G.VH * d);
       Object.assign(c.style, { left: -G.OX + 'px', top: -G.OY + 'px', right: 'auto', bottom: 'auto', width: G.VW + 'px', height: G.VH + 'px',
-        transformOrigin: `${G.OX + G.W / 2}px ${G.OY + ANCH * G.H}px`, transform: t ? `perspective(${G.TP}px) rotateX(${TILT_A * 180 / Math.PI}deg)` : 'none' });
+        transformOrigin: `${G.OX + G.W / 2}px ${G.OY + ANCH * G.H}px` });
     }
+    lastTf = ''; G.setTilt(G.focus ? G.focus.k : 0);
     G.cvO.width = Math.round(G.W * G.DPR); G.cvO.height = Math.round(G.H * G.DPR);
   };
   addEventListener('resize', () => G.fit()); G.fit();
@@ -6140,8 +6208,11 @@ const GAME = {};
       anim.look = (anim.look || 0) + (lk - (anim.look || 0)) * (1 - Math.exp(-dt * 7));
     }
     // on a candle the paddler sits back (the bow up); the jump out of it throws him forward
-    const lean2 = lean - 0.12 * Math.abs(G.boat.lean || 0) - 0.38 * (G.boat.cdl || 0) + 0.30 * (G.boat.jumpA || 0);
-    anim.lean += (lean2 - anim.lean) * (1 - Math.exp(-dt * 10));
+    // the jump out (of a candle or an upstream gate): a sharp throw of the chest and head forward, fast in, slower back
+    const jA = G.boat.jumpA || 0, jE = S.clamp(0.6 + 0.5 * (G.boat.jumpE || 1), 0.6, 1.3);
+    const lean2 = lean - 0.12 * Math.abs(G.boat.lean || 0) - 0.38 * (G.boat.cdl || 0) + 0.55 * jA * jE;
+    anim.lean += (lean2 - anim.lean) * (1 - Math.exp(-dt * (lean2 > anim.lean + 0.05 && jA > 0.2 ? 32 : 10)));
+    anim.jump = jA * jE;
     // submerged ends: stern rides low, both dive in holes and wave troughs
     const ih = G.boat.inHole || 0, wv = G.boat.wave || 0, tb = G.boat.turb || 0;
     const cdl = G.boat.cdl || 0;
@@ -6316,8 +6387,14 @@ const GAME = {};
     cam.zoomB += (zt - cam.zoomB) * (snap ? 1 : 1 - Math.exp(-dt * 1.2));
     cam.zoom = cam.zoomB * (G.focus ? G.focus.zoom : 1);   // a red gate close: the camera closes in (focus.js)
     if (window.__zoom) cam.zoom = window.__zoom;
-    cam.sc = base * cam.zoom; cam.dpr = G.DPR;
-    cam.obl = 1 + 0.9 * (G.focus ? G.focus.k : 0);       // close up: heights lean further (poles read as poles, the paddler sits up)
+    // the slow-mo's lower camera (core.js): the CSS scale that covers the screen is taken back out of the zoom
+    G.setTilt(G.focus ? G.focus.k : 0);
+    cam.sc = base * cam.zoom / (G.tiltS || 1); cam.dpr = G.DPR;
+    cam.tilt = G.tiltOn() ? G.tiltA : 0.349;
+    // heights: a lower camera sees them longer (tan of the tilt), and a little more again close up (poles read as poles, the
+    // paddler sits up)
+    const fk0 = G.focus ? G.focus.k : 0;
+    cam.obl = (G.tiltOn() ? Math.tan(G.tiltA) / Math.tan(20 * Math.PI / 180) : 1 + 0.9 * fk0) * (1 + 0.25 * fk0);
     const tgt = window.__noRot ? 0 : G.boat.cap > 0 ? cam.ang : G.boat.th;
     if (snap) { cam.ang = tgt; cam.angV = 0; }
     else {
@@ -6925,7 +7002,7 @@ const GAME = {};
   // v17 (Denis): it starts a boat's length from ANY red gate not yet taken (the ones before it may have been missed), ends 2 s
   // of real time after that gate is decided, or as soon as the boat is two lengths away without taking it
   const FOCUS_IN = 3.5, FOCUS_OUT = 7, HOLD_REAL = 2.0;   // m from the gate; s of real time after the gate is decided
-  G.focusCfg = { slow: 0.4, zoom: 2.5, greens: false };
+  G.focusCfg = { slow: 0.4, zoom: 2.5, greens: false, assist: 0.25 };
   const F = G.focus = { k: 0, on: false, gate: -1, ts: 1, zoom: 1, lx: 0, ly: 0, hold: 0 };
   const wants = g => !!g && (g.type === 'up' || G.focusCfg.greens);
   const near = (g, d) => Math.hypot(G.boat.x - g.x, G.boat.y - g.y) < d;
@@ -6974,6 +7051,8 @@ const GAME = {};
   const each = (list, f) => { for (const ft of list || []) f(ft); };
   // [id, group, name, what it does, min, max, default, how to show it, apply, raw keys it moves]
   const MACROS = [
+    ['water', 'картинка', 'вода', 'как выглядит вода: фото — как на твоих фото канала, кино — тёмная глянцевая, дрон, сочный', 0, 3, 3,
+      v => ['дрон', 'сочный', 'кино', 'фото'][v] || 'фото', v => { window.__waterStyle = v; }, []],
     ['slow', 'у красных ворот', 'слоумо', 'когда подъезжаешь к красным, время замедляется. 0 — выкл', 0, 75, 60,
       v => (v < 1 ? 'выкл' : (100 / (100 - v)).toFixed(1) + '× медленнее'), v => { G.focusCfg.slow = 1 - v / 100; }, []],
     ['zoom', 'у красных ворот', 'приближение камеры', 'насколько камера наезжает на лодку у красных', 100, 400, 250,
@@ -6982,6 +7061,10 @@ const GAME = {};
       v => (v ? 'вкл' : 'выкл'), v => { G.focusCfg.greens = !!v; }, []],
     ['dodge', 'у красных ворот', 'уклон головы от вешек', 'гребец сам уводит голову и плечи от вешки в последний момент — так голова проходит в сантиметрах', 0, 100, 100,
       v => (v < 1 ? 'выкл' : v + '%'), v => { P.DODGE = v / 100; }, ['DODGE']],
+    ['assist', 'у красных ворот', 'помощь головой', 'в слоумо голова сама тянется в ворота, если чуть не дотягиваешь (сантиметры). 0 — выкл', 0, 50, 25,
+      v => (v < 1 ? 'выкл' : 'до ' + v + ' см'), v => { G.focusCfg.assist = v / 100; }, []],
+    ['jump', 'у красных ворот', 'выпрыгивание из обратных', 'первый гребок вперёд сразу после обратных (или после свечи) выкидывает лодку из суводи, гребец резко бросается вперёд. 0 — выкл', 0, 250, 100,
+      v => (v < 1 ? 'выкл' : v + '%'), v => { P.JUMP = D.JUMP * v / 100; }, ['JUMP']],
     ['fwd', 'гребки', 'сила вперёд', 'разгон от гребка вперёд', 50, 150, 100, v => v + '%', v => { S.K.fwd = v / 100; }, []],
     ['wide', 'гребки', 'сила разворотного', 'насколько разворачивает разворотный', 50, 150, 100, v => v + '%', v => { S.K.wide = v / 100; }, []],
     ['draw', 'гребки', 'сила зацепа', 'насколько тянет нос зацеп', 50, 150, 100, v => v + '%', v => { S.K.draw = v / 100; }, []],
@@ -7303,7 +7386,11 @@ const GAME = {};
   // ---------- picking ----------
   const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = S.clamp(((px - ax) * dx + (py - ay) * dy) / L, 0, 1); return Math.hypot(px - ax - t * dx, py - ay - t * dy); };
   const polyD = (wx, wy, pts) => { let d = 1e9; for (let i = 0; i + 1 < pts.length; i++) d = Math.min(d, segD(wx, wy, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])); return pts.length === 1 ? Math.hypot(wx - pts[0][0], wy - pts[0][1]) : d; };
-  const worldPts = item => (item.drop || item.pts).map(p => toW(p[0], p[1]));
+  const worldPts = item => {
+    const P = (item.drop || item.pts).map(p => toW(p[0], p[1]));
+    if (item.gap > 0.02 && item.kind !== 'tri' && P.length) { const sd = stSide(item); if (sd) P[0] = [P[0][0] - sd * item.gap, P[0][1]]; }   // a wall off its bank
+    return P;
+  };
   function pick(wx, wy) {
     let best = null, bd = 1e9;
     const consider = (kind, item, d, lim) => { if (d < lim && d < bd) { bd = d; best = { kind, item }; } };
@@ -7327,13 +7414,15 @@ const GAME = {};
     if (!sel) return [];
     const it = sel.item;
     if (sel.kind === 'st') return it.pts.map((p, i) => ({ i, w: toW(p[0], p[1]) })).filter((h, i) => !(i === 0 && stSide(it)) && !(it.kind === 'tri' && i === 2));
-    if (sel.kind === 'hole') return it.drop.map((p, i) => ({ i, w: toW(p[0], p[1]) }));
+    if (sel.kind === 'hole') return it.drop.map((p, i) => ({ i, w: toW(p[0], p[1]) }))
+      .concat(it.drop.map((p, i) => { const w = toW(p[0], p[1]); return { i: 'f' + i, small: true, w: [w[0], w[1] - (it.foam[i] || 1.5)] }; }));   // where its foam ends
     if (sel.kind === 'wave') return it.pts.map((p, i) => ({ i, w: toW(p[0], p[1]) }));
     if (sel.kind === 'eddy') {
       const f = built(it); if (!f) return [];
-      if (f.eddy.round) return [{ i: 'c', w: [f.eddy.cx, f.eddy.cy] }];
+      if (f.eddy.round) return [{ i: 'c', w: [f.eddy.cx, f.eddy.cy] }, { i: 'r', small: true, w: [f.eddy.cx + f.eddy.R, f.eddy.cy] }];
       const y = f.eddy.yo - f.eddy.Le * 0.97, w = Math.max(0.6, S.eddyW(f.eddy, f.eddy.Le * 0.8) * 0.5);
-      return [{ i: 'tail', w: [f.ws < 0 ? S.bankLo(y) + w : S.bankHi(y) - w, y] }];
+      const yw = f.eddy.yo - Math.min(3.5, f.eddy.Le * 0.35), ww = S.eddyWidth(f.eddy, yw);     // its width: on the eddy line
+      return [{ i: 'tail', w: [f.ws < 0 ? S.bankLo(y) + w : S.bankHi(y) - w, y] }, { i: 'wid', small: true, w: [f.ws < 0 ? S.bankLo(yw) + ww : S.bankHi(yw) - ww, yw] }];
     }
     return [];
   }
@@ -7388,12 +7477,19 @@ const GAME = {};
       ['размер', 'S M L XL', 0, 3, 1, () => Math.max(0, SIZES.indexOf(it.size)), v => { it.size = SIZES[v]; }, v => SIZES[v]],
       ['длина пены', 'вниз по течению, м', 0.8, 6, 0.1, () => it.len, v => { const k = v / it.len; it.len = r2(v); it.foam = it.foam.map(x => r2(x * k)); }, v => v.toFixed(1) + ' м'],
     ];
-    if (sel.kind === 'wave') return [['высота', 'от ложбины до гребня, см', 4, 50, 1, () => Math.round(S.waveH(it) * 100), v => { it.h = v / 100; }, v => v + ' см']];
+    if (sel.kind === 'wave') return [
+      ['высота', 'от ложбины до гребня, см', 4, 60, 1, () => Math.round(S.waveH(it) * 100), v => { it.h = v / 100; }, v => v + ' см'],
+      ['длина волны', 'от гребня до гребня, м (короче — круче)', 0.8, 5, 0.1, () => it.lam || r2(1.4 + 3 * S.waveH(it)), v => { it.lam = r2(v); }, v => v.toFixed(1) + ' м'],
+      ['хвост', 'гребни за первым: 0 — один вал, 100 — целый поезд', 0, 150, 5, () => Math.round((it.train !== undefined ? it.train : 1) * 100), v => { it.train = v / 100; }, v => v + '%'],
+    ];
     if (sel.kind === 'st') {
       const side = stSide(it), tip = it.kind === 'tri' ? it.pts[1] : it.pts[it.pts.length - 1];
       if (!side) return [];
-      return [['вылет', 'насколько стена выходит в канал, м', 0.5, 7, 0.1, () => (side < 0 ? xNum(tip[0], tip[1]) : Wd(tip[0]) - xNum(tip[0], tip[1])),
+      const out = [['вылет', 'насколько стена выходит в канал, м', 0.5, 7, 0.1, () => (side < 0 ? xNum(tip[0], tip[1]) : Wd(tip[0]) - xNum(tip[0], tip[1])),
         v => { const x = side < 0 ? v : Wd(tip[0]) - v; tip[1] = r2(x); }, v => v.toFixed(1) + ' м']];
+      if (it.kind !== 'tri') out.push(['отступ от берега', 'щель между стеной и берегом: вода бьёт в неё, сувадь за стеной слабее', 0, 2, 0.05,
+        () => it.gap || 0, v => { if (v < 0.02) delete it.gap; else it.gap = r2(v); }, v => (v < 0.02 ? 'вплотную' : v.toFixed(2) + ' м')]);
+      return out;
     }
     return [];
   }
@@ -7407,6 +7503,12 @@ const GAME = {};
     }
     const it = sel.item;
     info.textContent = `${it.id} · ${NAME[sel.kind]}${it.name ? ' «' + it.name + '»' : ''} · тяни кружки — форма, тяни саму — двигаешь`;
+    if (sel.kind === 'hole' || sel.kind === 'wave') {   // the shape: more points — any curve; a hole's foam: its own handles
+      const pts = sel.kind === 'hole' ? it.drop : it.pts, bar = document.createElement('div'); bar.className = 'ecPts';
+      bar.innerHTML = `<span>форма: ${pts.length} точ${pts.length < 5 ? 'ки' : 'ек'}${sel.kind === 'hole' ? ' · голубые кружки — где кончается пена' : ''}</span><button data-a="add">+ точка</button><button data-a="rm">− точка</button>`;
+      bar.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (!a) return; if (a === 'add') addPoint(sel); else rmPoint(sel); };
+      panel.appendChild(bar);
+    }
     for (const [name, hint, min, max, step, get, set, fmt] of rows(sel)) {
       const row = document.createElement('div'); row.className = 'dr mr';
       row.innerHTML = `<div class="mh"><b>${name}</b><output></output></div><div class="dl">${hint}</div><input type="range" min="${min}" max="${max}" step="${step}">`;
@@ -7417,6 +7519,23 @@ const GAME = {};
     }
   }
   E.canalShow = show;
+  // a new point in the middle of the longest piece (a hole's foam there: the mean of its ends); the one nearest the middle goes
+  function addPoint(sel) {
+    const it = sel.item, key = sel.kind === 'hole' ? 'drop' : 'pts', P = it[key].map(p => toW(p[0], p[1]));
+    let bi = 0, bl = -1; for (let i = 0; i + 1 < P.length; i++) { const l = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); if (l > bl) { bl = l; bi = i; } }
+    if (P.length < 2 || P.length >= 12) return;
+    const m = [(P[bi][0] + P[bi + 1][0]) / 2, (P[bi][1] + P[bi + 1][1]) / 2], [s0, x0] = fromW(m[0], m[1]);
+    it[key].splice(bi + 1, 0, [r2(s0), r2(x0)]);
+    if (sel.kind === 'hole') it.foam.splice(bi + 1, 0, r2((it.foam[bi] + it.foam[bi + 1]) / 2));
+    const ex = extent(sel); rebuild(ex[0], ex[1]); show();
+  }
+  function rmPoint(sel) {
+    const it = sel.item, key = sel.kind === 'hole' ? 'drop' : 'pts';
+    if (it[key].length <= 2) return;
+    const i = Math.floor(it[key].length / 2), ex = extent(sel);
+    it[key].splice(i, 1); if (sel.kind === 'hole') it.foam.splice(i, 1);
+    rebuild(ex[0], ex[1]); show();
+  }
 
   // ---------- drawing over the map (screen canvas, every frame while editing the canal) ----------
   E.overlay = ctx => {
@@ -7441,6 +7560,7 @@ const GAME = {};
     for (const h of E.map.holes) {
       const P = worldPts(h); if (Math.max(...P.map(p => p[1])) < y0 || Math.min(...P.map(p => p[1])) > y1) continue;
       const on = sel && sel.item === h; line(P, on ? '#ffb347' : 'rgba(255,170,70,.75)', on ? 4 : 2.5);
+      if (on) line(P.map((p, i) => [p[0], p[1] - (h.foam[i] || 1.5)]), 'rgba(127,211,255,.85)', 2, [4, 4]);   // where its foam ends
       const m = P[Math.floor(P.length / 2)]; label(m[0], m[1] - 0.9, `${h.id} ${Math.round(S.holeDh(h) * 100)} см ${h.size}`, '#ffc27a');
     }
     for (const w of E.map.waves) {
@@ -7455,10 +7575,10 @@ const GAME = {};
       label(P[P.length - 1][0], P[P.length - 1][1] + 0.6, st.id, '#e8d9c4');
     }
     for (const h of handles(sel)) {
-      const [x, y] = G.w2s(h.w[0], h.w[1]);
-      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(x, y + 1, 11, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = '#f26a1b'; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 6.2832); ctx.fill();
+      const [x, y] = G.w2s(h.w[0], h.w[1]), r = h.small ? 7.5 : 9;
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(x, y + 1, r + 2, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = h.small ? '#2aa7e0' : '#f26a1b'; ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, 6.2832); ctx.fill();
     }
     ctx.restore();
   };
@@ -7486,11 +7606,17 @@ const GAME = {};
     const [wx, wy] = G.s2w(e.clientX, e.clientY), it = drag.sel.item, k = drag.sel.kind, snap = drag.snap;
     if (drag.kind === 'handle') {
       const [s, x] = fromW(wx, wy), i = drag.h.i;
-      if (k === 'hole') { it.drop[i] = [r2(s), r2(x)]; }
+      if (k === 'hole') {
+        if (typeof i === 'string') { const j = +i.slice(1), y0 = -it.drop[j][0]; it.foam[j] = r2(S.clamp(y0 - wy, 0.3, 9)); }
+        else it.drop[i] = [r2(s), r2(x)];
+      }
       else if (k === 'wave' || k === 'st') { it.pts[i] = [r2(s), r2(x)]; }
       else if (k === 'eddy') {
+        const f = built(it);
         if (i === 'c') { it.s = r2(s); it.x = r2(x); }
-        else { const f = built(it); if (f) it.L = r2(S.clamp(-wy - it.s0, 2, 40)); }
+        else if (i === 'r') { if (f) it.r = r2(S.clamp(Math.hypot(wx - f.eddy.cx, wy - f.eddy.cy), 0.6, 6)); }
+        else if (i === 'wid') { if (f) { const sd = f.ws < 0 ? wx - S.bankLo(wy) : S.bankHi(wy) - wx; it.add = r2(S.clamp(sd - it.P, 0.2, 7)); it.Wd = r2(it.P + it.add); } }
+        else if (f) it.L = r2(S.clamp(-wy - it.s0, 2, 40));
       }
     } else {                                              // the whole item follows the finger
       const ds = -(wy - drag.wy0), dx = wx - drag.wx0;
@@ -7499,7 +7625,7 @@ const GAME = {};
       else if (k === 'st') it.pts = snap.pts.map(p => [r2(p[0] + ds), p[1]]);   // a wall slides along its wall
       else if (k === 'eddy' && it.round) { it.s = r2(snap.s + ds); it.x = r2(snap.x + dx); }
     }
-    if (k !== 'eddy' || it.round) S.rebuildCanal(E.map);   // the outline and walls follow the finger; the water when it lets go
+    S.rebuildCanal(E.map);                                 // the outline and walls follow the finger; the water when it lets go
   });
   const up = e => {
     if (!drag || drag.id !== e.pointerId) return;
@@ -7558,7 +7684,7 @@ const GAME = {};
       const gone = ORIG[k].filter(o => !E.map[k].some(n => n.id === o.id)).map(o => o.id);
       if (now.length || gone.length) diff[k] = { new_or_changed: now, removed: gone };
     }
-    const t = 'канал Велтрусы v16: ' + JSON.stringify(diff);
+    const t = 'канал Велтрусы v18: ' + JSON.stringify(diff);
     const ok = () => { info.textContent = 'скопировано — кинь в чат'; };
     try { navigator.clipboard.writeText(t).then(ok, () => { window.prompt('скопируй:', t); }); } catch (e) { window.prompt('скопируй:', t); }
   };
@@ -7631,7 +7757,7 @@ const GAME = {};
     G.lean.update(sdt);
     if (G.running && !G.frozen) {
       S.KB = 1 + 0.3 * G.focus.k;                        // slow-mo: each stroke a little more effective
-      S.headAssist = 0.25 * G.focus.k; S.assistGate = G.focus.gate >= 0 && !G.race.res[G.focus.gate] ? G.focus.gate : -1;   // slow-mo: the head reaches into the gate (sim/hull.js)
+      S.headAssist = (G.focusCfg.assist === undefined ? 0.25 : G.focusCfg.assist) * G.focus.k; S.assistGate = G.focus.gate >= 0 && !G.race.res[G.focus.gate] ? G.focus.gate : -1;   // slow-mo: the head reaches into the gate (sim/hull.js)
       G.input.read(sdt, dt);
       S.updateVortices(sdt, b.x, b.y);
       const n = 8, h = sdt / n, vx0 = b.vx, vy0 = b.vy;
