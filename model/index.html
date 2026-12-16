@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K1 — 3D модель</title>
+<meta name="claude:search" content="Интерактивная 3D-модель слаломного каяка K1 с гребцом: чёрный карбон с синим носом, гребец в шлеме, жилете и манишке с номером, весло. Модель крутится пальцем и масштабируется, ползунки меняют фазу гребка, крен лодки, наклон корпуса, откид назад и поворот головы. Похоже на просмотрщик 3D-моделей для игры.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e1411;--panel:#141c18;--ink:#eef2ee;--dim:#9fb0a6;--acc:#1d63e8;--line:#26332c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:relative;height:min(68vh,760px);min-height:380px;background:linear-gradient(#8fa7b4,#c9d3cf 48%,#2a3a31 49%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#hud{position:absolute;left:16px;top:14px;right:16px;display:flex;justify-content:space-between;gap:12px;pointer-events:none}
+#hud h1{margin:0;font-size:clamp(26px,5vw,40px);line-height:1.05;font-weight:800;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+#hud p{margin:4px 0 0;color:#eaf0ec;font-size:14px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#views{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap}
+#views button{font:700 14px Manrope,sans-serif;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(10,16,13,.55);color:#fff;backdrop-filter:blur(6px)}
+#views button.on{background:var(--acc);border-color:var(--acc)}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:700}
+</style>
+<section id="stage">
+  <canvas id="cv" aria-label="3D-модель каяка с гребцом, крутится пальцем"></canvas>
+  <div id="msg">собираю модель…</div>
+  <div id="hud"><div><h1>K1 + гребец</h1><p>крути пальцем · щипок — ближе</p></div></div>
+  <div id="views"></div>
+</section>
+<style>
+main{max-width:1240px;margin:0 auto;padding:18px 16px 40px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:20px;margin:0 0 10px;font-weight:800}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.2em;align-items:center;gap:10px;min-height:44px}
+.row label{color:var(--dim);font-size:15px}
+.row output{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+input[type=text]{font:700 16px Manrope,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:6em}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btns button{font:700 15px Manrope,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.btns button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px}
+dt{color:var(--dim)}dd{margin:0;font-weight:700}
+.note{color:var(--dim);font-size:14px;margin-top:14px}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+<main>
+  <section>
+    <h2>Поза</h2>
+    <div class="row"><label for="ph">Гребок</label><input id="ph" type="range" min="0" max="1" step="0.005" value="0.15"><output id="phO"></output></div>
+    <div class="row"><label for="ed">Крен лодки</label><input id="ed" type="range" min="-25" max="25" step="1" value="0"><output id="edO"></output></div>
+    <div class="row"><label for="ln">Наклон корпуса</label><input id="ln" type="range" min="-25" max="35" step="1" value="0"><output id="lnO"></output></div>
+    <div class="row"><label for="bk">Откинуться назад</label><input id="bk" type="range" min="0" max="100" step="1" value="0"><output id="bkO"></output></div>
+    <div class="row"><label for="hd">Поворот головы</label><input id="hd" type="range" min="-60" max="60" step="1" value="0"><output id="hdO"></output></div>
+    <div class="row"><label for="nm">Номер на манишке</label><input id="nm" type="text" inputmode="numeric" maxlength="3" value="12"><span></span></div>
+    <div class="btns"><button id="play">▶ грести</button><button id="water" class="on">вода</button><button id="spin">крутить вокруг</button></div>
+  </section>
+  <section>
+    <h2>Размеры, как в жизни</h2>
+    <dl>
+      <dt>Лодка</dt><dd>K1 слалом, 3.50 × 0.60 м, высота у кокпита ~33 см</dd>
+      <dt>Цвет</dt><dd>чёрный карбон, синий нос и полоса по борту</dd>
+      <dt>Весло</dt><dd>2.00 м, лопасти 46 × 20.5 см, перо 45°, хват 68 см</dd>
+      <dt>Гребец</dt><dd>~180 см: чёрная куртка с коротким рукавом, серый жилет, манишка (красный верх, белая, синий низ), руки голые</dd>
+      <dt>Шлем</dt><dd>белый, прорези на макушке и сзади, козырёк, чёрный ремешок</dd>
+      <dt>Фартук</dt><dd>чёрный неопрен, тубус до рёбер, петля сброса спереди</dd>
+    </dl>
+    <p class="note">Модель собрана кодом из фото, без готовых 3D-файлов. Тот же код потом пойдёт в игру.</p>
+  </section>
+</main>
+<script>
+/* kayak-model.js — a slalom K1 and its paddler, built from code (no files, no libraries), after Denis's photos:
+   a low-volume carbon K1 (3.50 x 0.60 m, black, a blue sweep along the side from the bow), the cockpit rim and the black
+   neoprene spray deck with its tunnel; the paddler sitting in it — black short-sleeve jacket, a light grey race vest,
+   the start bib (red top, white with the number, blue bottom), bare arms, a white helmet with vent slots, small peak and
+   chin strap — and a 2.00 m slalom paddle, black carbon spoon blades feathered 45 deg.
+   Units: metres. Axes: x forward (the bow at +1.75), y up (the waterline at 0), z to the paddler's left.
+   buildKayak(pose) -> { parts: [{ name, mat: { rough, spec }, pos: [], col: [], idx: [] }] } (normals: the viewer's job).
+   pose: { phase 0..1 (a stroke each side), edge (rad, + right side down), lean (rad, + forward), head (rad, + left),
+           back 0..1 (lying back), num '12' } */
+(function (root) {
+  'use strict';
+  // ---------- small vector kit ----------
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const len = a => Math.hypot(a[0], a[1], a[2]), norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const madd = (...t) => { let o = [0, 0, 0]; for (let i = 0; i < t.length; i += 2) o = add(o, mul(t[i], t[i + 1])); return o; };
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  // rotate v about the unit axis k by angle a (Rodrigues)
+  const rot = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a); return add(add(mul(v, c), mul(cross(k, v), s)), mul(k, dot(k, v) * (1 - c))); };
+
+  // ---------- meshes ----------
+  function Mesh(name, mat) { this.name = name; this.mat = mat; this.pos = []; this.col = []; this.idx = []; }
+  Mesh.prototype.v = function (p, c) { this.pos.push(p[0], p[1], p[2]); c = c || this.mat.col; this.col.push(c[0], c[1], c[2]); return this.pos.length / 3 - 1; };
+  Mesh.prototype.quad = function (a, b, c, d) { this.idx.push(a, b, c, a, c, d); };
+  // rows of points (each row a strip or a closed ring); colf(i, j) colours a vertex
+  Mesh.prototype.grid = function (rows, closed, colf) {
+    const n = rows[0].length, base = this.pos.length / 3;
+    rows.forEach((r, i) => r.forEach((p, j) => this.v(p, colf ? colf(i, j, p) : null)));
+    const m = closed ? n : n - 1;
+    for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j < m; j++) { const j2 = (j + 1) % n; this.quad(base + i * n + j, base + (i + 1) * n + j, base + (i + 1) * n + j2, base + i * n + j2); }
+    return base;
+  };
+  // an ellipsoid: centre, axes (unit, orthogonal) and radii; nu round, nv top to bottom
+  Mesh.prototype.ellipsoid = function (c, ax, r, nu, nv, colf, th0, th1) {
+    th0 = th0 || 0; th1 = th1 === undefined ? Math.PI : th1;
+    const rows = [];
+    for (let i = 0; i <= nv; i++) {
+      const th = th0 + (th1 - th0) * i / nv, row = [];
+      for (let j = 0; j < nu; j++) { const ph = j / nu * 2 * Math.PI; row.push(madd(c, 1, ax[0], Math.sin(th) * Math.cos(ph) * r[0], ax[1], Math.sin(th) * Math.sin(ph) * r[1], ax[2], Math.cos(th) * r[2])); }
+      rows.push(row);
+    }
+    return this.grid(rows, true, colf);
+  };
+  // a tube along a path of points with radius r(t) (t 0..1 along it); colf(t) colours it; caps closed with a point
+  Mesh.prototype.tube = function (path, rf, sides, colf, caps) {
+    const n = path.length, rows = [], T = [];
+    for (let i = 0; i < n; i++) T.push(norm(sub(path[Math.min(n - 1, i + 1)], path[Math.max(0, i - 1)])));
+    let u = norm(cross(T[0], Math.abs(T[0][1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+    const ts = [];
+    let L = 0; const acc = [0]; for (let i = 1; i < n; i++) { L += len(sub(path[i], path[i - 1])); acc.push(L); }
+    for (let i = 0; i < n; i++) {
+      if (i) { u = norm(sub(u, mul(T[i], dot(u, T[i])))); }   // parallel transport
+      const w = cross(T[i], u), t = L ? acc[i] / L : 0, r = rf(t), row = [];
+      for (let j = 0; j < sides; j++) { const a = j / sides * 2 * Math.PI; row.push(add(path[i], add(mul(u, Math.cos(a) * r), mul(w, Math.sin(a) * r)))); }
+      rows.push(row); ts.push(t);
+    }
+    const base = this.grid(rows, true, colf ? (i => colf(ts[i])) : null);
+    if (caps) for (const [i, end] of [[0, path[0]], [n - 1, path[n - 1]]]) {
+      const c = this.v(add(end, mul(T[i], i ? rf(1) * 0.6 : -rf(0) * 0.6)), colf ? colf(ts[i]) : null);
+      for (let j = 0; j < sides; j++) { const a = base + i * sides + j, b = base + i * sides + (j + 1) % sides; this.idx.push(a, b, c); }
+    }
+    return base;
+  };
+  // a smooth path through points (Catmull-Rom), k samples per piece
+  function spline(P, k) {
+    const out = [];
+    for (let i = 0; i + 1 < P.length; i++) {
+      const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+      for (let s = 0; s < k; s++) {
+        const t = s / k, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1, 2].map(c => 0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
+      }
+    }
+    out.push(P[P.length - 1]);
+    return out;
+  }
+  // colours (sRGB 0..1)
+  const C = {
+    carbon: [0.035, 0.038, 0.045], blue: [0.03, 0.36, 0.92], rim: [0.02, 0.02, 0.025], neo: [0.05, 0.052, 0.058],
+    jacket: [0.045, 0.045, 0.05], vest: [0.80, 0.82, 0.84], white: [0.95, 0.95, 0.93], red: [0.86, 0.12, 0.12], bibBlue: [0.10, 0.27, 0.78],
+    ink: [0.03, 0.03, 0.035], skin: [0.85, 0.62, 0.49], skinD: [0.72, 0.48, 0.37], lip: [0.66, 0.38, 0.33], eye: [0.06, 0.05, 0.05], brow: [0.20, 0.14, 0.10],
+    helmet: [0.94, 0.94, 0.91], vent: [0.06, 0.06, 0.07], strap: [0.04, 0.04, 0.045], paddle: [0.025, 0.025, 0.03], tip: [0.80, 0.62, 0.18],
+  };
+
+  // ---------- the hull ----------
+  const HALF = 1.75;
+  function hw(x) {                                       // half-width (the game's K1 outline: 0.30 at x = -0.06)
+    const m = -0.06, a = x >= m ? (x - m) / (HALF - m) : (m - x) / (HALF + m), k = x >= m ? 1.85 : 1.6;
+    return 0.30 * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, a), k)), 0.82);
+  }
+  function prof(x) {                                     // gunwale, ridge (deck top), keel depth at station x
+    const a = Math.min(1, Math.abs(x) / HALF);
+    const zs = 0.035 + 0.045 * (1 - a * a), zd = zs + 0.02 + 0.115 * Math.pow(Math.max(0, 1 - Math.pow(a, 1.45)), 1.15);
+    return { zs, zd, keel: 0.115 * Math.pow(Math.max(0, 1 - Math.pow(a, 2.2)), 0.9) };
+  }
+  // the section from the keel to the ridge: [share of the half-width, height]
+  const SEC = (zs, zd, K) => [[0, -K], [0.35, -0.95 * K], [0.65, -0.78 * K], [0.85, -0.5 * K], [0.95, -0.2 * K], [0.985, 0], [1, zs * 0.55], [1, zs],
+    [0.86, zs + 0.28 * (zd - zs)], [0.66, zs + 0.56 * (zd - zs)], [0.42, zs + 0.8 * (zd - zs)], [0.2, zs + 0.95 * (zd - zs)], [0.06, zd - 0.002], [0, zd]];
+  function deckY(x, z) {                                 // the deck's height at (x, z)
+    const { zs, zd } = prof(x), w = Math.max(1e-3, hw(x)), f = Math.min(1, Math.abs(z) / w);
+    return zs + (zd - zs) * (1 - Math.pow(f, 1.6));
+  }
+  function hull(M, T) {
+    const N = 80, xs = [];
+    for (let i = 0; i <= N; i++) xs.push(-HALF * Math.cos(Math.PI * i / N));
+    for (const side of [-1, 1]) {                         // right (z < 0), left: each its own strip, so the ridge stays sharp
+      const rows = xs.map(x => { const { zs, zd, keel } = prof(x), w = hw(x); return SEC(zs, zd, keel).map(([f, y]) => T([x, y, side * f * w])); });
+      M.grid(rows, false, (i, j) => {
+        const x = xs[i];
+        // the paint (Denis's boats): a blue sweep along the upper side from the bow back to the cockpit, the bow tip all blue
+        // the sweep runs along the side (waterline to the deck's edge), wider toward the bow; the tip's last 40 cm all blue
+        const reach = x > 0.75 ? 8 : 7, band = j >= 5 && j <= reach ? sm(-0.25, 0.7, x) : 0, tip = sm(1.25, 1.45, x) * (j >= 5 ? 1 : 0);
+        return mixc(C.carbon, C.blue, Math.max(band, tip));
+      });
+    }
+  }
+  // the cockpit: the rim (a glossy black lip) and the spray deck with its tunnel up round the waist
+  const CK = { x: -0.03, a: 0.42, b: 0.215 };
+  function cockpit(Mr, Mn, T, waist) {
+    const n = 48, path = [];
+    for (let i = 0; i <= n; i++) { const t = i / n * 2 * Math.PI, x = CK.x + CK.a * Math.cos(t), z = CK.b * Math.sin(t); path.push(T([x, deckY(x, z) + 0.012, z])); }
+    Mr.tube(path, () => 0.017, 8);
+    // the spray deck: from just inside the rim in toward the waist (a slight sag), then the tunnel up the trunk
+    const NW = waist[0].length, rim = [];
+    for (let i = 0; i < NW; i++) { const t = i / NW * 2 * Math.PI, x = CK.x + CK.a * 0.965 * Math.cos(t), z = CK.b * 0.965 * Math.sin(t); rim.push(T([x, deckY(CK.x + CK.a * Math.cos(t), CK.b * Math.sin(t)) + 0.026, z])); }
+    const rings = [rim];
+    for (const k of [0.25, 0.5, 0.75]) rings.push(rim.map((p, i) => { const q = lerp(p, waist[0][i], k); q[1] -= 0.012 * Math.sin(k * Math.PI); return q; }));
+    for (const w of waist) rings.push(w);
+    Mn.grid(rings, true);
+    // the release loop at the front
+    const f = T([CK.x + CK.a + 0.02, deckY(CK.x + CK.a, 0) + 0.03, 0]);
+    Mn.tube(spline([add(f, [-0.02, 0, 0.035]), add(f, [0.04, 0.01, 0.03]), add(f, [0.06, 0.012, 0]), add(f, [0.04, 0.01, -0.03]), add(f, [-0.02, 0, -0.035])], 4), () => 0.009, 6, () => C.neo);
+  }
+
+  // ---------- the paddler ----------
+  // the trunk: sections up the spine [s from the hip pivot, half-width, half-depth]
+  const TRUNK = [[0.08, 0.145, 0.105], [0.16, 0.150, 0.110], [0.26, 0.160, 0.120], [0.36, 0.176, 0.126], [0.44, 0.190, 0.120], [0.50, 0.197, 0.108], [0.545, 0.172, 0.092], [0.575, 0.11, 0.072], [0.59, 0.07, 0.06]];
+  const trunkAt = s => {
+    for (let i = 0; i + 1 < TRUNK.length; i++) { const a = TRUNK[i], b = TRUNK[i + 1]; if (s <= b[0] || i + 2 === TRUNK.length) { const t = clamp((s - a[0]) / (b[0] - a[0]), 0, 1); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; } }
+  };
+  const SQ = 2.5;                                        // a squarish torso section (superellipse)
+  const sqc = (c, e) => Math.sign(c) * Math.pow(Math.abs(c), 2 / e);
+  function paddler(Mb, Ms, Mh, Mp, pose, T) {
+    // the spine: from the hip pivot (in the seat), leaning forward / back, tilting against the boat's edge, twisting
+    const hip = T([-0.10, 0.05, 0]);
+    const edge = pose.edge || 0, lean = (pose.lean || 0) - 0.9 * (pose.back || 0), tw = pose.twist || 0;
+    let a = [0, 1, 0]; a = rot(a, [0, 0, 1], -lean); a = rot(a, [1, 0, 0], edge * 0.35);
+    let l = rot([0, 0, 1], a, tw); l = norm(sub(l, mul(a, dot(l, a))));
+    const f = cross(a, l);                                // forward, out of the chest
+    const P = (s, th, off) => { const [w, d] = trunkAt(s); return madd(hip, 1, a, s, l, sqc(Math.cos(th), SQ) * (w + off), f, sqc(Math.sin(th), SQ) * (d + off)); };
+    const NR = 40, ang = j => j / NR * 2 * Math.PI;
+    const ring = (s, off) => { const r = []; for (let j = 0; j < NR; j++) r.push(P(s, ang(j), off)); return r; };
+    // the jacket (black), from inside the spray deck's tunnel to the neck
+    const ss = []; for (let s = 0.08; s <= 0.591; s += 0.0255) ss.push(Math.min(0.59, s));
+    Mb.grid(ss.map(s => ring(s, 0)), true, () => C.jacket);
+    // the vest over it (light grey, below the arms) and its shoulder straps
+    const vs = [0.225, 0.27, 0.32, 0.37, 0.42, 0.46, 0.49];
+    Mb.grid(vs.map(s => ring(s, 0.026)), true, () => C.vest);
+    for (const sd of [-1, 1]) {
+      const rows = [];
+      for (const s of [0.47, 0.50, 0.53, 0.555, 0.565]) { const row = []; for (let k = -3; k <= 3; k++) { const q = Math.PI / 2 + sd * (0.62 + k * 0.035); row.push(P(s, q, 0.02)); } rows.push(row); }
+      const rows2 = [];
+      for (const s of [0.565, 0.555, 0.53, 0.50, 0.47]) { const row = []; for (let k = -3; k <= 3; k++) { const q = -Math.PI / 2 - sd * (0.62 + k * 0.035); row.push(P(s, q, 0.02)); } rows2.push(row); }
+      Mb.grid(rows.concat(rows2), false, () => C.vest);
+    }
+    // the start bib: front and back panels (red top, white, blue bottom) and its shoulder bands; the number on both
+    const bibRow = (s, q0, q1, off) => { const r = []; for (let k = 0; k <= 16; k++) r.push(P(s, q0 + (q1 - q0) * k / 16, off)); return r; };
+    const bs = [0.25, 0.27, 0.30, 0.34, 0.38, 0.42, 0.45, 0.48, 0.505];
+    const bibCol = s => (s < 0.285 ? C.bibBlue : s > 0.445 ? C.red : C.white);
+    for (const [q0, q1] of [[Math.PI / 2 - 1.02, Math.PI / 2 + 1.02], [-Math.PI / 2 - 1.02, -Math.PI / 2 + 1.02]]) Mb.grid(bs.map(s => bibRow(s, q0, q1, 0.032)), false, i => bibCol(bs[i]));
+    // the number: bold 7-segment digits pressed onto the panels (front reads from the front, back from behind)
+    const SEG = { a: [0, 2, 1, 2], b: [1, 1, 1, 2], c: [1, 0, 1, 1], d: [0, 0, 1, 0], e: [0, 0, 0, 1], f: [0, 1, 0, 2], g: [0, 1, 1, 1] };
+    const DIG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+    const num = String(pose.num === undefined ? '12' : pose.num).replace(/[^0-9]/g, '').slice(0, 3) || '0';
+    for (const qc of [Math.PI / 2, -Math.PI / 2]) {
+      const dw = 0.058, dh = 0.12, gap = 0.022, W = num.length * dw + (num.length - 1) * gap, R = 0.19, s0 = 0.31, th = 0.18;
+      [...num].forEach((ch, k) => {
+        const x0 = -W / 2 + k * (dw + gap);
+        for (const sg of DIG[ch]) {
+          const [x1, y1, x2, y2] = SEG[sg], horiz = y1 === y2, tw2 = th * dw;
+          const ax = x0 + x1 * dw - (horiz ? 0 : tw2 / 2), bx = x0 + x2 * dw + (horiz ? 0 : tw2 / 2), ay = y1 * dh / 2 - (horiz ? tw2 / 2 : 0), by = y2 * dh / 2 + (horiz ? tw2 / 2 : 0);
+          const corner = (x, y) => P(s0 + y, qc + x / R, 0.036);   // reads left to right from the front and from behind
+          const rows = [[corner(ax, ay), corner(bx, ay)], [corner(ax, by), corner(bx, by)]];
+          Mb.grid(rows, false, () => C.ink);
+        }
+      });
+    }
+    // the tunnel of the spray deck round the waist (the cockpit's spray deck joins its first ring): its angle t runs from the
+    // bow (x) to the left (z) like the cockpit's, the trunk's th from the left (l) to the chest (f): th = pi/2 - t
+    const waistRings = [];
+    for (const [s, off] of [[0.15, 0.055], [0.18, 0.03], [0.215, 0.02], [0.245, 0.018]]) {
+      const r = []; for (let i = 0; i < 48; i++) r.push(P(s, Math.PI / 2 - i / 48 * 2 * Math.PI, off)); waistRings.push(r);
+    }
+    // the neck (the jacket's collar, then skin) and the head
+    const top = add(hip, mul(a, 0.59));
+    // the head: it turns (pose.head + against the twist) and keeps level when the trunk leans
+    let hu = norm(add(a, mul([0, 1, 0], 1.2))); const hyaw = (pose.head || 0) - 0.5 * tw;
+    let hf = norm(sub(f, mul(hu, dot(f, hu)))); hf = rot(hf, hu, hyaw); hf = norm(add(hf, mul(hu, 0.06 + 0.25 * (pose.back || 0))));
+    hu = norm(sub(hu, mul(hf, dot(hu, hf)))); const hl = cross(hu, hf);
+    const Hc = madd(top, 1, a, 0.17, hf, 0.025);
+    Mb.tube([madd(top, 1, a, -0.02), madd(top, 1, a, 0.05)], t => 0.072 - 0.006 * t, 16, () => C.jacket, false);
+    Ms.tube([madd(top, 1, a, 0.03), madd(Hc, 1, hu, -0.06, hf, -0.01)], () => 0.052, 14, null, false);
+    // the skull and face (mostly under the helmet): jaw, nose, eyes, brows, mouth, ears
+    Ms.ellipsoid(Hc, [hf, hl, hu], [0.095, 0.078, 0.108], 24, 14);
+    Ms.ellipsoid(madd(Hc, 1, hf, 0.055, hu, -0.07), [hf, hl, hu], [0.05, 0.055, 0.04], 16, 8);
+    Ms.ellipsoid(madd(Hc, 1, hf, 0.098, hu, -0.012), [hf, hl, hu], [0.022, 0.014, 0.03], 10, 6, () => C.skinD);
+    for (const sd of [-1, 1]) {
+      Mh.ellipsoid(madd(Hc, 1, hf, 0.084, hu, 0.012, hl, sd * 0.032), [hf, hl, hu], [0.008, 0.012, 0.007], 8, 5, () => C.eye);
+      Mh.ellipsoid(madd(Hc, 1, hf, 0.087, hu, 0.032, hl, sd * 0.034), [hf, hl, hu], [0.006, 0.019, 0.004], 8, 4, () => C.brow);
+      Ms.ellipsoid(madd(Hc, 1, hl, sd * 0.08, hu, -0.005), [hf, hl, hu], [0.02, 0.012, 0.03], 8, 5, () => C.skinD);
+    }
+    Mh.ellipsoid(madd(Hc, 1, hf, 0.087, hu, -0.05), [hf, hl, hu], [0.006, 0.022, 0.005], 8, 4, () => C.lip);
+    // the helmet: a shell over the skull, open over the face, down over the ears, low at the back; vent slots; a small peak;
+    // its rim; the chin strap
+    const HC = madd(Hc, 1, hu, 0.035, hf, -0.008), HR = [0.142, 0.123, 0.126];
+    const thMax = ph => 1.27 + 0.64 * (0.5 - 0.5 * Math.cos(ph));
+    const hp = (t, ph, k) => { const th = t * thMax(ph); return madd(HC, 1, hf, Math.sin(th) * Math.cos(ph) * HR[0] * k, hl, Math.sin(th) * Math.sin(ph) * HR[1] * k, hu, Math.cos(th) * HR[2] * k); };
+    const HU = 96, HV = 30, hrows = [];
+    for (let i = 0; i <= HV; i++) { const row = []; for (let j = 0; j < HU; j++) row.push(hp(i / HV, j / HU * 2 * Math.PI, 1)); hrows.push(row); }
+    const vent = (i, j) => {
+      const ph = j / HU * 2 * Math.PI, th = i / HV * thMax(ph), lat = Math.sin(th) * Math.sin(ph), fb = Math.sin(th) * Math.cos(ph), up = Math.cos(th);
+      const crown = up > 0.45 && fb > -0.62 && fb < 0.5 && [-0.52, -0.2, 0.2, 0.52].some(c => Math.abs(lat - c) < 0.05);
+      const back = fb < -0.78 && up > 0.05 && up < 0.42 && [-0.3, 0, 0.3].some(c => Math.abs(lat - c) < 0.045);
+      return crown || back;
+    };
+    Mh.grid(hrows, true, (i, j) => (vent(i, j) ? C.vent : C.helmet));
+    // the shell's thickness at its edge
+    const rimP = []; for (let j = 0; j <= HU; j++) rimP.push(hp(1, j / HU * 2 * Math.PI, 1.0));
+    Mh.tube(rimP, () => 0.007, 6, () => C.helmet);
+    // the peak over the eyes
+    const pk = []; for (let i = 0; i <= 3; i++) { const row = []; for (let j = -8; j <= 8; j++) { const ph = j / 8 * 0.95, b = hp(1, ph, 1.0); row.push(add(b, add(mul(hf, 0.012 * i * Math.cos(ph)), mul(hu, -0.004 * i)))); } pk.push(row); }
+    Mh.grid(pk, false, () => C.helmet);
+    // the chin strap: from below the ears down under the chin
+    const chin = madd(Hc, 1, hf, 0.045, hu, -0.105);
+    for (const sd of [-1, 1]) Mh.tube(spline([hp(1, sd * 1.75, 1.0), madd(Hc, 1, hl, sd * 0.075, hu, -0.06, hf, 0.01), madd(Hc, 1, hl, sd * 0.05, hu, -0.10, hf, 0.035), chin], 4), () => 0.0055, 6, () => C.strap);
+    return { hip, a, l, f, top, waist: waistRings, P };
+  }
+
+  // ---------- the paddle and the arms ----------
+  const PAD = { len: 2.0, blade: 0.46, width: 0.205, grip: 0.68, feather: 45 * Math.PI / 180 };
+  // the stroke: keyframes of a forward stroke on one side (sd = -1 right, +1 left): the blade in the water (B) and where the
+  // top hand pushes (T); between strokes the paddle swings across
+  const KEY = [[0.00, [0.86, -0.05, 0.50], [0.36, 0.92, 0.00]], [0.30, [0.30, -0.12, 0.52], [0.34, 0.86, -0.08]], [0.58, [-0.30, -0.02, 0.56], [0.26, 0.72, -0.16]]];
+  function paddlePose(phase) {
+    const p = ((phase % 1) + 1) % 1, sd = p < 0.5 ? -1 : 1, q = (p % 0.5) / 0.5;
+    const key = (k, s) => { const B = [k[1][0], k[1][1], s * k[1][2]], Tp = [k[2][0], k[2][1], s * k[2][2]]; return { B, T: Tp }; };
+    const at = (s, qq) => {
+      let i = 0; while (i + 1 < KEY.length && qq > KEY[i + 1][0]) i++;
+      if (i + 1 >= KEY.length) return key(KEY[KEY.length - 1], s);
+      const t = (qq - KEY[i][0]) / (KEY[i + 1][0] - KEY[i][0]), A = key(KEY[i], s), B2 = key(KEY[i + 1], s);
+      return { B: lerp(A.B, B2.B, t), T: lerp(A.T, B2.T, t) };
+    };
+    // a pose as the shaft's middle M, its direction d (from the right blade to the left one) and the right blade's face n
+    const frame = (s, qq) => {
+      const { B, T: Tp } = at(s, qq), up = norm(sub(Tp, B)), d = s < 0 ? up : mul(up, -1);
+      const bladeC = B, M = add(bladeC, mul(up, (PAD.len - PAD.blade) / 2));
+      // the blade in the water faces the stern (its power face): n ~ -x across the shaft
+      const out = s < 0 ? mul(d, -1) : d;                  // from the shaft to that blade's tip
+      let n = norm(sub([-1, 0, 0], mul(out, dot([-1, 0, 0], out))));
+      if (s > 0) n = rot(n, d, -PAD.feather);              // the right blade, 45 deg off the left one
+      return { M, d, n };
+    };
+    let fr;
+    if (q <= 0.58) fr = frame(sd, q);
+    else {                                                // the swing across to the other side
+      const t = sm(0.58, 1, q), A = frame(sd, 0.58), B2 = frame(-sd, 0);
+      const M = lerp(A.M, B2.M, t), d = norm(lerp(A.d, B2.d, t));
+      M[1] += Math.sin(t * Math.PI) * 0.12;
+      const n = norm(lerp(A.n, B2.n, t));
+      fr = { M, d, n: norm(sub(n, mul(d, dot(n, d)))) };
+    }
+    return { ...fr, sd, q };
+  }
+  function paddle(Mp, pp, T) {
+    const { M, d } = pp, h = (PAD.len - PAD.blade) / 2;
+    const R = sub(M, mul(d, h)), L = add(M, mul(d, h));  // the blade centres
+    const nR = pp.n, nL = rot(nR, d, PAD.feather);
+    // the shaft (a little thicker at the grips), into the blades' throats
+    Mp.tube([sub(M, mul(d, h - 0.1)), add(M, mul(d, h - 0.1))], t => (Math.abs(t - 0.5) > 0.12 && Math.abs(t - 0.5) < 0.32 ? 0.0165 : 0.0145), 12, null, true);
+    for (const [Cc, out, n] of [[R, mul(d, -1), nR], [L, d, nL]]) {
+      const w = norm(cross(n, out)), rows = [];
+      // an asymmetric spoon: [along 0 (throat) .. 1 (tip), half-width], the power face hollow
+      const pr = [[0, 0.016], [0.08, 0.04], [0.2, 0.07], [0.38, 0.092], [0.58, 0.101], [0.76, 0.099], [0.88, 0.088], [0.96, 0.064], [1.0, 0.02]];
+      for (const [u, hwid] of pr) {
+        const row = [];
+        for (let k = -6; k <= 6; k++) {
+          const v = k / 6, asym = v > 0 ? 1.0 : 0.9, off = 0.016 * (1 - v * v) * (0.2 + 0.8 * Math.min(1, u * 1.6));
+          row.push(madd(Cc, 1, out, u * PAD.blade - PAD.blade / 2, w, v * hwid * asym, n, -off));
+        }
+        rows.push(row);
+      }
+      Mp.grid(rows, false, (i, j) => (i === pr.length - 1 || ((j === 0 || j === 12) && i > 5) ? C.tip : C.paddle));
+      // the spine on the back of the blade
+      Mp.tube([madd(Cc, 1, out, -PAD.blade / 2), madd(Cc, 1, out, PAD.blade * 0.25, n, 0.002)], t => 0.012 * (1 - t) + 0.003, 8, () => C.paddle);
+    }
+    return { R, L, grips: [add(M, mul(d, -PAD.grip / 2)), add(M, mul(d, PAD.grip / 2))] };
+  }
+  // an arm: shoulder -> elbow (2-bone IK, 30 + 34 cm to the grip) -> the fist round the shaft; bare from mid upper arm
+  function arm(Mb, Ms, Sh, G, side, body, d) {
+    const L1 = 0.30, L2 = 0.34;
+    const v = sub(G, Sh), dl = Math.min(len(v), L1 + L2 - 1e-3), u = norm(v);
+    const Gc = add(Sh, mul(u, dl));
+    // the elbow goes out to the side and down, a little back
+    let pole = madd(body.l, side * 1.0, [0, 1, 0], -0.8, body.f, -0.3); pole = norm(sub(pole, mul(u, dot(pole, u))));
+    const x = (L1 * L1 - L2 * L2 + dl * dl) / (2 * dl), hgt = Math.sqrt(Math.max(0, L1 * L1 - x * x));
+    const E = madd(Sh, 1, u, x, pole, hgt), W = add(E, mul(norm(sub(Gc, E)), 0.27));
+    // the shoulder cap (the jacket's sleeve)
+    Mb.ellipsoid(Sh, [body.l, body.f, body.a], [0.068, 0.066, 0.066], 18, 10);
+    // the sleeve: from the shoulder to the middle of the upper arm, then the bare arm
+    const mid = lerp(Sh, E, 0.48);
+    Mb.tube([Sh, lerp(Sh, E, 0.3), mid], t => 0.058 - 0.004 * t, 16, null, false);
+    Ms.tube(spline([lerp(Sh, E, 0.4), lerp(Sh, E, 0.75), E, lerp(E, W, 0.35), lerp(E, W, 0.8), W], 4),
+      t => { const ft = t; return ft < 0.38 ? 0.049 - 0.01 * ft / 0.38 + 0.004 * Math.sin(ft / 0.38 * Math.PI) : ft < 0.62 ? 0.04 + 0.008 * Math.sin((ft - 0.38) / 0.24 * Math.PI) : 0.044 - 0.014 * (ft - 0.62) / 0.38; }, 14, null, true);
+    // the fist round the shaft: the back of the hand, the curled fingers, the thumb over the shaft
+    const sa = d, across = norm(sub(sub(W, G), mul(sa, dot(sub(W, G), sa)))), third = cross(sa, across);
+    Ms.ellipsoid(madd(G, 1, across, 0.022), [sa, across, third], [0.048, 0.034, 0.04], 14, 8);
+    Ms.ellipsoid(madd(G, 1, across, -0.018, third, 0.004), [sa, across, third], [0.044, 0.022, 0.034], 12, 6, () => C.skinD);
+    Ms.ellipsoid(madd(G, 1, sa, side * 0.035, third, -0.026, across, 0.006), [sa, across, third], [0.03, 0.016, 0.014], 10, 6);
+    return E;
+  }
+
+  // ---------- the whole model ----------
+  function buildKayak(pose) {
+    pose = pose || {};
+    const mat = (col, rough, spec) => ({ col, rough, spec });
+    const parts = {
+      hull: new Mesh('hull', mat(C.carbon, 0.22, 0.65)), rim: new Mesh('rim', mat(C.rim, 0.25, 0.6)), spray: new Mesh('spraydeck', mat(C.neo, 0.7, 0.18)),
+      body: new Mesh('body', mat(C.jacket, 0.62, 0.15)), skin: new Mesh('skin', mat(C.skin, 0.55, 0.22)), helmet: new Mesh('helmet', mat(C.helmet, 0.32, 0.45)),
+      paddle: new Mesh('paddle', mat(C.paddle, 0.28, 0.6)),
+    };
+    // the boat on its edge (+ right side down) about the waterline, the stern sunk a little when lying back
+    const e = pose.edge || 0, pch = -0.05 * (pose.back || 0);
+    const T = p => { let q = rot(p, [1, 0, 0], -e); q = rot(q, [0, 0, 1], pch); return q; };
+    hull(parts.hull, T);
+    // the stroke: the trunk twists toward the side of the stroke at the catch, unwinds through it
+    const pp = paddlePose(pose.phase === undefined ? 0.15 : pose.phase);
+    const twist = (pp.q <= 0.58 ? (0.38 - 0.62 * pp.q) : (0.02 - 0.4 * sm(0.58, 1, pp.q))) * (pp.sd < 0 ? 1 : -1);
+    const body = paddler(parts.body, parts.skin, parts.helmet, parts.paddle, Object.assign({}, pose, { twist: twist + (pose.twist || 0), lean: (pose.lean || 0) + 0.12 }), T);
+    cockpit(parts.rim, parts.spray, T, body.waist);
+    // the hands go with the shoulders: leaning forward or lying back, the paddle comes along (most of the way)
+    { const hip0 = T([-0.10, 0.05, 0]), topRef = add(hip0, mul(rot([0, 1, 0], [0, 0, 1], -0.12), 0.59)), dlt = sub(body.top, topRef);
+      pp.M = add(pp.M, mul(dlt, 0.8)); }
+    const pg = paddle(parts.paddle, pp, T);
+    const shR = madd(body.top, 1, body.a, -0.075, body.l, -0.185, body.f, -0.01), shL = madd(body.top, 1, body.a, -0.075, body.l, 0.185, body.f, -0.01);
+    arm(parts.body, parts.skin, shR, pg.grips[0], -1, body, pp.d);
+    arm(parts.body, parts.skin, shL, pg.grips[1], 1, body, pp.d);
+    return { parts: Object.values(parts), C, PAD, size: { length: 2 * HALF, width: 2 * hw(-0.06) } };
+  }
+
+  const API = { buildKayak, paddlePose, hw, prof };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KayakModel = API;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('cv'), msg = $('msg');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false }) || cv.getContext('experimental-webgl');
+if (!gl) { msg.textContent = 'нет WebGL в этом браузере'; }
+else {
+const ext32 = gl.getExtension('OES_element_index_uint');
+// ---------- shaders ----------
+const VS = `attribute vec3 aP; attribute vec3 aN; attribute vec3 aC; uniform mat4 uVP; uniform float uMir; varying vec3 vP; varying vec3 vN; varying vec3 vC;
+void main(){ vec3 p = aP; vec3 n = aN; if (uMir > 0.5) { p.y = -p.y; n.y = -n.y; } vP = p; vN = n; vC = aC; gl_Position = uVP * vec4(p, 1.0); }`;
+const FS = `precision highp float; varying vec3 vP; varying vec3 vN; varying vec3 vC;
+uniform vec3 uEye; uniform vec3 uSun; uniform float uRough; uniform float uSpec; uniform float uMir; uniform vec3 uWater;
+vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+void main(){
+  if (uMir > 0.5 && vP.y > 0.0) discard;
+  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; if (uMir > 0.5) N = -N;
+  vec3 V = normalize(uEye - vP), L = normalize(uSun), H = normalize(L + V);
+  vec3 alb = lin(vC);
+  float dl = max(dot(N, L), 0.0);
+  vec3 sky = lin(vec3(0.62, 0.72, 0.80)), gnd = lin(vec3(0.20, 0.22, 0.17));
+  vec3 amb = mix(gnd, sky, N.y * 0.5 + 0.5) * 0.85;
+  float sh = mix(260.0, 10.0, uRough);
+  float sp = pow(max(dot(N, H), 0.0), sh) * uSpec * (sh + 8.0) / 60.0;
+  float fr = pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  vec3 env = mix(gnd, sky, clamp(reflect(-V, N).y * 0.5 + 0.6, 0.0, 1.0)) * (0.04 + 0.96 * fr) * uSpec * (1.0 - uRough * 0.7);
+  vec3 col = alb * (vec3(1.0, 0.96, 0.88) * 2.4 * dl + amb) + vec3(1.0, 0.95, 0.85) * sp * 2.0 * dl + env;
+  // under the water: murky, greener, fading with depth
+  float y = uMir > 0.5 ? -vP.y : vP.y;
+  if (uMir < 0.5 && y < 0.0) { float f = 1.0 - exp(y * 9.0); col = mix(col, lin(uWater) * 0.9, 0.35 + 0.6 * f); }
+  col = aces(col * 0.9);
+  gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+}`;
+const WVS = `attribute vec2 aQ; uniform mat4 uVP; varying vec3 vP; void main(){ vP = vec3(aQ.x, 0.0, aQ.y); gl_Position = uVP * vec4(vP, 1.0); }`;
+const WFS = `precision highp float; varying vec3 vP; uniform vec3 uEye; uniform vec3 uSun; uniform float uT; uniform vec3 uWater; uniform float uEdge;
+vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+float hwid(float x){ float m = -0.06; float a = x >= m ? (x - m) / (1.75 - m) : (m - x) / (1.75 + m); float k = x >= m ? 1.85 : 1.6; return 0.30 * pow(max(0.0, 1.0 - pow(min(1.0, a), k)), 0.82); }
+void main(){
+  vec2 p = vP.xz;
+  // ripples: a few travelling wave trains (the current runs toward -x) and fine chop
+  vec2 g = vec2(0.0);
+  for (int i = 0; i < 5; i++) { float fi = float(i); vec2 d = normalize(vec2(cos(fi * 2.1 + 0.4), sin(fi * 2.1 + 0.4))); float k = 3.0 + fi * 2.7, a = 0.018 / (1.0 + fi * 0.6);
+    g += d * k * a * cos(dot(d, p) * k + uT * (1.6 + fi * 0.45) + fi * 1.3); }
+  float nn = noise(p * 6.0 + vec2(uT * 0.7, 0.0)) - noise(p * 6.0 + vec2(0.0, uT * 0.5));
+  g += vec2(nn, -nn) * 0.06;
+  vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
+  vec3 V = normalize(uEye - vP), L = normalize(uSun), R = reflect(-V, N);
+  float fr = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  vec3 sky = mix(lin(vec3(0.80, 0.84, 0.82)), lin(vec3(0.45, 0.60, 0.74)), clamp(R.y * 1.4, 0.0, 1.0));
+  vec3 body = lin(uWater) * (0.55 + 0.25 * max(dot(N, L), 0.0));
+  // the boat's shadow on the water (toward -sun) and the paddler's
+  vec2 so = -normalize(uSun.xz) * 0.35; float sx = p.x - so.x, sz = p.y - so.y;
+  float hs = hwid(sx); float shd = (abs(sx) < 1.75 && abs(sz) < hs + 0.02) ? 0.55 : 0.0;
+  vec2 ps = p - (-normalize(uSun.xz) * 0.75 + vec2(-0.05, 0.0)); shd = max(shd, 0.45 * smoothstep(0.30, 0.12, length(ps * vec2(0.8, 1.0))));
+  body *= 1.0 - shd * 0.6;
+  vec3 col = mix(body, sky, fr * 0.6);
+  float sp = pow(max(dot(R, L), 0.0), 1800.0) * 2.5; col += vec3(1.0, 0.95, 0.85) * sp;
+  // foam where the hull meets the water, more at the bow; a little wake
+  float hw0 = hwid(p.x), dd = abs(p.y) - hw0;
+  float foam = (abs(p.x) < 1.78) ? smoothstep(0.04, 0.0, dd) * smoothstep(-0.02, 0.0, dd) * 0.7 * smoothstep(0.9, 1.6, p.x) : 0.0;   // only the bow cuts the water
+  foam *= smoothstep(0.3, 0.75, noise(p * 22.0 + uT * 2.0));
+  col = mix(col, lin(vec3(0.88, 0.89, 0.85)), clamp(foam, 0.0, 0.7));
+  // into the distance: the haze of the bank
+  float dist = length(vP - uEye); col = mix(col, lin(vec3(0.72, 0.78, 0.76)), smoothstep(14.0, 38.0, dist) * 0.85);
+  col = aces(col * 0.9);
+  // how much of what is under it (the reflected boat) shows: the reflection, stronger at a glance
+  float a = clamp(1.0 - fr * 1.2 - 0.05, 0.55, 0.95);
+  gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), a);
+}`;
+function sh(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+function prog(v, f, at) { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); at.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; }
+let P, W;
+try { P = prog(VS, FS, ['aP', 'aN', 'aC']); W = prog(WVS, WFS, ['aQ']); } catch (e) { msg.textContent = 'шейдер: ' + e.message; throw e; }
+// ---------- the water: a disc of quads ----------
+const wq = []; { const R = 45, n = 64; for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832, a1 = (i + 1) / n * 6.2832; wq.push(0, 0, Math.cos(a0) * R, Math.sin(a0) * R, Math.cos(a1) * R, Math.sin(a1) * R); } }
+const wbuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, wbuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(wq), gl.STATIC_DRAW);
+// ---------- the model: built by KayakModel, normals smoothed per part ----------
+let parts = [];
+function normals(pos, idx) {
+  const n = new Float32Array(pos.length);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const k of [a, b, c]) { n[k] += nx; n[k + 1] += ny; n[k + 2] += nz; }
+  }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; }
+  return n;
+}
+function upload(model) {
+  for (const p of parts) { gl.deleteBuffer(p.b); gl.deleteBuffer(p.i); }
+  parts = model.parts.map(m => {
+    const pos = new Float32Array(m.pos), nor = normals(m.pos, m.idx), col = new Float32Array(m.col), nv = pos.length / 3;
+    const inter = new Float32Array(nv * 9);
+    for (let i = 0; i < nv; i++) { inter.set(pos.subarray(i * 3, i * 3 + 3), i * 9); inter.set(nor.subarray(i * 3, i * 3 + 3), i * 9 + 3); inter.set(col.subarray(i * 3, i * 3 + 3), i * 9 + 6); }
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, inter, gl.DYNAMIC_DRAW);
+    const big = nv > 65535 && ext32, ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? new Uint32Array(m.idx) : new Uint16Array(m.idx), gl.DYNAMIC_DRAW);
+    return { b, i: ib, n: m.idx.length, big, mat: m.mat };
+  });
+}
+// ---------- camera: orbit round the boat ----------
+const cam = { yaw: -2.55, pitch: 0.42, dist: 5.2, tx: 0, ty: 0.38, tz: 0 };
+const VIEWS = [['сзади, как в игре', -2.75, 0.62, 4.6], ['сбоку', -1.57, 0.18, 4.8], ['спереди', 0.35, 0.22, 4.4], ['сверху', -1.57, 1.45, 5.6], ['гребец крупно', -2.3, 0.28, 2.1]];
+$('views').innerHTML = VIEWS.map((v, i) => `<button data-i="${i}">${v[0]}</button>`).join('');
+let anim = null;
+$('views').addEventListener('click', e => { const i = e.target.dataset && e.target.dataset.i; if (i === undefined) return; const v = VIEWS[+i]; anim = { from: { ...cam }, to: { yaw: v[1], pitch: v[2], dist: v[3], ty: +i === 4 ? 0.62 : 0.38 }, t: 0 }; for (const b of $('views').children) b.classList.toggle('on', b === e.target); });
+function mat4(eye, tgt, fov, asp) {
+  const f = 1 / Math.tan(fov / 2), n = 0.05, fa = 120;
+  const zx = eye[0] - tgt[0], zy = eye[1] - tgt[1], zz = eye[2] - tgt[2], zl = Math.hypot(zx, zy, zz), Z = [zx / zl, zy / zl, zz / zl];
+  let X = [Z[2], 0, -Z[0]]; const xl = Math.hypot(...X) || 1; X = X.map(v => v / xl);
+  const Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]];
+  const view = [X[0], Y[0], Z[0], 0, X[1], Y[1], Z[1], 0, X[2], Y[2], Z[2], 0, -(X[0] * eye[0] + X[1] * eye[1] + X[2] * eye[2]), -(Y[0] * eye[0] + Y[1] * eye[1] + Y[2] * eye[2]), -(Z[0] * eye[0] + Z[1] * eye[1] + Z[2] * eye[2]), 1];
+  const pr = [f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += pr[k * 4 + r] * view[c * 4 + k]; o[c * 4 + r] = s; }
+  return o;
+}
+// pointer: one finger turns, two pinch
+const ptrs = new Map(); let pinch0 = 0, dist0 = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); anim = null; spinOn = false; $('spin').classList.remove('on'); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dist0 = cam.dist; } });
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return; const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) { cam.yaw += (e.clientX - old[0]) * 0.008; cam.pitch = Math.max(-0.05, Math.min(1.5, cam.pitch + (e.clientY - old[1]) * 0.006)); }
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); cam.dist = Math.max(1.2, Math.min(14, dist0 * pinch0 / Math.max(1, d))); }
+});
+for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => ptrs.delete(e.pointerId));
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(1.2, Math.min(14, cam.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+// ---------- pose ----------
+const ui = { ph: [v => v.toFixed(2)], ed: [v => v + '°'], ln: [v => v + '°'], bk: [v => v + '%'], hd: [v => v + '°'] };
+let dirty = true, playing = false, waterOn = true, spinOn = false;
+for (const k of Object.keys(ui)) { const el = $(k); const out = () => { $(k + 'O').textContent = ui[k][0](+el.value); }; el.addEventListener('input', () => { out(); dirty = true; }); out(); }
+$('nm').addEventListener('input', () => { dirty = true; });
+$('play').addEventListener('click', () => { playing = !playing; $('play').classList.toggle('on', playing); $('play').textContent = playing ? '❚❚ стоп' : '▶ грести'; });
+$('water').addEventListener('click', () => { waterOn = !waterOn; $('water').classList.toggle('on', waterOn); });
+$('spin').addEventListener('click', () => { spinOn = !spinOn; $('spin').classList.toggle('on', spinOn); });
+const D2R = Math.PI / 180;
+function pose() { return { phase: +$('ph').value, edge: +$('ed').value * D2R, lean: +$('ln').value * D2R, back: +$('bk').value / 100, head: +$('hd').value * D2R, num: $('nm').value }; }
+let lastBuild = 0;
+function rebuild() { const t0 = performance.now(); upload(KayakModel.buildKayak(pose())); lastBuild = performance.now() - t0; dirty = false; }
+// ---------- frame ----------
+const SUN = [-0.45, 0.78, 0.42];
+const WATER = [0.22, 0.225, 0.155];
+let last = performance.now(), tt = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; tt += dt;
+  const r = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  if (playing) { const el = $('ph'); el.value = ((+el.value + dt * 0.55) % 1).toFixed(3); $('phO').textContent = (+el.value).toFixed(2); dirty = true; }
+  if (spinOn) cam.yaw += dt * 0.35;
+  if (anim) { anim.t = Math.min(1, anim.t + dt * 1.8); const k = anim.t * anim.t * (3 - 2 * anim.t); let dy = anim.to.yaw - anim.from.yaw; dy -= Math.round(dy / 6.2832) * 6.2832; cam.yaw = anim.from.yaw + dy * k; cam.pitch = anim.from.pitch + (anim.to.pitch - anim.from.pitch) * k; cam.dist = anim.from.dist + (anim.to.dist - anim.from.dist) * k; cam.ty = anim.from.ty + (anim.to.ty - anim.from.ty) * k; if (anim.t >= 1) anim = null; }
+  if (dirty) rebuild();
+  const eye = [cam.tx + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist, cam.ty + Math.sin(cam.pitch) * cam.dist, cam.tz + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist];
+  const VP = mat4(eye, [cam.tx, cam.ty, cam.tz], 40 * D2R, w / h);
+  gl.viewport(0, 0, w, h); gl.clearColor(0.62, 0.70, 0.74, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  // the sky behind: a soft horizon band drawn by clearing in two colours is enough here (the water fades into it)
+  const drawModel = mir => {
+    gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, VP); gl.uniform3fv(P.u.uEye, eye); gl.uniform3fv(P.u.uSun, SUN); gl.uniform1f(P.u.uMir, mir ? 1 : 0); gl.uniform3fv(P.u.uWater, WATER);
+    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2);
+    for (const p of parts) {
+      gl.uniform1f(P.u.uRough, p.mat.rough); gl.uniform1f(P.u.uSpec, p.mat.spec);
+      gl.bindBuffer(gl.ARRAY_BUFFER, p.b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 36, 24);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, p.i); gl.drawElements(gl.TRIANGLES, p.n, p.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+    }
+    gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2);
+  };
+  if (waterOn && eye[1] > 0) drawModel(true);
+  drawModel(false);
+  if (waterOn) {
+    gl.useProgram(W.p); gl.uniformMatrix4fv(W.u.uVP, false, VP); gl.uniform3fv(W.u.uEye, eye); gl.uniform3fv(W.u.uSun, SUN); gl.uniform1f(W.u.uT, tt); gl.uniform3fv(W.u.uWater, WATER);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.bindBuffer(gl.ARRAY_BUFFER, wbuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, wq.length / 2);
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+  requestAnimationFrame(frame);
+}
+try { rebuild(); msg.remove(); window.__viewer = { cam, rebuild, get build() { return lastBuild; } }; requestAnimationFrame(frame); }
+catch (e) { msg.textContent = 'модель: ' + e.message; throw e; }
+}
+}
+</script>
+</body>
+</html>
