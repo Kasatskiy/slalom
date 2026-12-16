@@ -3762,7 +3762,9 @@ SIM.VELMAP = {
       // held blades: stern rudder (blade trailing upright behind the hip) or low brace (flat blade on the water, body over it)
       const s = c.side, rud = !!c.rudder;
       const B = rud ? [c.bu, c.bv * s, -0.13] : [c.bu, c.bv * s, 0.03];
-      const T = rud ? [0.20 + 0.04 * (c.steer || 0), -0.18 * s, 0.50] : [0.28, -0.26 * s, 0.30];
+      // v22 (Denis): on a stern rudder the far hand is in front of the body (over the stroke's side), the shaft nearly along
+      // the boat — it no longer crosses the trunk
+      const T = rud ? [0.30 + 0.04 * (c.steer || 0), 0.10 * s, 0.44] : [0.28, -0.26 * s, 0.30];
       const a = v3.norm(v3.sub(T, B)), U = v3.add(B, v3.mul(a, 1.54));
       let wv = v3.cross(a, rud ? [0.25 * (c.steer || 0), s, 0] : [0, 0, 1]); if (v3.len(wv) < 1e-3) wv = [1, 0, 0]; wv = v3.norm(wv);
       const wvU = rotAround(wv, a, 0.785 * s);
@@ -3785,7 +3787,7 @@ SIM.VELMAP = {
         // the stroke out of a candle is a vertical one, the top hand high above the head (it pushes the boat out of the gate)
         const kv = Math.max(b.jumpA || 0, b.popT > 0 ? 1 : 0);
         const aF = v3.norm([0.36 + 0.10 * u - u, -v * s * (1 - 0.4 * kv), 1.05 + 0.9 * kv]);
-        const T = stern ? [0.08, -0.32 * s, 0.50] : [0.32, -0.16 * s, 0.52];
+        const T = stern ? [0.30, 0.08 * s, 0.46] : [0.32, -0.16 * s, 0.52];   // v22: the stern sweep's top hand in front of the body too
         const aS = v3.norm(v3.sub(T, B));                                // sweeps: a low shaft to the front of the body
         a = v3.norm(v3.add(v3.mul(aF, 1 - kS), v3.mul(aS, kS)));
       }
@@ -4839,8 +4841,18 @@ void main(){
 precision highp float;
 uniform vec2 uRes; uniform vec4 uCam; uniform vec4 uRot; uniform vec4 uBankY; uniform vec2 uView; uniform vec4 uGrid; uniform vec4 uGTex; uniform float uTime; uniform float uFoamOn; uniform float uStyle;
 uniform sampler2D uFlow; uniform sampler2D uAux; uniform sampler2D uHgt; uniform sampler2D uNoise; uniform sampler2D uBank; uniform sampler2D uFoam; uniform sampler2D uCells;
-uniform vec4 uFWin; uniform vec4 uVort[16];
+uniform vec4 uFWin; uniform vec4 uVort[16]; uniform vec2 uLift;
 float dec16(float a, float b){ return floor(a * 255.0 + 0.5) * 256.0 + floor(b * 255.0 + 0.5); }
+// v22: a hole's foam pile stands up off the water (Denis: «бочки объёмными, как на фото»): up to ~40 cm of churning white
+// water over the roller, lumpy, slowly boiling
+const float PMAX = 0.46;
+float pileAt(vec2 p){
+  vec2 g = vec2((p.x - uGrid.x) * uGrid.z, (p.y - uGrid.y) * uGrid.w);
+  float hole = texture2D(uAux, g).b;
+  float n = texture2D(uNoise, p * 0.31 + vec2(0.0, uTime * 0.05)).r, n2 = texture2D(uNoise, p * 0.93 + vec2(uTime * 0.07, 0.0)).a;
+  float n3 = texture2D(uNoise, p * 1.9 + vec2(-uTime * 0.11, uTime * 0.09)).b;          // bubbly lumps ~half a metre
+  return 0.42 * smoothstep(0.32, 0.62, hole + (n - 0.5) * 0.35) * (0.55 + 0.45 * n + 0.22 * (n2 - 0.5) + 0.16 * (n3 - 0.5));
+}
 float thrLace(float d){ return 1.0 - d * 0.62; }
 const float SLOPE = 2.4;                                  // the stone slope of the canal, metres in plan
 // rip-rap: rounded stones (a dome on every cell) lit by the sun, dark joints; u metres up the slope, side -1 left, +1 right
@@ -4898,6 +4910,25 @@ void main(){
     return;
   }
   float dWall = max(0.0, dm);
+  // v22: the pile in the oblique view: this pixel shows the point of the heaped surface whose lifted image lands here — a
+  // short march down the lift from the pile's top finds it, so a pile rises toward the screen's top and hides the water behind
+  float pileH = 0.0, shPile = 0.0; vec2 pileGr = vec2(0.0);
+  if (dot(uLift, uLift) > 1e-6 && max(max(pileAt(w), pileAt(w - uLift * PMAX * 0.5)), pileAt(w - uLift * PMAX)) > 0.012) {
+    float tp = PMAX, fp = pileAt(w - uLift * PMAX) - PMAX, th = 0.0;
+    for (int i = 1; i <= 14; i++) {
+      float t = PMAX * (1.0 - float(i) / 14.0), f = pileAt(w - uLift * t) - t;
+      if (f >= 0.0) { th = t + (tp - t) * clamp(f / max(f - fp, 1e-4), 0.0, 1.0); break; }
+      tp = t; fp = f;
+    }
+    w -= uLift * th; pileH = pileAt(w);
+    const float e = 0.07;
+    pileGr = vec2(pileAt(w + vec2(e, 0.0)) - pileAt(w - vec2(e, 0.0)), pileAt(w + vec2(0.0, e)) - pileAt(w - vec2(0.0, e))) / (2.0 * e);
+  }
+  if (pileH > 0.0 || dot(uLift, uLift) > 1e-6) {
+    // the pile's shadow, away from the sun (46 deg up): is any of it higher than the sun's ray from here?
+    vec2 sd = normalize(vec2(-0.55, -0.42)); float tE = 1.04;
+    for (int i = 1; i <= 3; i++) { float d = 0.13 * float(i); shPile = max(shPile, smoothstep(0.0, 0.08, pileAt(w + sd * d) - pileH - d * tE)); }
+  }
   vec2 guv = vec2((w.x - uGrid.x) * uGrid.z, (w.y - uGrid.y) * uGrid.w);
   vec4 F = texture2D(uFlow, guv); vec4 A = texture2D(uAux, guv);
   vec2 vel = (F.rg - 0.5) * ${(2 * VMAX).toFixed(1)};
@@ -4907,6 +4938,7 @@ void main(){
   float hx1 = texture2D(uHgt, guv + vec2(uGTex.x, 0.0)).r, hx0 = texture2D(uHgt, guv - vec2(uGTex.x, 0.0)).r;
   float hy1 = texture2D(uHgt, guv + vec2(0.0, uGTex.y)).r, hy0 = texture2D(uHgt, guv - vec2(0.0, uGTex.y)).r;
   vec2 slope = vec2(hx1 - hx0, hy1 - hy0) * (2.0 / (2.0 * uGTex.z));
+  slope += pileGr;                                       // v22: the pile's own faces, lit by the sun and seen from the camera
   vec2 slopeH = slope;                                    // the big shapes only: standing waves, tongues, pillows, drops
   float hH = (texture2D(uHgt, guv).r - 0.5) * 2.0;        // the surface height here (m): a hole's pit is down to -0.8
   float T = uTime;
@@ -5117,6 +5149,7 @@ void main(){
     col *= 1.0 - 0.28 * smoothstep(0.0, 0.5, liveS - live) * (1.0 - hr);
   }
   col = mix(col, foamC, clamp(fm, 0.0, 1.0) * (0.38 + 0.62 * smoothstep(0.12, 0.85, dens)));
+  col *= 1.0 - 0.34 * shPile * (1.0 - 0.3 * clamp(pileH * 4.0, 0.0, 1.0));   // v22: in the pile's shadow
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(lum), col, sat);                         // the style's saturation
   gl_FragColor = vec4(col, 1.0);
@@ -5212,7 +5245,7 @@ void main(){
   function init(grids) {
     gl = GFX.gl; tBank = null; fwin = null; foamFirst = 1;
     if (!gl) return (ok = false);
-    const r = program(VS, FR, ['uRes', 'uCam', 'uRot', 'uBankY', 'uView', 'uGrid', 'uGTex', 'uTime', 'uFoamOn', 'uStyle', 'uFlow', 'uAux', 'uHgt', 'uNoise', 'uBank', 'uFoam', 'uCells', 'uFWin', 'uVort']);
+    const r = program(VS, FR, ['uRes', 'uCam', 'uRot', 'uBankY', 'uView', 'uGrid', 'uGTex', 'uTime', 'uFoamOn', 'uStyle', 'uFlow', 'uAux', 'uHgt', 'uNoise', 'uBank', 'uFoam', 'uCells', 'uFWin', 'uVort', 'uLift']);
     if (!r) return (ok = false);
     [progR, uR] = r;
     const a = program(VS, FA, ['uPrev', 'uFlow', 'uAux', 'uHgt', 'uNoise', 'uGrid', 'uGTex', 'uWinN', 'uWinO', 'uTex', 'uDt', 'uTime', 'uFirst', 'uSplash', 'uVort']);
@@ -5305,6 +5338,7 @@ void main(){
     gl.uniform2f(uR.uRes, W, H);
     gl.uniform4f(uR.uCam, cam.cx, cam.cy, cam.mpp, cam.sq || 1);
     gl.uniform4f(uR.uRot, cam.ca, cam.sa, cam.ax, cam.ay);
+    { const ob = GFX.OBL * (cam.obl || 1) / (cam.sq || 1); gl.uniform2f(uR.uLift, cam.sa * ob, -cam.ca * ob); }   // v22: heights lean up the screen (the piles)
     gl.uniform4f(uR.uBankY, BANK_Y0, BANK_N / (BANK_Y1 - BANK_Y0), BANK_N, 0);
     const vk = Math.min(0.85, 0.34 * Math.tan(cam.tilt || 0.349) / 0.364); gl.uniform2f(uR.uView, -cam.sa * vk, cam.ca * vk);   // a lower camera sees more sky in the water
     gl.uniform4f(uR.uGrid, gridU[0], gridU[1], gridU[2], gridU[3]);
@@ -5608,7 +5642,7 @@ void main(){
     const bd = depth(st.boat.x, st.boat.y), bx = st.boat.x, by = st.boat.y;
     const gd = g => (Math.abs(g.y - by) < 2.2 && Math.abs(g.x - bx) < 3.2 ? 1e9 : depth(g.x, g.y));
     S.GATES.forEach((g, i) => { if (g.y > ya - 6 && g.y < yb + 4 && gd(g) < bd) drawGate(g, i, st); });
-    GFX.drawBoat(ctx, st.boat, st.anim, t, st.training ? 1 : (st.focusK || 0));
+    GFX.drawBoat(ctx, st.boat, st.anim, t, !!st.training);
     S.GATES.forEach((g, i) => { if (g.y > ya - 6 && g.y < yb + 4 && gd(g) >= bd) drawGate(g, i, st); });
     drawParticles(st.drops, true);
     const yBr = (S.BRIDGE[0] + S.BRIDGE[1]) / 2;
@@ -6205,25 +6239,40 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
     parts.push({ name: 'bib', mat: mat([1, 1, 1], 0.72, 0.12), asset: 'bib', tex: 'bib', xf: tf });
     // the arms: two-bone IK; the elbow of the lower arm points out and down, the top arm's points down (the hand in front
     // of the brow, its knuckles to the bow), blended by which hand is the lower one
-    const d0 = norm(sub(L, R)), G = { '-1': R, '1': L };
+    const arms = (R, L) => {
+      const d0 = norm(sub(L, R)), out = { hands: {}, segs: {}, x: {}, y: {} };
+      for (const side of [-1, 1]) {
+        const S0 = tf.at([SHO[0], SHO[1], SHO[2] * side]), g = side < 0 ? R : L;
+        const lowness = side < 0 ? low : 1 - low;
+        const pLow = madd(tf.Z, side * 1.0, [0, 1, 0], -0.75, tf.X, -0.3), pTop = madd([0, 1, 0], -1.0, tf.Z, side * 0.4, tf.X, -0.35);
+        const pole = norm(lerp(pTop, pLow, sm(0.15, 0.85, lowness)));
+        // the hand's frame: x along the shaft toward the paddle's middle, y from the wrist to the grip (the forearm's line), z
+        // the back of the hand; the wrist 7.5 cm from the grip. A few passes settle the wrist against the elbow.
+        const x = mul(d0, -side);
+        let y = orth(sub(g, S0), x), sol = null;
+        for (let it = 0; it < 4; it++) { sol = ik(S0, sub(g, mul(y, 0.075)), 0.30, 0.27, pole); y = orth(sub(g, sol.E), x); }
+        out.hands[side] = add(sol.W, mul(y, 0.075));      // where the hand really is (a straight arm may fall a little short)
+        out.segs[side] = [S0, sol.E, sol.W]; out.x[side] = x; out.y[side] = y;
+      }
+      return out;
+    };
+    let A = arms(R, L);
+    if (ext) {
+      // the game's hands may be out of this paddler's reach: the shaft goes where his hands got to (the hands stay on it)
+      const h0 = A.hands[-1], h1 = A.hands[1], M = lerp(h0, h1, 0.5), dd = norm(sub(h1, h0));
+      R = sub(M, mul(dd, PAD.grip / 2)); L = add(M, mul(dd, PAD.grip / 2));
+      A = arms(R, L);
+      const g0 = A.hands[-1], g1 = A.hands[1], M2 = lerp(g0, g1, 0.5), d2 = norm(sub(g1, g0));
+      PD = { neg: sub(M2, mul(d2, (PAD.len - PAD.blade) / 2)), pos: add(M2, mul(d2, (PAD.len - PAD.blade) / 2)) };
+    }
     for (const side of [-1, 1]) {
-      const S0 = tf.at([SHO[0], SHO[1], SHO[2] * side]), g = G[side];
-      const lowness = side < 0 ? low : 1 - low;
-      const pLow = madd(tf.Z, side * 1.0, [0, 1, 0], -0.75, tf.X, -0.3), pTop = madd([0, 1, 0], -1.0, tf.Z, side * 0.4, tf.X, -0.35);
-      const pole = norm(lerp(pTop, pLow, sm(0.15, 0.85, lowness)));
-      // the hand's frame: x along the shaft toward the paddle's middle, y from the wrist to the grip (the forearm's line), z
-      // the back of the hand; the wrist 7.5 cm from the grip. A few passes settle the wrist against the elbow.
-      const x = mul(d0, -side);
-      let y = orth(sub(g, S0), x), sol = null;
-      for (let it = 0; it < 4; it++) { sol = ik(S0, sub(g, mul(y, 0.075)), 0.30, 0.27, pole); y = orth(sub(g, sol.E), x); }
-      const gr = add(sol.W, mul(y, 0.075));              // where the hand really is (a straight arm may fall a little short)
-      armTube(P.arms, S0, sol.E, sol.W);
+      const [S0, E, W] = A.segs[side], x = A.x[side], y = A.y[side], gr = A.hands[side];
+      armTube(P.arms, S0, E, W);
       // the asset is a left hand (in its right-handed frame); on the right side it is mirrored (a left-handed frame)
       const z = side < 0 ? cross(x, y) : mul(cross(x, y), -1);
       parts.push({ name: side < 0 ? 'hand L' : 'hand R', mat: mat(C.skin, 0.55, 0.22), asset: 'hand', xf: F(gr, x, y, z) });
-      G[side] = gr;
     }
-    R = G['-1']; L = G['1'];
+    R = A.hands[-1]; L = A.hands[1];
     // the paddle: through the hands (the viewer) or where the game has it; the wet blade's power face to the stern, the other
     // one feathered 45 deg (or the game's own blade angles)
     {
@@ -6583,7 +6632,9 @@ void main(){ float a = 0.36 * (1.0 - shadowAt(vW, 0.003)); gl_FragColor = vec4(0
     const drawSet = boat => {
       for (const p of parts) {
         if (p.boat !== boat) continue;
-        gl.uniform1f(PR.u.uRough, p.mat.rough); gl.uniform1f(PR.u.uSpec, p.mat.spec); gl.uniform1f(PR.u.uWrap, p.wrap); gl.uniformMatrix4fv(PR.u.uM, false, p.M); gl.uniform1f(PR.u.uFlip, p.flip ? 1 : 0);
+        // (seen from straight above the flat glossy deck would flash white all over at once: a broader, softer sheen here)
+        const hullK = p.name === 'hull';
+        gl.uniform1f(PR.u.uRough, hullK ? 0.42 : p.mat.rough); gl.uniform1f(PR.u.uSpec, hullK ? 0.32 : p.mat.spec); gl.uniform1f(PR.u.uWrap, p.wrap); gl.uniformMatrix4fv(PR.u.uM, false, p.M); gl.uniform1f(PR.u.uFlip, p.flip ? 1 : 0);
         const tx = p.tex ? TEX[p.tex] : null;
         gl.uniform1f(PR.u.uHasTex, tx ? 1 : 0); gl.uniform1f(PR.u.uTexMode, p.tex === 'carbon' ? 1 : 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx || TEX.spray);
         bindPart(p, true); elems(p);
@@ -7066,10 +7117,9 @@ void main(){ float a = 0.36 * (1.0 - shadowAt(vW, 0.003)); gl_FragColor = vec4(0
         ctx.beginPath(); ctx.arc(vv, -u + 0.1 * Math.cos(ph), r, 0, 6.2832); ctx.fill();
       }
     }
-    // training, and the red-gate moment (mark = how much): the head's point on the water — what crosses the gate line — with
-    // a thread up to the helmet and the ring a pole must not enter
-    // (in the race it shows only right by a pole: where it matters)
-    const mark = (typeof training === 'number' ? training : training ? 1 : 0) * (training === true || training === 1 ? 1 : S.clamp((1.6 - (b.poleNear || 9)) / 0.5, 0, 1));
+    // training: the head's point on the water — what crosses the gate line — with a thread up to the helmet and the ring a pole
+    // must not enter
+    const mark = training === true ? 1 : 0;              // v22 (Denis): only in training — no blue dots and threads in the race's slow-mo
     if (mark > 0.05) {
       const hu = b.headU === undefined ? 0.1 : b.headU, hv = b.headV || 0, hz = (GLB ? GFX.boatGL.lift3 : D3 ? GFX.boat3d.lift3 : lift)(b.headZ !== undefined ? b.headZ : 0.97);
       ctx.globalAlpha = Math.min(1, mark);
@@ -7479,7 +7529,9 @@ const GAME = {};
     const zt = S.clamp(1.05 - (gs - 3) * 0.045, 0.80, 1.05);
     cam.zoomB = cam.zoomB || 1;
     cam.zoomB += (zt - cam.zoomB) * (snap ? 1 : 1 - Math.exp(-dt * 1.2));
-    cam.zoom = cam.zoomB * (G.focus ? G.focus.zoom : 1);   // a red gate close: the camera closes in (focus.js)
+    // v22: the player's «обзор» (G.viewK) sets the normal view; the slow-mo's close-up stays as it is (the setting fades out)
+    const fkv = G.focus ? G.focus.k : 0;
+    cam.zoom = cam.zoomB * ((G.viewK || 1) * (1 - fkv) + fkv) * (G.focus ? G.focus.zoom : 1);   // a red gate close: the camera closes in (focus.js)
     if (window.__zoom) cam.zoom = window.__zoom;
     // the slow-mo's lower camera (core.js): the CSS scale that covers the screen is taken back out of the zoom
     G.setTilt(G.focus ? G.focus.k : 0);
@@ -8120,6 +8172,9 @@ const GAME = {};
   // v17 (Denis): it starts a boat's length from ANY red gate not yet taken (the ones before it may have been missed), ends 2 s
   // of real time after that gate is decided, or as soon as the boat is two lengths away without taking it
   const FOCUS_IN = 3.5, FOCUS_OUT = 7, HOLD_REAL = 2.0;   // m from the gate; s of real time after the gate is decided
+  // v22 (Denis): at a green gate (when «и у зелёных» is on) it starts with the bow ~1 m before the gate (the boat's middle
+  // 2.75 m from it) and lets go right after it is decided
+  const IN_G = 2.75, HOLD_G = 0.35;
   G.focusCfg = { slow: 0.4, zoom: 2.5, greens: false, assist: 0.25 };
   const F = G.focus = { k: 0, on: false, gate: -1, ts: 1, zoom: 1, lx: 0, ly: 0, hold: 0 };
   const wants = g => !!g && (g.type === 'up' || G.focusCfg.greens);
@@ -8132,14 +8187,14 @@ const GAME = {};
       const R = G.race;
       if (F.gate >= 0 && S.GATES[F.gate]) {
         const g = S.GATES[F.gate];
-        if (R.res[F.gate]) { F.hold += dt; want = F.hold < HOLD_REAL; }   // decided: hold on in real time, then let go
-        else { F.hold = 0; want = near(g, FOCUS_OUT); }                    // still to take: hold while the boat is anywhere near
+        if (R.res[F.gate]) { F.hold += dt; want = F.hold < (g.type === 'up' ? HOLD_REAL : HOLD_G); }   // decided: hold on in real time, then let go
+        else { F.hold = 0; want = near(g, g.type === 'up' ? FOCUS_OUT : FOCUS_IN); }   // still to take: hold while the boat is anywhere near (a green: close by)
         if (!want) F.gate = -1;
       }
       // the nearest gate not yet taken that wants the moment, within a boat's length: starts it, or takes over from one decided
       if (F.gate < 0 || R.res[F.gate]) {
         let best = -1, bd = FOCUS_IN;
-        S.GATES.forEach((g, i) => { if (R.res[i] || i === F.gate || !wants(g)) return; const d = Math.hypot(G.boat.x - g.x, G.boat.y - g.y); if (d < bd) { bd = d; best = i; } });
+        S.GATES.forEach((g, i) => { if (R.res[i] || i === F.gate || !wants(g)) return; const d = Math.hypot(G.boat.x - g.x, G.boat.y - g.y) + (g.type === 'up' ? 0 : FOCUS_IN - IN_G); if (d < bd) { bd = d; best = i; } });
         if (best >= 0) { F.gate = best; F.hold = 0; want = true; }
       }
       if (F.gate >= 0) { const gg = S.GATES[F.gate]; F.lx = gg.x; F.ly = gg.y; }
@@ -8173,11 +8228,13 @@ const GAME = {};
       v => ['дрон', 'сочный', 'кино', 'фото'][v] || 'фото', v => { window.__waterStyle = v; }, []],
     ['boat3d', 'картинка', 'лодка', '3D — настоящая модель лодки и гребца (видно сбоку и сзади, как на фото); плоская — старая картинка сверху', 0, 1, 1,
       v => (v ? '3D' : 'плоская'), v => { window.__boat3d = !!v; }, []],
+    ['view', 'картинка', 'обзор', 'сколько видно в обычном режиме (вне слоумо): больше — камера выше, видно больше реки; меньше — ближе к лодке', 60, 200, 100,
+      v => v + '%', v => { G.viewK = 100 / v; }, []],
     ['slow', 'у красных ворот', 'слоумо', 'когда подъезжаешь к красным, время замедляется. 0 — выкл', 0, 75, 60,
       v => (v < 1 ? 'выкл' : (100 / (100 - v)).toFixed(1) + '× медленнее'), v => { G.focusCfg.slow = 1 - v / 100; }, []],
     ['zoom', 'у красных ворот', 'приближение камеры', 'насколько камера наезжает на лодку у красных', 100, 400, 250,
       v => (v < 101 ? 'выкл' : '×' + (v / 100).toFixed(1)), v => { G.focusCfg.zoom = v / 100; }, []],
-    ['greens', 'у красных ворот', 'и у зелёных тоже', 'слоумо и камера ближе у всех ворот, не только у красных', 0, 1, 0,
+    ['greens', 'у красных ворот', 'и у зелёных (прямых) тоже', 'слоумо и камера ближе и у зелёных ворот: включается примерно за метр до них и выключается сразу после', 0, 1, 0,
       v => (v ? 'вкл' : 'выкл'), v => { G.focusCfg.greens = !!v; }, []],
     ['dodge', 'у красных ворот', 'уклон головы от вешек', 'гребец сам уводит голову и плечи от вешки в последний момент — так голова проходит в сантиметрах', 0, 100, 100,
       v => (v < 1 ? 'выкл' : v + '%'), v => { P.DODGE = v / 100; }, ['DODGE']],
