@@ -178,13 +178,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
     const ys = 0.07 + 0.02 * tb * tb + 0.07 * Math.pow(ts, 1.8);
     const keel = tb > 0 ? -0.07 + 0.115 * Math.pow(tb, 2.2) : -0.07 + 0.2 * Math.pow(ts, 1.6);   // rocker, strong at the stern
     const D = Math.max(0.006, ys - keel);
-    let H = 0.12;
-    if (x > 0.42) H = 0.035 + 0.085 * Math.pow(1 - Math.min(1, (x - 0.42) / 1.33), 1.4);   // the front deck down to the bow
-    else if (x < -0.45) H = 0.012 + 0.108 * Math.pow(1 - Math.min(1, (-x - 0.45) / 1.3), 1.5); // the back deck to the blade
+    // the deck almost flat along the whole boat: no hump at the cockpit (its top 15.5 cm over the water there, 13-14 at the ends)
+    let H = 0.085;
+    if (x > 0.42) H = 0.035 + 0.05 * Math.pow(1 - Math.min(1, (x - 0.42) / 1.33), 1.3);
+    else if (x < -0.45) H = 0.012 + 0.073 * Math.pow(1 - Math.min(1, (-x - 0.45) / 1.3), 1.3);
     return { ys, D, H };
   }
-  const knee = (x, z) => 0.028 * Math.exp(-Math.pow((x - 0.53) / 0.13, 2) - Math.pow((Math.abs(z) - 0.1) / 0.065, 2));
-  function deckY(x, z) { const { ys, H } = prof(x), w = Math.max(1e-3, hw(x)), f = Math.min(1, Math.abs(z) / w); return ys + H * (1 - Math.pow(f, 1.7)) + knee(x, z) * (1 - f * f); }
+  const deckF = f => 1 - Math.pow(f, 2.4);               // flat across the middle, curving down only near the edge
+  const botY = (x, f) => { const { ys, D } = prof(x); return ys - D * (1 - Math.pow(f, 1.9)); };
+  function deckY(x, z) { const { ys, H } = prof(x), w = Math.max(1e-3, hw(x)), f = Math.min(1, Math.abs(z) / w); return ys + H * deckF(f); }
   const CK = { x: -0.03, a: 0.42, b: 0.215 };            // the cockpit: an ellipse round (CK.x, 0)
   const holeHalf = x => { const u = (x - CK.x) / CK.a; return Math.abs(u) < 1 ? CK.b * 0.99 * Math.sqrt(1 - u * u) : 0; };
   const BOTF = [0, 0.2, 0.4, 0.58, 0.72, 0.84, 0.92, 0.97, 1];
@@ -194,13 +196,17 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
     for (let i = 0; i <= 120; i++) xs.push(-HALF * Math.cos(Math.PI * i / 120));
     for (const x of [CK.x - CK.a + 0.002, CK.x - CK.a + 0.01, CK.x + CK.a - 0.01, CK.x + CK.a - 0.002]) xs.push(x);
     xs.sort((a, b) => a - b);
-    // the bottom and the deck are separate surfaces on each side, so the seam between them stays a sharp edge
+    // the bottom and the deck meet in a rounded edge: a fillet of ~1.8 cm (a curve tangent to both) instead of a sharp seam
+    const BZ = [0.15, 0.3, 0.42, 0.5], DZ = [0.5, 0.58, 0.7, 0.85];
     for (const side of [-1, 1]) {
       const bot = [], deck = [], ubot = [], udeck = [];
       for (const x of xs) {
-        const { ys, D } = prof(x), w = hw(x), fe = Math.min(0.999, holeHalf(x) / Math.max(w, 1e-3));
-        const b = BOTF.map(f => [x, ys - D * (1 - Math.pow(f, 1.9)), side * f * w]);
-        const d = DECKF.map(f0 => { const f = fe + (1 - fe) * f0; return [x, deckY(x, f * w), side * f * w]; });
+        const { ys } = prof(x), w = hw(x), r = Math.min(0.018, 0.3 * w), f0 = 1 - r / Math.max(w, 1e-4);
+        const fe = Math.min(f0 - 0.02, holeHalf(x) / Math.max(w, 1e-3));
+        const P0 = [botY(x, f0), f0 * w], Cn = [ys, w], P1 = [deckY(x, f0 * w), f0 * w];
+        const bez = t => [x, (1 - t) * (1 - t) * P0[0] + 2 * t * (1 - t) * Cn[0] + t * t * P1[0], side * ((1 - t) * (1 - t) * P0[1] + 2 * t * (1 - t) * Cn[1] + t * t * P1[1])];
+        const b = BOTF.map(f => [x, botY(x, f * f0), side * f * f0 * w]).concat(BZ.map(bez));
+        const d = DZ.map(bez).concat(DECKF.slice(1).map(q => { const f = fe + (f0 - fe) * q; return [x, deckY(x, f * w), side * f * w]; }));
         // uv: along the boat and along the section's surface, 6 cm per tile of the weave
         let acc = 0; const ub = b.map((p, j) => { if (j) acc += Math.hypot(p[1] - b[j - 1][1], p[2] - b[j - 1][2]); return [x / 0.06, acc / 0.06]; });
         const ud = d.map((p, j) => { if (j) acc += Math.hypot(p[1] - d[j - 1][1], p[2] - d[j - 1][2]); return [x / 0.06, acc / 0.06]; });
