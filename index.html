@@ -178,8 +178,8 @@
   <div class="cur"><span>КАМЕРА</span><div class="seg" id="camSeg"><button data-m="1">с наклоном</button><button data-m="0">строго сверху</button></div></div>
   <div class="cur"><span>КРЕН</span><div class="seg" id="leanSeg"><button data-m="auto">сам</button><button data-m="tilt">телефоном</button><button data-m="bar">кнопками</button><button data-m="off">выкл</button></div></div>
   <div class="sens tiltOnly">
-    <div class="h"><span>ЧУВСТВИТЕЛЬНОСТЬ</span><output id="leanSensOut">2.5°</output></div>
-    <input id="leanSens" type="range" min="1" max="8" step="0.5" value="6.5">
+    <div class="h"><span>ЧУВСТВИТЕЛЬНОСТЬ</span><output id="leanSensOut">5°</output></div>
+    <input id="leanSens" type="range" min="1" max="8" step="0.5" value="4">
     <div class="ends"><span>надо сильно повернуть</span><span>хватит чуть-чуть</span></div>
   </div>
   <div class="dn" id="leanSt"></div>
@@ -3257,7 +3257,8 @@ SIM.VELMAP = {
   // ---------- gates (meters). type: 'down' green, 'up' red ----------
   const GATES = [];
   const GATE_HALF = 0.9;                                    // 1.8 m between the poles (ICF 2025: 1.4 m; ours for now)
-  const POLE_R = 0.02, POLE_Z = 0.20;                       // poles: 4 cm thick, their ends hang 20 cm above the water
+  const POLE_R = 0.02, POLE_Z = 0.20;                       // poles: 4 cm thick; their ends hang 20 cm above the water (the sim's
+  // default; the game sets SIM.POLE_Z from «высота ворот», 55 cm — Denis: about the shoulders of a paddler sitting up)
   function setGates(list) { GATES.length = 0; for (const g of list) GATES.push({ x: g[1], y: g[2], type: g[0], half: g[3] || GATE_HALF, eddy: g[4] || null }); }
   // course: [type, s (m from the start), x (m from the left wall)]
   const COURSE = SIM.VELMAP.gates.map(g => [g.type, g.s, g.x, g.eddy || null]);
@@ -3433,41 +3434,61 @@ SIM.VELMAP = {
       else tu += 0.15 * Math.max(-1, Math.min(1, bu / 1.2));
       tv += 0.04 * side;
     }
-    tu += -0.45 * (b.cdl || 0) + 0.5 * (b.jumpA || 0) * Math.min(1.3, 0.6 + 0.5 * (b.jumpE || 1));
-    // the paddler ducks his head and shoulders away from a pole about to hit them, keeping a few cm to spare: it is what lets
-    // a head go through a gate a hand's width from a pole. A person's reach and speed: up to ~22 cm sideways, ~20 cm back,
-    // looking ~0.3 s ahead (where the pole will be, the way the boat moves past it). P.DODGE scales it (0: no dodging)
-    const DOD = SIM.P.DODGE === undefined ? 1 : SIM.P.DODGE, GT = SIM.GATES;
-    let dU = 0, dV = 0;
+    // the jump out: a short, quick throw of the chest forward (v19: ~15 cm, not a dive)
+    tu += -0.45 * (b.cdl || 0) + 0.22 * (b.jumpA || 0) * Math.min(1.3, 0.6 + 0.5 * (b.jumpE || 1));
+    // v19 — heights count. The poles end SIM.POLE_Z above the water (~shoulder height of a paddler sitting up): the head and
+    // the shoulders touch them, the hips and the deck pass under; lying back (b.back), the chest and even the head go under too.
+    // The paddler: asked to lie back (b.backIn: the phone tipped toward the face, or ↓), or does it himself (the dodge below)
+    // when a pole would hit his shoulders or head and lying back lets it pass over him
+    const DOD = SIM.P.DODGE === undefined ? 1 : SIM.P.DODGE, GT = SIM.GATES, PZ = SIM.POLE_Z || 0.2;
+    const AS = SIM.headAssist || 0, ag = GT && SIM.assistGate >= 0 ? GT[SIM.assistGate] : null;
+    let dU = 0, dV = 0, autoBack = 0;
+    const backHelps = PZ > 0.42;                           // lying back the shoulders are ~0.34 m up, the head ~0.40
     if (DOD > 0 && GT && !b.cap) {
       const fx0 = Math.sin(b.th), fy0 = -Math.cos(b.th), rx0 = Math.cos(b.th), ry0 = Math.sin(b.th);
       const vu = -(b.vx * fx0 + b.vy * fy0), vv = -(b.vx * rx0 + b.vy * ry0), CLR = HEAD_R + 0.02 + 0.06;
-      for (const g of GT) {
+      const bk = b.back || 0, hz = 0.97 - 0.57 * bk, sz = 0.64 - 0.30 * bk;
+      for (let gi = 0; gi < GT.length; gi++) {
+        const g = GT[gi];
         if (Math.abs(g.y - b.y) > 3) continue;
-        // a head inside the gate's span ducks toward the gate's middle, never out of it (it would turn a clean pass into a miss)
-        const inside = b.hx !== undefined && Math.abs(b.hx - g.x) < g.half - 0.02;
+        // the gate he is taking: a head inside its span — or just outside it, within reach — goes for its middle, never out of it
+        // (ducking out would turn a clean pass into a miss); any other gate's poles: he keeps clear of them
+        const target = ag === g, ix = b.hx === undefined ? 1e9 : Math.abs(b.hx - g.x);
+        const inside = ix < g.half - 0.02 || (target && ix < g.half + AS + 0.1);
+        // lying back takes the head ~0.5 m toward the stern: at the gate he is taking, only once the head is through its line
+        const crossed = b.hy !== undefined && (g.type === 'up' ? b.hy > g.y : b.hy < g.y), mayBack = backHelps && !(target && !crossed);
         const gcu = (g.x - b.x) * fx0 + (g.y - b.y) * fy0, gcv = (g.x - b.x) * rx0 + (g.y - b.y) * ry0;
         for (const px of [g.x - g.half, g.x + g.half]) {
           const dx = px - b.x, dy = g.y - b.y, pu = dx * fx0 + dy * fy0, pv = dx * rx0 + dy * ry0;
-          if (pu * pu + pv * pv > 2.5) continue;
+          if (pu * pu + pv * pv > 3.2) continue;
           for (const tau of [0, 0.12, 0.25, 0.35]) {
             const qu = pu + vu * tau - (b.w || 0) * pv * tau, qv = pv + vv * tau + (b.w || 0) * pu * tau;
-            const eu = tu + dU - qu, ev = tv + dV - qv, d = Math.hypot(eu, ev);
-            if (d >= CLR) continue;
-            let ux = d > 1e-3 ? eu / d : 0, vx = d > 1e-3 ? ev / d : (tv - qv >= 0 ? 1 : -1);
-            if (inside) { const cu = gcu - tu, cv = gcv - tv, cl = Math.hypot(cu, cv) || 1; ux = cu / cl; vx = cv / cl; }
-            const need = (CLR - d) * (tau === 0 ? 1 : 0.8);
-            dU += ux * need * 0.6; dV += vx * need;   // more sideways than back: shoulders tilt easier than the trunk bends
+            // the head
+            if (hz + HEAD_R > PZ) {
+              const eu = tu + dU - qu, ev = tv + dV - qv, d = Math.hypot(eu, ev);
+              if (d < CLR) {
+                let ux = d > 1e-3 ? eu / d : 0, vx = d > 1e-3 ? ev / d : (tv - qv >= 0 ? 1 : -1);
+                if (inside) { const cu = gcu - tu, cv = gcv - tv, cl = Math.hypot(cu, cv) || 1; ux = cu / cl; vx = cv / cl; }
+                const need = (CLR - d) * (tau === 0 ? 1 : 0.8);
+                dU += ux * need * 0.6; dV += vx * need;   // more sideways than back: shoulders tilt easier than the trunk bends
+                if (need > 0.12 && mayBack && tau <= 0.25) autoBack = 1;   // more than the neck can give: lie back under it
+              }
+            }
+            // the shoulders and chest (from the hips 5 cm behind the middle toward the head, 70% of the way)
+            if (sz + 0.09 > PZ && mayBack) {
+              const su = -0.05 + (tu + dU + 0.05) * 0.7, sv = (tv + dV) * 0.7;
+              const q = segPt(qu, qv, -0.05, 0, su, sv);
+              const zt = 0.25 + (sz - 0.25) * (Math.hypot(q[0] + 0.05, q[1]) / (Math.hypot(su + 0.05, sv) || 1));
+              if (q[2] < 0.18 + (SIM.POLE_R || 0.02) + 0.04 && zt + 0.09 > PZ) autoBack = 1;
+            }
           }
         }
       }
       tu += Math.max(-0.20, Math.min(0.10, dU)) * DOD; tv += Math.max(-0.22, Math.min(0.22, dV)) * DOD;
       b.dodge = Math.hypot(dU, dV) > 0.02 ? 1 : 0;
     }
-    // the head-in help of the red-gate moment (v17, game sets SIM.headAssist ~0.25 m in slow-mo, SIM.assistGate): a head that
-    // comes to the gate line just outside the span reaches in for it, up to headAssist sideways (shoulders and neck); the
-    // dodging above still keeps it off the poles
-    const AS = SIM.headAssist || 0, ag = GT && SIM.assistGate >= 0 ? GT[SIM.assistGate] : null;
+    // the head-in help (game: SIM.headAssist, SIM.assistGate = the gate he is taking; more in the slow-mo): a head coming to the
+    // gate line just outside the span reaches in for it, up to headAssist sideways (shoulders and neck)
     if (AS > 0.01 && ag && !b.cap && b.hx !== undefined) {
       const dyh = ag.y - b.hy, out = Math.abs(b.hx - ag.x) - (ag.half - 0.14);
       if (Math.abs(dyh) < 1.2 && out > 0 && out < AS + 0.2) {
@@ -3476,9 +3497,25 @@ SIM.VELMAP = {
         tv = Math.max(-0.45, Math.min(0.45, tv));
       }
     }
-    const k = Math.min(1, dt * (b.dodge ? 14 : (b.jumpA || 0) > 0.3 ? 24 : 10));   // the throw forward is quick
-    b.headU = (b.headU === undefined ? tu : b.headU + (tu - b.headU) * k);
-    b.headV = (b.headV === undefined ? tv : b.headV + (tv - b.headV) * k);
+    // lying back: asked for, or the dodge's; lying down takes ~0.25 s, sitting up again ~0.4 s
+    const backT = b.cap ? 0 : Math.max(b.backIn ? 1 : 0, autoBack * DOD);
+    b.backT = backT; b.backAuto = autoBack && !b.backIn ? 1 : 0;
+    b.back = (b.back || 0) + (backT - (b.back || 0)) * Math.min(1, dt * (backT > (b.back || 0) ? 7 : 4));
+    tu -= 0.50 * b.back; tv *= 1 - 0.45 * b.back;          // the head goes back over the stern deck
+    // a person's head and shoulders: a damped spring (no jerks), ~1.8 m/s at most; quicker when ducking or thrown forward
+    const wn = b.dodge || autoBack ? 17 : (b.jumpA || 0) > 0.3 ? 15 : 11, VM = 1.8;
+    if (b.headU === undefined) { b.headU = tu; b.headV = tv; b.hvU = 0; b.hvV = 0; }
+    else {
+      const n = Math.max(1, Math.ceil(dt * wn / 0.25)), h = dt / n;
+      for (let i = 0; i < n; i++) {
+        b.hvU += (wn * wn * (tu - b.headU) - 2 * wn * b.hvU) * h; b.hvV += (wn * wn * (tv - b.headV) - 2 * wn * b.hvV) * h;
+        const sp = Math.hypot(b.hvU, b.hvV); if (sp > VM) { b.hvU *= VM / sp; b.hvV *= VM / sp; }
+        b.headU += b.hvU * h; b.headV += b.hvV * h;
+      }
+    }
+    // heights (the gates judge them, the drawing uses them): leaning forward and lying back bring the head and shoulders down
+    const fwd = Math.max(0, Math.min(1, (b.headU - 0.08) / 0.35));
+    b.headZ = 0.97 - 0.12 * fwd - 0.57 * b.back; b.shZ = 0.64 - 0.20 * fwd - 0.30 * b.back;
     const fx = Math.sin(b.th), fy = -Math.cos(b.th), rx = Math.cos(b.th), ry = Math.sin(b.th);
     b.hx = b.x + fx * b.headU + rx * b.headV; b.hy = b.y + fy * b.headU + ry * b.headV;
   }
@@ -3957,7 +3994,8 @@ SIM.VELMAP = {
     const against = leanSide !== 0 && leanSide === spinSide ? smooth((Math.abs(b.w) - 0.3) / 0.2) : 0;
     // rotation: follows the water's own turning along the hull (eddy lines, holes), the moving hull tracks (keel)
     const kFree = (1 - P.REL * b.rel) * (leveled ? 1 + P.CDLC * b.cdl : 1 - P.CDLD * b.cdl) * (1 + P.AGAINST * against);
-    T -= P.I * ((b.w - wWe) * P.TAU0 + b.w * P.TAU1 * Math.min(P.URK, Math.abs(ur)) * (1 - b.cdl)) * kFree;   // no keel with the tail sunk
+    const cdlK = Math.max(b.cdl, 0.12 * (b.back || 0));   // lying back sinks the stern a little: a touch less keel (v19)
+    T -= P.I * ((b.w - wWe) * P.TAU0 + b.w * P.TAU1 * Math.min(P.URK, Math.abs(ur)) * (1 - cdlK)) * kFree;   // no keel with the tail sunk
     // hole retention + capsize
     if (!capsized) {
       const wl = Math.hypot(wcx, wcy) || 1;
@@ -4033,15 +4071,20 @@ SIM.VELMAP = {
         for (const px of [g.x - g.half, g.x + g.half]) { const dx = px - b.x, dy = g.y - b.y, d = Math.hypot(dx, dy); if (d < pn) { pn = d; ps = Math.sign(dx * rx + dy * ry) || 1; } } }
       b.poleSide = ps; b.poleNear = pn;
       const pd = capsized ? null : paddleDry(b, PD);
-      const bowUp = (b.cdl || 0) > 0.4;
+      const PZ = SIM.POLE_Z || 0.2, hz = b.headZ === undefined ? 0.97 : b.headZ, sz = b.shZ === undefined ? 0.64 : b.shZ;
+      const bowUp = 0.12 + 0.9 * (b.cdl || 0) > PZ;          // the bow lifted on a candle, as high as the pole's end
       for (let i = 0; i < GATES.length; i++) {
         const g = GATES[i];
         if (Math.abs(g.y - b.y) > 4.5) continue;
         if (!race.touch[i] && !capsized) {
           for (const px of [g.x - g.half, g.x + g.half]) {
             let why = null;
-            if (Math.hypot(b.hx - px, b.hy - g.y) < HEAD_R + POLE_R) why = 'голова';
-            else if (segPt(px, g.y, hipx, hipy, shx, shy)[2] < 0.18 + POLE_R) why = 'тело';
+            // v19: heights — a part touches only if it is up where the pole hangs (its end POLE_Z above the water): the
+            // head and the shoulders do, the hips and the deck pass under; lying back the chest and the head go under too
+            const sq = segPt(px, g.y, hipx, hipy, shx, shy), sl = Math.hypot(shx - hipx, shy - hipy) || 1;
+            const bz = 0.25 + (sz - 0.25) * Math.min(1, Math.hypot(sq[0] - hipx, sq[1] - hipy) / sl);
+            if (Math.hypot(b.hx - px, b.hy - g.y) < HEAD_R + POLE_R && hz + HEAD_R > PZ) why = 'голова';
+            else if (sq[2] < 0.18 + POLE_R && bz + 0.09 > PZ) why = 'тело';
             else if (pd && segPt(px, g.y, pd[0], pd[1], pd[2], pd[3])[2] < 0.03 + POLE_R) why = 'весло';
             else if (bowUp) {
               for (const tp of TOUCHPTS) { if (tp[0] < 0.6) continue; const qx = b.x + fx * tp[0] + rx * tp[1], qy = b.y + fy * tp[0] + ry * tp[1]; if (Math.hypot(qx - px, qy - g.y) < 0.03 + POLE_R) { why = 'нос'; break; } }
@@ -4051,21 +4094,51 @@ SIM.VELMAP = {
           }
         }
         if (race.res[i]) continue;
+        const take = () => {
+          race.res[i] = 1; ev('gate', i); if (race.hp) race.hp[i] = 0;
+          if (g.type === 'up') b.upExitT = 1.6;              // out of an upstream gate: the next forward stroke jumps the boat out
+          if (!race.free) for (let j = 0; j < i; j++) if (!race.res[j]) { race.res[j] = 2; race.pen += 50; ev('miss', j, 0, 'пропуск'); }
+        };
+        // a head through the right way with the boat not yet across: taken if the boat gets across within 0.8 s while the head
+        // stays through, between the poles (a head that went in first, the boat following)
+        race.hp = race.hp || []; race.wp = race.wp || [];
+        // a head through the wrong way (with the boat across): a 50 once the boat itself follows it through within 1 s; a head
+        // that only ducked back across the line (lying back, a stroke's lean) while the boat sits there is nothing
+        if (race.wp[i] > 0) {
+          race.wp[i] -= dt;
+          const wrongSide = g.type === 'up' ? b.hy < g.y : b.hy > g.y, boatThrough = g.type === 'up' ? b.y < g.y - 0.05 : b.y > g.y + 0.05;
+          if (!wrongSide) race.wp[i] = 0;
+          else if (boatThrough) { race.wp[i] = 0; race.res[i] = 2; race.pen += 50; ev('miss', i, b.hx, 'не в ту сторону'); continue; }
+        }
+        if (race.hp[i] > 0) {
+          race.hp[i] -= dt;
+          const through = g.type === 'up' ? b.hy > g.y : b.hy < g.y;
+          if (!through || Math.abs(b.hx - g.x) > g.half + 0.15 || capsized) race.hp[i] = 0;
+          else if (hullAcross(b, g.y, g.x - g.half, g.x + g.half)) { take(); continue; }
+        }
         // the head's centre crossing the line between the poles this step
         if ((hy0 - g.y) * (b.hy - g.y) <= 0 && hy0 !== b.hy) {
           const xc = hx0 + (b.hx - hx0) * (g.y - hy0) / (b.hy - hy0);
           if (Math.abs(xc - g.x) < g.half) {
             const goingDown = b.hy < hy0, right = g.type === 'down' ? goingDown : !goingDown;
+            const across = hullAcross(b, g.y, g.x - g.half, g.x + g.half);
+            race.hw = race.hw || [];
             if (capsized) { race.res[i] = 2; race.pen += 50; ev('miss', i, xc, 'вверх дном'); }
-            else if (!right) { race.res[i] = 2; race.pen += 50; ev('miss', i, xc, 'не в ту сторону'); }
-            else if (hullAcross(b, g.y, g.x - g.half, g.x + g.half)) {
-              race.res[i] = 1; ev('gate', i);
-              if (g.type === 'up') b.upExitT = 1.6;            // out of an upstream gate: the next forward stroke jumps the boat out
-              if (!race.free) for (let j = 0; j < i; j++) if (!race.res[j]) { race.res[j] = 2; race.pen += 50; ev('miss', j, 0, 'пропуск'); }
-            } else ev('nohull', i);                           // the head alone, the boat outside: not taken, try again
+            // the wrong way: a 50 only for a whole negotiation that way (the head and the boat), and not for a head coming
+            // back out after a try the right way (within 1.5 s)
+            else if (!right) {
+              if (across && !(race.hw[i] > 0)) {
+                const boatThrough = g.type === 'up' ? b.y < g.y - 0.05 : b.y > g.y + 0.05;
+                if (boatThrough) { race.res[i] = 2; race.pen += 50; ev('miss', i, xc, 'не в ту сторону'); } else race.wp[i] = 1.0;
+              }
+            }
+            else if (across) take();
+            else { race.hp[i] = 0.8; ev('nohull', i); }        // the head alone so far: wait a moment for the boat
+            if (right) race.hw[i] = 1.5;
             continue;
           }
         }
+        if (race.hw && race.hw[i] > 0) race.hw[i] -= dt;
         if (!race.free && ((g.type === 'down' && b.y < g.y - 10) || (g.type === 'up' && b.y < g.y - 26))) {
           race.res[i] = 2; race.pen += 50; ev('miss', i, 0, 'пропуск');
         }
@@ -4155,8 +4228,9 @@ const GFX = {};
   const V = { cam: null, W: 1, H: 1, CA: 1, SA: 0, LX: 0, LY: -OBL, x0: 0, x1: 1, y0: 0, y1: 1 };
   function view(cam, W, H) {
     // cam.obl (> 1 in the slow-mo close-up) leans heights further: a lower, more 3D look at the boat and the poles
-    const ob = OBL * (cam.obl || 1);
-    V.cam = cam; V.W = W; V.H = H; V.CA = cam.ca; V.SA = cam.sa; V.LX = cam.sa * ob; V.LY = -cam.ca * ob; V.obl = cam.obl || 1;
+    // (cam.sq < 1: the ground squashed on the screen's up-down for a lower camera — heights are not: their lift is taken back)
+    const q = cam.sq || 1, ob = OBL * (cam.obl || 1) / q;
+    V.cam = cam; V.W = W; V.H = H; V.CA = cam.ca; V.SA = cam.sa; V.LX = cam.sa * ob; V.LY = -cam.ca * ob; V.obl = (cam.obl || 1) / q;
     V.x0 = cam.bx0; V.x1 = cam.bx1; V.y0 = cam.by0; V.y1 = cam.by1;
   }
   const up = (x, y, z) => [x + V.LX * z, y + V.LY * z];          // a point z metres above (x, y), as drawn
@@ -4164,13 +4238,13 @@ const GFX = {};
   // is a point (with a margin of m metres) on the turned screen?
   function onScreen(x, y, m) {
     const c = V.cam, dx = x - c.cx, dy = y - c.cy, mm = m * c.sc;
-    const sx = c.ax + c.sc * (dx * V.CA + dy * V.SA), sy = c.ay + c.sc * (-dx * V.SA + dy * V.CA);
+    const sx = c.ax + c.sc * (dx * V.CA + dy * V.SA), sy = c.ay + (c.sq || 1) * c.sc * (-dx * V.SA + dy * V.CA);
     return sx > -mm && sx < V.W + mm && sy > -mm && sy < V.H + mm;
   }
   // a 2D context drawing in metres through the camera
   function setCam2D(ctx, cam) {
-    const k = cam.sc * cam.dpr, CA = cam.ca, SA = cam.sa;
-    ctx.setTransform(k * CA, -k * SA, k * SA, k * CA, cam.dpr * cam.ax - k * (cam.cx * CA + cam.cy * SA), cam.dpr * cam.ay + k * (cam.cx * SA - cam.cy * CA));
+    const k = cam.sc * cam.dpr, CA = cam.ca, SA = cam.sa, q = cam.sq || 1;
+    ctx.setTransform(k * CA, -k * SA * q, k * SA, k * CA * q, cam.dpr * cam.ax - k * (cam.cx * CA + cam.cy * SA), cam.dpr * cam.ay + q * k * (cam.cx * SA - cam.cy * CA));
   }
 
   Object.assign(GFX, { OBL, SUN, LIGHT, rnd, reseed, mkc, shade, mix3, V, view, up, depth, onScreen, setCam2D });
@@ -4452,7 +4526,7 @@ uniform vec4 uCamA; uniform vec4 uCamB; uniform vec2 uView;
 varying vec2 vT; varying vec4 vC;
 void main(){
   vec2 d = aP - uCamA.xy;
-  vec2 s = uCamB.xy + uCamB.z * vec2(d.x * uCamA.z + d.y * uCamA.w, d.y * uCamA.z - d.x * uCamA.w);
+  vec2 s = uCamB.xy + uCamB.z * vec2(d.x * uCamA.z + d.y * uCamA.w, (d.y * uCamA.z - d.x * uCamA.w) * uCamB.w);   // .w: a lower camera's squash
   gl_Position = vec4(s.x * uView.x - 1.0, 1.0 - s.y * uView.y, 0.0, 1.0);
   vT = aT; vC = aC;
 }`;
@@ -4470,7 +4544,7 @@ void main(){ gl_FragColor = texture2D(uTex, vT) * vC; }`;
   function batchBegin(cam, W, H) {
     gl.useProgram(prog);
     gl.uniform4f(U.uCamA, cam.cx, cam.cy, cam.ca, cam.sa);
-    gl.uniform4f(U.uCamB, cam.ax, cam.ay, cam.sc, 0);
+    gl.uniform4f(U.uCamB, cam.ax, cam.ay, cam.sc, cam.sq || 1);
     gl.uniform2f(U.uView, 2 / W, 2 / H);
     gl.uniform1i(U.uTex, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
@@ -4797,7 +4871,7 @@ vec4 cellsV(vec2 uv, float idx){
 }
 void main(){
   // screen -> world: the camera turns with the boat (uRot = cos, sin, anchor px)
-  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) - uRot.zw;
+  vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) - uRot.zw; px.y /= max(uCam.w, 0.3);   // (a lower camera's squash)
   vec2 w = uCam.xy + uCam.z * vec2(px.x * uRot.x - px.y * uRot.y, px.x * uRot.y + px.y * uRot.x);
   // the canal walls from a world-y table (16-bit values, so the two texels are blended by hand)
   float bt = (w.y - uBankY.x) * uBankY.y - 0.5, bi = floor(bt), bf = bt - bi;
@@ -5229,10 +5303,10 @@ void main(){
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tCells);
     gl.uniform1i(uR.uFlow, 0); gl.uniform1i(uR.uAux, 1); gl.uniform1i(uR.uNoise, 2); gl.uniform1i(uR.uBank, 3); gl.uniform1i(uR.uHgt, 4); gl.uniform1i(uR.uFoam, 5); gl.uniform1i(uR.uCells, 6);
     gl.uniform2f(uR.uRes, W, H);
-    gl.uniform4f(uR.uCam, cam.cx, cam.cy, cam.mpp, 0);
+    gl.uniform4f(uR.uCam, cam.cx, cam.cy, cam.mpp, cam.sq || 1);
     gl.uniform4f(uR.uRot, cam.ca, cam.sa, cam.ax, cam.ay);
     gl.uniform4f(uR.uBankY, BANK_Y0, BANK_N / (BANK_Y1 - BANK_Y0), BANK_N, 0);
-    const vk = 0.34 * Math.tan(cam.tilt || 0.349) / 0.364; gl.uniform2f(uR.uView, -cam.sa * vk, cam.ca * vk);   // a lower camera sees more sky in the water
+    const vk = Math.min(0.85, 0.34 * Math.tan(cam.tilt || 0.349) / 0.364); gl.uniform2f(uR.uView, -cam.sa * vk, cam.ca * vk);   // a lower camera sees more sky in the water
     gl.uniform4f(uR.uGrid, gridU[0], gridU[1], gridU[2], gridU[3]);
     gl.uniform4f(uR.uGTex, 1 / G.nx, 1 / G.ny, G.h, 0);
     gl.uniform1f(uR.uTime, time % 1000); gl.uniform1f(uR.uFoamOn, foamOK ? 1 : 0); gl.uniform1f(uR.uStyle, window.__waterStyle !== undefined ? window.__waterStyle : 3);
@@ -5825,7 +5899,8 @@ void main(){
     const lk = S.clamp(lean - 0.07, -0.05, 0.25) * 0.3;
     const shU = hip[0] + (hu - hip[0]) * 0.8 - 0.04 + lk, shV = hv * 0.85;
     const fwd = S.clamp((hu - hip[0] - 0.16) / 0.4, 0, 1);
-    const shZ = 0.64 - 0.22 * fwd, headZ = shZ + 0.33 - 0.05 * fwd;
+    // the heights come from the sim (sim/hull.js updateHead: what the poles judge), lying back included
+    const bk = b.back || 0, shZ = b.shZ !== undefined ? b.shZ : 0.64 - 0.22 * fwd, headZ = b.headZ !== undefined ? b.headZ : shZ + 0.33 - 0.05 * fwd;
     const shoulder = sv => { const r = rot(0, sv * 0.21); return [shU + r[0], shV + r[1], shZ]; };
     const SR = shoulder(1), SL = shoulder(-1);
     const Wc = P3(hip[0], 0, 0.26), Sc = P3(shU, shV, shZ), Hc = P3(hu, hv, headZ);
@@ -5870,7 +5945,10 @@ void main(){
       ctx.strokeStyle = 'rgba(255,255,255,.10)'; ctx.lineWidth = 0.012; ctx.beginPath(); ctx.ellipse(Sc[0], Sc[1], 0.1, 0.09, yaw, 3.4, 5.9); ctx.stroke();
     }
     // paddle geometry
-    const R = an.R, Lb = an.L;
+    // lying back, the hands come back with the shoulders (the paddle held over the chest): a dry paddle moves back with him, one
+    // with a blade in the water only a little
+    const pb = bk * (an.R[2] > 0.05 && an.L[2] > 0.05 ? 0.34 : 0.12);
+    const R = pb > 0.005 ? [an.R[0] - pb, an.R[1], an.R[2] + pb * 0.3] : an.R, Lb = pb > 0.005 ? [an.L[0] - pb, an.L[1], an.L[2] + pb * 0.3] : an.L;
     const along = (t2) => [Lb[0] + (R[0] - Lb[0]) * t2, Lb[1] + (R[1] - Lb[1]) * t2, Lb[2] + (R[2] - Lb[2]) * t2];
     const HL = along(0.3), HR = along(0.7);
     // arms (2-bone IK in 3D, drawn projected)
@@ -5890,11 +5968,24 @@ void main(){
       // the forearm stops at the wrist gasket, a few cm short of the hand
       const fl = Math.hypot(h2[0] - e[0], h2[1] - e[1]) || 1, wk = Math.max(0, 1 - 0.07 / fl), w2 = [e[0] + (h2[0] - e[0]) * wk, e[1] + (h2[1] - e[1]) * wk];
       const nx = -(lp[1]) * 0.018, ny = lp[0] * 0.018;     // the sun's side of a round arm
+      // a limb: a tapered body with round ends (r0 at p, r1 at q) — the upper arm thick at the shoulder, the forearm thinning
+      // to the wrist — its shadow on the boat first, then a light stripe on the sun's side
+      const limb = (p, q, r0, r1, col, ox, oy) => {
+        const dx2 = q[0] - p[0], dy2 = q[1] - p[1], l = Math.hypot(dx2, dy2) || 1e-4, ux = dx2 / l, uy = dy2 / l, px2 = -uy, py2 = ux;
+        ctx.fillStyle = col; ctx.beginPath();
+        ctx.moveTo(p[0] + ox + px2 * r0, p[1] + oy + py2 * r0); ctx.lineTo(q[0] + ox + px2 * r1, q[1] + oy + py2 * r1);
+        ctx.arc(q[0] + ox, q[1] + oy, r1, Math.atan2(py2, px2), Math.atan2(py2, px2) - Math.PI, true);
+        ctx.lineTo(p[0] + ox - px2 * r0, p[1] + oy - py2 * r0);
+        ctx.arc(p[0] + ox, p[1] + oy, r0, Math.atan2(-py2, -px2), Math.atan2(-py2, -px2) - Math.PI, true);
+        ctx.closePath(); ctx.fill();
+      };
+      limb(a, e, 0.06, 0.048, 'rgba(0,0,0,.2)', 0.02, 0.025); limb(e, w2, 0.048, 0.038, 'rgba(0,0,0,.2)', 0.02, 0.025);
+      limb(a, e, 0.062, 0.047, CAG, 0, 0);                  // upper arm (the deltoid's bulk at the shoulder)
+      limb(e, w2, 0.047, 0.037, CAG, 0, 0);                 // forearm
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 0.11; ctx.beginPath(); ctx.moveTo(a[0] + 0.02, a[1] + 0.025); ctx.lineTo(e[0] + 0.02, e[1] + 0.025); ctx.lineTo(w2[0] + 0.02, w2[1] + 0.025); ctx.stroke();
-      ctx.strokeStyle = CAG; ctx.lineWidth = 0.112; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(e[0], e[1]); ctx.stroke();      // upper arm
-      ctx.lineWidth = 0.088; ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(w2[0], w2[1]); ctx.stroke();                          // forearm
-      ctx.strokeStyle = CAG2; ctx.lineWidth = 0.036; ctx.beginPath(); ctx.moveTo(a[0] - nx, a[1] - ny); ctx.lineTo(e[0] - nx, e[1] - ny); ctx.lineTo(w2[0] - nx * 0.8, w2[1] - ny * 0.8); ctx.stroke();
+      ctx.strokeStyle = CAG2; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(a[0] - nx, a[1] - ny); ctx.lineTo(e[0] - nx * 0.9, e[1] - ny * 0.9); ctx.lineTo(w2[0] - nx * 0.7, w2[1] - ny * 0.7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 0.012;   // the crease at the elbow
+      { const ux = (w2[0] - a[0]), uy = (w2[1] - a[1]), ul = Math.hypot(ux, uy) || 1; ctx.beginPath(); ctx.moveTo(e[0] - uy / ul * 0.03, e[1] + ux / ul * 0.03); ctx.lineTo(e[0] + uy / ul * 0.03, e[1] - ux / ul * 0.03); ctx.stroke(); }
       ctx.strokeStyle = '#0b0c0d'; ctx.lineWidth = 0.075; ctx.lineCap = 'butt';   // the wrist gasket
       const gx = (h2[0] - w2[0]) * 0.45, gy = (h2[1] - w2[1]) * 0.45; ctx.beginPath(); ctx.moveTo(w2[0], w2[1]); ctx.lineTo(w2[0] + gx, w2[1] + gy); ctx.stroke(); ctx.lineCap = 'round';
       return h2;
@@ -5952,15 +6043,18 @@ void main(){
     {
       ctx.save(); ctx.translate(Hc[0], Hc[1]); ctx.rotate(yaw * 0.35 + (an.look || 0));   // the head turns to the next gate
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0.02, 0.03, 0.12, 0.135, 0, 0, 6.2832); ctx.fill();
-      // the face under the peak, looking ahead (it shows from above as the nose and cheeks in front of the helmet)
-      ctx.fillStyle = SKIN; ctx.beginPath(); ctx.ellipse(0, -0.105, 0.06, 0.045, 0, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = 'rgba(150,80,55,.45)'; ctx.beginPath(); ctx.ellipse(0, -0.14, 0.014, 0.016, 0, 0, 6.2832); ctx.fill();          // the nose
+      // the face under the peak, looking ahead (it shows from above as the nose and cheeks in front of the helmet); lying back
+      // it turns up to the sky and most of it shows
+      const fu = Math.min(1, bk * 1.2);
+      ctx.fillStyle = SKIN; ctx.beginPath(); ctx.ellipse(0, -0.105 + 0.05 * fu, 0.06 + 0.02 * fu, 0.045 + 0.04 * fu, 0, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = 'rgba(150,80,55,.45)'; ctx.beginPath(); ctx.ellipse(0, -0.14 + 0.07 * fu, 0.014, 0.016 + 0.008 * fu, 0, 0, 6.2832); ctx.fill();          // the nose
+      if (fu > 0.3) { ctx.fillStyle = `rgba(40,30,25,${0.5 * fu})`; for (const ex of [-0.03, 0.03]) { ctx.beginPath(); ctx.ellipse(ex, -0.085 + 0.05 * fu, 0.008, 0.005, 0, 0, 6.2832); ctx.fill(); } }   // the eyes
       const hg = ctx.createRadialGradient(-0.03, -0.03, 0.01, 0, 0, 0.14); hg.addColorStop(0, '#ffffff'); hg.addColorStop(1, '#cfd2d4');
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, 0.01, 0.11, 0.122, 0, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, 0.01 + 0.03 * fu, 0.11, 0.122 - 0.02 * fu, 0, 0, 6.2832); ctx.fill();
       ctx.fillStyle = 'rgba(40,46,50,.55)';                // the vents
       for (const vx of [-0.055, 0, 0.055]) { ctx.beginPath(); ctx.ellipse(vx, 0.03, 0.012, 0.045, 0, 0, 6.2832); ctx.fill(); }
       ctx.fillStyle = '#f26a1b'; ctx.fillRect(-0.012, -0.1, 0.024, 0.08);
-      ctx.fillStyle = '#16181a'; ctx.beginPath(); ctx.ellipse(0, -0.105, 0.105, 0.04, 0, Math.PI, 0); ctx.fill();               // the peak
+      ctx.fillStyle = '#16181a'; ctx.beginPath(); ctx.ellipse(0, -0.105 + 0.06 * fu, 0.105, 0.04 * (1 - 0.6 * fu), 0, Math.PI, 0); ctx.fill();               // the peak
       ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-0.045 + lp[0] * 0.02, 0.0 + lp[1] * 0.02, 0.03, 0.04, 0, 0, 6.2832); ctx.fill();
       ctx.restore();
     }
@@ -6034,7 +6128,7 @@ const Render = (() => {
       gl.clearColor(0.31, 0.42, 0.22, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.disable(gl.BLEND);
       GFX.batchBegin(cam, W, H); GFX.ground.drawGL(vis); GFX.batchEnd();
-      if (waterOK && !st.noWater) Water.render({ cx: cam.cx, cy: cam.cy, ax: cam.ax * dprW, ay: cam.ay * dprW, mpp: 1 / (cam.sc * dprW), ca: cam.ca, sa: cam.sa,
+      if (waterOK && !st.noWater) Water.render({ cx: cam.cx, cy: cam.cy, ax: cam.ax * dprW, ay: cam.ay * dprW, mpp: 1 / (cam.sc * dprW), ca: cam.ca, sa: cam.sa, sq: cam.sq || 1, tilt: cam.tilt,
         bx0: cam.bx0, bx1: cam.bx1, by0: cam.by0, by1: cam.by1, foamSkip: st.foamSkip }, st.t, st.vort, SIM.bankLo, SIM.bankHi, st.splashes);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       GFX.batchBegin(cam, W, H); GFX.sprites.drawGL(); GFX.batchEnd();
@@ -6072,7 +6166,10 @@ const GAME = {};
   // v18: at a red gate (slow-mo) the camera goes ~18 deg lower: the tilt grows to TILT_A + TILT_F * k, with a CSS scale about
   // the boat's spot that keeps the screen covered (the camera's own zoom takes it back, so the world does not jump)
   const TILT_F = 18 * Math.PI / 180;
-  G.tiltA = TILT_A; G.tiltS = 1;
+  // v19: and lower again (Denis: 15-20 deg more at the red gates) without more canvas: the rest of the drop is an orthographic
+  // squash of the ground on the screen's up-down (G.tiltQ, cam.sq): the camera's elevation goes 70 -> 35 deg in the slow-mo
+  const DROP = 35 * Math.PI / 180;
+  G.tiltA = TILT_A; G.tiltS = 1; G.tiltQ = 1; G.tiltE = TILT_A;
   function coverScale(a) {
     const P = G.TP, H = G.H, W = G.W, up = G.OY + ANCH * H, dn = (1 - ANCH) * H, hw = G.VW / 2, ca = Math.cos(a), sa = Math.sin(a);
     const kT = P / (P + up * sa), kB = P / Math.max(1, P - dn * sa);
@@ -6082,6 +6179,8 @@ const GAME = {};
   G.setTilt = k => {                                   // k: the slow-mo moment, 0..1 (every frame)
     const on = G.tiltOn(), a = TILT_A + TILT_F * (on ? k : 0), sc = on ? coverScale(a) : 1;
     G.tiltA = a; G.tiltS = sc;
+    G.tiltE = TILT_A + DROP * (on ? k : 0);                // the whole drop (90 deg - the camera's elevation)
+    G.tiltQ = on ? Math.cos(G.tiltE) / Math.cos(a) : 1;   // sin(elevation) over what the CSS tilt already gives
     const tf = on ? `perspective(${G.TP}px) rotateX(${(a * 180 / Math.PI).toFixed(2)}deg) scale(${sc.toFixed(4)})` : 'none';
     if (tf !== lastTf) { lastTf = tf; G.cvT.style.transform = tf; G.cvW.style.transform = tf; }
   };
@@ -6210,7 +6309,7 @@ const GAME = {};
     // on a candle the paddler sits back (the bow up); the jump out of it throws him forward
     // the jump out (of a candle or an upstream gate): a sharp throw of the chest and head forward, fast in, slower back
     const jA = G.boat.jumpA || 0, jE = S.clamp(0.6 + 0.5 * (G.boat.jumpE || 1), 0.6, 1.3);
-    const lean2 = lean - 0.12 * Math.abs(G.boat.lean || 0) - 0.38 * (G.boat.cdl || 0) + 0.55 * jA * jE;
+    const lean2 = lean - 0.12 * Math.abs(G.boat.lean || 0) - 0.38 * (G.boat.cdl || 0) - 0.30 * (G.boat.back || 0) + 0.22 * jA * jE;   // v19: a short throw, not a dive
     anim.lean += (lean2 - anim.lean) * (1 - Math.exp(-dt * (lean2 > anim.lean + 0.05 && jA > 0.2 ? 32 : 10)));
     anim.jump = jA * jE;
     // submerged ends: stern rides low, both dive in holes and wave troughs
@@ -6220,7 +6319,7 @@ const GAME = {};
     const tgB = (0.04 + 0.5 * ih * (0.5 + 0.5 * Math.sin(G.tGame * 5.3)) + 0.25 * wv) * (1 - cdl);
     // the candle as drawn (render/boat.js: the pitch, the waterline): it builds over ~0.15 s; the bow falls faster and slaps
     // down with spray and a thump
-    const c0 = anim.cand || 0, tgC = G.boat.cap > 0 ? 0 : S.clamp(cdl * 1.12, 0, 1);
+    const c0 = anim.cand || 0, tgC = G.boat.cap > 0 ? 0 : S.clamp(Math.max(cdl * 1.12, 0.14 * (G.boat.back || 0)), 0, 1);   // lying back: the stern sinks a touch
     anim.cand = c0 + (tgC - c0) * (1 - Math.exp(-dt * (tgC > c0 ? 11 : 15)));
     if (c0 > 0.45 && anim.cand <= 0.45 && !anim.slapped) { anim.slapped = true; G.fx.splashAt(1.35, 0, 22, 1.5); G.fx.ringAt && G.fx.ringAt(1.3, 0, c0); if (G.audio.slap) G.audio.slap(c0); }
     if (anim.cand > 0.55) anim.slapped = false;
@@ -6373,9 +6472,9 @@ const GAME = {};
   // world point (cx, cy) sits at the screen anchor (ax, ay); the view turns by ang (screen up = heading ang)
   const cam = G.cam = { sc: 30, dpr: 1, zoom: 1, cx: 0, cy: 0, ax: 0, ay: 0, ang: 0, angV: 0, ca: 1, sa: 0, bx0: 0, bx1: 1, by0: 0, by1: 1 };
   // world -> the drawn view canvas (w2v) and -> the screen itself (w2s: through the camera tilt; the HUD, taps)
-  const w2v = G.w2v = (x, y) => { const dx = x - cam.cx, dy = y - cam.cy; return [cam.ax + cam.sc * (dx * cam.ca + dy * cam.sa), cam.ay + cam.sc * (-dx * cam.sa + dy * cam.ca)]; };
+  const w2v = G.w2v = (x, y) => { const dx = x - cam.cx, dy = y - cam.cy, q = cam.sq || 1; return [cam.ax + cam.sc * (dx * cam.ca + dy * cam.sa), cam.ay + q * cam.sc * (-dx * cam.sa + dy * cam.ca)]; };
   const w2s = G.w2s = (x, y) => { const v = w2v(x, y); return G.v2s(v[0], v[1]); };
-  const s2w = G.s2w = (sx, sy) => { const u = (sx - cam.ax) / cam.sc, v = (sy - cam.ay) / cam.sc; return [cam.cx + u * cam.ca - v * cam.sa, cam.cy + u * cam.sa + v * cam.ca]; };
+  const s2w = G.s2w = (sx, sy) => { const u = (sx - cam.ax) / cam.sc, v = (sy - cam.ay) / (cam.sc * (cam.sq || 1)); return [cam.cx + u * cam.ca - v * cam.sa, cam.cy + u * cam.sa + v * cam.ca]; };
   G.bsx = 0; G.bsy = 0;                                 // the boat on the screen (css px)
   // it follows the boat's heading on a critically damped spring: a quick turn swings the world round smoothly, never a jerk
   const CAM_WN = 4.5, CAM_FF = 0.5, CAM_WMAX = 4.0;     // stiffness (1/s), share of the boat's own spin fed forward, max turn rate
@@ -6390,11 +6489,11 @@ const GAME = {};
     // the slow-mo's lower camera (core.js): the CSS scale that covers the screen is taken back out of the zoom
     G.setTilt(G.focus ? G.focus.k : 0);
     cam.sc = base * cam.zoom / (G.tiltS || 1); cam.dpr = G.DPR;
-    cam.tilt = G.tiltOn() ? G.tiltA : 0.349;
-    // heights: a lower camera sees them longer (tan of the tilt), and a little more again close up (poles read as poles, the
-    // paddler sits up)
-    const fk0 = G.focus ? G.focus.k : 0;
-    cam.obl = (G.tiltOn() ? Math.tan(G.tiltA) / Math.tan(20 * Math.PI / 180) : 1 + 0.9 * fk0) * (1 + 0.25 * fk0);
+    cam.tilt = G.tiltOn() ? G.tiltE : 0.349; cam.sq = G.tiltOn() ? G.tiltQ : 1;
+    // heights: a lower camera sees them longer — cos(elevation) against the ground's sin(elevation) — and the CSS tilt's own
+    // squeeze of them taken back; a little more again close up (poles read as poles, the paddler sits up)
+    const fk0 = G.focus ? G.focus.k : 0, T20 = 20 * Math.PI / 180;
+    cam.obl = (G.tiltOn() ? Math.cos(T20) / Math.cos(G.tiltA) * Math.sin(G.tiltE) / Math.sin(T20) : 1 + 0.9 * fk0) * (1 + 0.15 * fk0);
     const tgt = window.__noRot ? 0 : G.boat.cap > 0 ? cam.ang : G.boat.th;
     if (snap) { cam.ang = tgt; cam.angV = 0; }
     else {
@@ -6847,7 +6946,10 @@ const GAME = {};
   const L = G.lean = {
     mode: store.get('vel_lean2') || 'auto',    // 'auto' (the paddler leans by himself) | 'tilt' | 'bar' | 'off'
     inv: store.get('vel_lean_inv') === '1',
-    deg: +(store.get('vel_tilt_deg') || 2.5),  // tilt (deg) that puts the boat on its edge; off at half of it (new key: the old 8 deg stays behind)
+    deg: +(store.get('vel_tilt_deg5') || 5),   // tilt (deg) that puts the boat on its edge; off at half of it (v19: 5 deg by default, new key)
+    // v19: the back lean — the phone's top tipped toward the face (about its short side) lays the paddler back: a pole passes
+    // over his chest, the stern sinks a little. On at 1.3x the lean's degrees, off at 55%
+    rawP: 0, rawPF: null, pZero: null, p: 0, bState: 0, bPend: 0, bPendT: 0, keyB: 0, back: 0,
     raw: 0, rawF: null, zero: null, d: 0, pend: 0, pendT: 0, got: false, asked: false, live: false, state: 0, bar: 0, key: 0, fallback: false, out: 0,
   };
   const barEl = $('leanBar'), noteEl = $('note');
@@ -6876,11 +6978,16 @@ const GAME = {};
   // when the screen faces up). The step in the phone's own axes (a^-1 b), split into a twist about the axis and the rest: only
   // the twist counts, a nod or a turn like a steering wheel does not. Summed frame by frame it follows the phone's own long
   // side through any change of hold (sitting up, lying down, the phone upright or overhead)
-  function twist(a, b) {
+  // the screen's left-right axis in the phone's axes: a turn about it is the top edge coming toward the face (+) or going away
+  function sideAxis() {
+    const ang = (((screen.orientation && screen.orientation.angle) || window.orientation || 0) % 360 + 360) % 360;
+    return ang === 90 ? [0, -1, 0] : ang === 270 ? [0, 1, 0] : ang === 180 ? [-1, 0, 0] : [1, 0, 0];
+  }
+  function twist(a, b, axis) {
     const [aw, ax, ay, az] = a, [bw, bx, by, bz] = b;
     let w = aw * bw + ax * bx + ay * by + az * bz;
     const x = aw * bx - ax * bw - ay * bz + az * by, y = aw * by + ax * bz - ay * bw - az * bx, z = aw * bz - ax * by + ay * bx - az * bw;
-    const u = upAxis(); let v = x * u[0] + y * u[1] + z * u[2];
+    const u = axis || upAxis(); let v = x * u[0] + y * u[1] + z * u[2];
     if (w < 0) { w = -w; v = -v; }
     return 2 * Math.atan2(v, w) / D2R;
   }
@@ -6896,10 +7003,10 @@ const GAME = {};
   function listen() { if (!L.live) { addEventListener('deviceorientation', onOri); L.live = true; } }
   // called from the START / training tap (a user gesture: iOS shows its permission prompt only then)
   function request() {
-    L.zero = null; axRef = null; L.state = 0;
-    if (L.mode !== 'tilt') { showBar(L.mode === 'bar'); return; }
-    if (L.fallback) { showBar(true); return; }
-    showBar(false);
+    L.zero = null; axRef = null; L.state = 0; L.pZero = null; L.bState = 0;
+    if (L.mode !== 'tilt') { showBar(L.mode === 'bar'); if (L.mode !== 'auto') return; }   // auto: the sensor still, for the back lean
+    else if (L.fallback) { showBar(true); return; }
+    else showBar(false);
     const DOE = window.DeviceOrientationEvent;
     if (!DOE) return fallBack('у этого устройства нет датчика наклона');
     // a page inside a frame gets the motion sensors only if the frame allows them (the claude.ai viewer does not, as checked)
@@ -6916,6 +7023,7 @@ const GAME = {};
   // no readings within 1.6 s, whatever the permission did (a prompt left open, a promise that never answers, a silent sensor)
   function watch() { status('жду данные…'); setTimeout(() => { if (!L.got && L.mode === 'tilt' && !L.fallback) fallBack('датчик наклона молчит'); }, 1600); }
   function fallBack(why) {
+    if (L.mode !== 'tilt') return;                    // the auto lean needs no buttons: only the back lean is gone (↓ / S on a computer)
     if (L.fallback) return;
     L.fallback = true; showBar(true);
     note(why + '. Крен — кнопками внизу', 5); status(why + ' — сейчас кнопки внизу');
@@ -6933,6 +7041,8 @@ const GAME = {};
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) barEl.addEventListener(t, e => { barPtr.delete(e.pointerId); barUpd(); });
   // keys (a computer)
   const keys = new Set();
+  addEventListener('keydown', e => { const kb = e.key.toLowerCase(); if (kb === 'arrowdown' || kb === 's' || kb === 'ы') L.keyB = 1; });
+  addEventListener('keyup', e => { const kb = e.key.toLowerCase(); if (kb === 'arrowdown' || kb === 's' || kb === 'ы') L.keyB = 0; });
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' || k === 'a' || k === 'ф') keys.add(-1); else if (k === 'arrowright' || k === 'd' || k === 'в') keys.add(1); else return; L.key = keys.has(1) ? 1 : -1; if (keys.has(1) && keys.has(-1)) L.key = 0; });
   addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' || k === 'a' || k === 'ф') keys.delete(-1); else if (k === 'arrowright' || k === 'd' || k === 'в') keys.delete(1); else return; L.key = keys.has(1) ? 1 : keys.has(-1) ? -1 : 0; });
   // every frame: the phone's turn about its long side summed up, against its zero (taken at the start, following slowly while
@@ -6941,17 +7051,28 @@ const GAME = {};
   function update(dt) {
     if (noteT > 0 && (noteT -= dt) <= 0) noteEl.classList.remove('on');
     let tilt = 0;
-    if (L.mode === 'tilt' && L.got && q) {
-      if (qPrev) L.raw += twist(qPrev, q);
+    if ((L.mode === 'tilt' || L.mode === 'auto') && L.got && q) {
+      if (qPrev) { L.raw += twist(qPrev, q); L.rawP += twist(qPrev, q, sideAxis()); }
       qPrev = q.slice();
       L.rawF = L.rawF === null ? L.raw : L.rawF + (L.raw - L.rawF) * (1 - Math.exp(-dt / 0.05));
+      L.rawPF = L.rawPF === null ? L.rawP : L.rawPF + (L.rawP - L.rawPF) * (1 - Math.exp(-dt / 0.06));
       // a new hold: the long side has moved 20+ deg from where it was at the zero and stands still again (0.4 s) -> that is
       // level now (summed turns over a big move of the hands drift by a few degrees: no boat stuck on its edge after it)
       const axN = axisWorld(q);
       // (level is how the phone was the moment the long side stopped: a lean right after the move is not swallowed)
       if (!axStill || angle(axN, axStill) > 2) { axStill = axN; stillT = 0; rawStill = L.raw; } else stillT += dt;
-      if (L.zero === null || !axRef) { L.zero = L.rawF; axRef = axN; }
-      else if (angle(axN, axRef) > 20 && stillT > 0.4) { L.zero = rawStill; axRef = axStill; }
+      if (L.zero === null || !axRef) { L.zero = L.rawF; axRef = axN; L.pZero = L.rawPF; }
+      else if (angle(axN, axRef) > 20 && stillT > 0.4) { L.zero = rawStill; axRef = axStill; L.pZero = L.rawPF; L.bState = 0; }
+      if (L.pZero === null) L.pZero = L.rawPF;
+      // the back lean: the top edge toward the face past ~1.3x the lean's degrees (held 80 ms), back below 55% of that; its
+      // zero follows slowly while it is off (a change of hold, the hands drifting)
+      L.p = L.rawPF - L.pZero;
+      { const on = Math.max(4, L.deg * 1.3), off = on * 0.55, want = L.p > on ? 1 : (L.bState && L.p > off) ? 1 : 0;
+        if (want !== L.bState) { if (want === L.bPend) { if ((L.bPendT += dt) >= 0.08) { L.bState = want; L.bPendT = 0; } } else { L.bPend = want; L.bPendT = 0; } }
+        else { L.bPend = L.bState; L.bPendT = 0; }
+        if (L.bState === 0 && L.p < off) L.pZero += (L.rawPF - L.pZero) * Math.min(1, dt * 0.25); }
+    }
+    if (L.mode === 'tilt' && L.got && q && L.zero !== null) {
       L.d = (L.rawF - L.zero) * (L.inv ? -1 : 1);
       const on = L.deg, off = Math.max(0.6, L.deg * 0.5), a = Math.abs(L.d), sd = Math.sign(L.d);
       const want = a > on ? sd : (L.state !== 0 && sd === L.state && a > off) ? L.state : 0;
@@ -6963,6 +7084,8 @@ const GAME = {};
     if (L.mode === 'auto') tilt = autoLean(G.boat, dt);
     L.out = L.key || L.bar || tilt;
     G.boat.leanIn = G.running && !G.boat.cap ? L.out : 0;
+    L.back = L.keyB || L.bState;
+    G.boat.backIn = G.running && !G.boat.cap ? L.back : 0;
   }
   // ---------- the automatic lean: what a paddler does without thinking ----------
   // the candle when asked (a turning stroke held: out of the spin) · in a hole: downstream, the upstream edge up · sliding
@@ -6981,10 +7104,10 @@ const GAME = {};
   }
   function setMode(m) { L.mode = m; store.set('vel_lean2', m); if (m !== 'tilt') L.state = 0; status(L.got ? 'работает' : L.fallback ? (L.st || '') : 'включится на старте (айфон спросит доступ)'); }
   function setInv(v) { L.inv = v; store.set('vel_lean_inv', v ? '1' : '0'); }
-  function setDeg(v) { L.deg = v; store.set('vel_tilt_deg', String(v)); }
-  function reset() { L.zero = null; axRef = null; L.state = 0; L.pend = 0; L.bar = 0; barPtr.clear(); }
+  function setDeg(v) { L.deg = v; store.set('vel_tilt_deg5', String(v)); }
+  function reset() { L.zero = null; axRef = null; L.state = 0; L.pend = 0; L.bar = 0; barPtr.clear(); L.pZero = null; L.bState = 0; }
   // a tap on the lean gauge: how the phone is held now is level
-  function rezero() { if (L.rawF !== null) { L.zero = L.rawF = L.raw; L.state = 0; L.pend = 0; if (q) axRef = axisWorld(q); } note('ровно — как держишь сейчас', 1.4); }
+  function rezero() { if (L.rawF !== null) { L.zero = L.rawF = L.raw; L.state = 0; L.pend = 0; if (q) axRef = axisWorld(q); } if (L.rawPF !== null) { L.pZero = L.rawPF = L.rawP; L.bState = 0; } note('ровно — как держишь сейчас', 1.4); }
   status('включится на старте (айфон спросит доступ)');
   Object.assign(L, { request, update, setMode, setInv, setDeg, reset, note, showBar, rezero });
 })();
@@ -7051,7 +7174,7 @@ const GAME = {};
   const each = (list, f) => { for (const ft of list || []) f(ft); };
   // [id, group, name, what it does, min, max, default, how to show it, apply, raw keys it moves]
   const MACROS = [
-    ['water', 'картинка', 'вода', 'как выглядит вода: фото — как на твоих фото канала, кино — тёмная глянцевая, дрон, сочный', 0, 3, 3,
+    ['water', 'картинка', 'вода', 'как выглядит вода: фото — как на твоих фото канала, кино — тёмная глянцевая, дрон, сочный', 0, 3, 0,
       v => ['дрон', 'сочный', 'кино', 'фото'][v] || 'фото', v => { window.__waterStyle = v; }, []],
     ['slow', 'у красных ворот', 'слоумо', 'когда подъезжаешь к красным, время замедляется. 0 — выкл', 0, 75, 60,
       v => (v < 1 ? 'выкл' : (100 / (100 - v)).toFixed(1) + '× медленнее'), v => { G.focusCfg.slow = 1 - v / 100; }, []],
@@ -7061,29 +7184,31 @@ const GAME = {};
       v => (v ? 'вкл' : 'выкл'), v => { G.focusCfg.greens = !!v; }, []],
     ['dodge', 'у красных ворот', 'уклон головы от вешек', 'гребец сам уводит голову и плечи от вешки в последний момент — так голова проходит в сантиметрах', 0, 100, 100,
       v => (v < 1 ? 'выкл' : v + '%'), v => { P.DODGE = v / 100; }, ['DODGE']],
+    ['poleZ', 'у красных ворот', 'высота ворот над водой', 'где кончаются вешки: голова и плечи их задевают, бёдра и палуба проходят под ними; откинувшись назад, под ними проходит и грудь (наклони телефон верхом к себе)', 10, 80, 55,
+      v => v + ' см', v => { S.POLE_Z = v / 100; }, []],
     ['assist', 'у красных ворот', 'помощь головой', 'в слоумо голова сама тянется в ворота, если чуть не дотягиваешь (сантиметры). 0 — выкл', 0, 50, 25,
       v => (v < 1 ? 'выкл' : 'до ' + v + ' см'), v => { G.focusCfg.assist = v / 100; }, []],
-    ['jump', 'у красных ворот', 'выпрыгивание из обратных', 'первый гребок вперёд сразу после обратных (или после свечи) выкидывает лодку из суводи, гребец резко бросается вперёд. 0 — выкл', 0, 250, 100,
+    ['jump', 'у красных ворот', 'выпрыгивание из обратных', 'первый гребок вперёд сразу после обратных (или после свечи) выкидывает лодку из суводи, гребец резко бросается вперёд. 0 — выкл', 0, 250, 207,
       v => (v < 1 ? 'выкл' : v + '%'), v => { P.JUMP = D.JUMP * v / 100; }, ['JUMP']],
-    ['fwd', 'гребки', 'сила вперёд', 'разгон от гребка вперёд', 50, 150, 100, v => v + '%', v => { S.K.fwd = v / 100; }, []],
-    ['wide', 'гребки', 'сила разворотного', 'насколько разворачивает разворотный', 50, 150, 100, v => v + '%', v => { S.K.wide = v / 100; }, []],
-    ['draw', 'гребки', 'сила зацепа', 'насколько тянет нос зацеп', 50, 150, 100, v => v + '%', v => { S.K.draw = v / 100; }, []],
-    ['stern', 'гребки', 'сила обратного', 'разворот и торможение обратным', 50, 150, 100, v => v + '%', v => { S.K.stern = v / 100; }, []],
-    ['tempo', 'гребки', 'темп гребков', 'быстрее — каждый гребок короче и резче (режим «просто»)', 60, 150, 100, v => v + '%', v => { G.ezTempo = v / 100; }, []],
-    ['rud', 'гребки', 'руль', 'насколько сильно подруливает зажатый палец', 50, 160, 100, v => v + '%', v => { P.KRUD = D.KRUD * v / 100; }, ['KRUD']],
-    ['mass', 'лодка', 'тяжесть', 'тяжелее — медленнее разгоняется и крутится, зато дольше катится', 70, 140, 100, v => v + '%', v => scale(['MF', 'ML', 'I'], v / 100), ['MF', 'ML', 'I']],
-    ['grip', 'лодка', 'держит линию', 'больше — меньше сносит боком, лодка режет', 60, 160, 100, v => v + '%', v => scale(['KL2', 'KL1'], v / 100), ['KL2', 'KL1']],
-    ['glide', 'лодка', 'накат', 'больше — дальше катится после гребка', 60, 160, 100, v => v + '%', v => scale(['KF2', 'KF1'], 100 / v), ['KF2', 'KF1']],
-    ['spin', 'лодка', 'гашение вращения', 'больше — лодка быстрее перестаёт крутиться', 50, 160, 100, v => v + '%', v => scale(['TAU0'], v / 100), ['TAU0']],
+    ['fwd', 'гребки', 'сила вперёд', 'разгон от гребка вперёд', 50, 150, 91, v => v + '%', v => { S.K.fwd = v / 100; }, []],
+    ['wide', 'гребки', 'сила разворотного', 'насколько разворачивает разворотный', 50, 150, 86, v => v + '%', v => { S.K.wide = v / 100; }, []],
+    ['draw', 'гребки', 'сила зацепа', 'насколько тянет нос зацеп', 50, 150, 88, v => v + '%', v => { S.K.draw = v / 100; }, []],
+    ['stern', 'гребки', 'сила обратного', 'разворот и торможение обратным', 50, 150, 89, v => v + '%', v => { S.K.stern = v / 100; }, []],
+    ['tempo', 'гребки', 'темп гребков', 'быстрее — каждый гребок короче и резче (режим «просто»)', 60, 150, 91, v => v + '%', v => { G.ezTempo = v / 100; }, []],
+    ['rud', 'гребки', 'руль', 'насколько сильно подруливает зажатый палец', 50, 160, 79, v => v + '%', v => { P.KRUD = D.KRUD * v / 100; }, ['KRUD']],
+    ['mass', 'лодка', 'тяжесть', 'тяжелее — медленнее разгоняется и крутится, зато дольше катится', 70, 140, 107, v => v + '%', v => scale(['MF', 'ML', 'I'], v / 100), ['MF', 'ML', 'I']],
+    ['grip', 'лодка', 'держит линию', 'больше — меньше сносит боком, лодка режет', 60, 160, 62, v => v + '%', v => scale(['KL2', 'KL1'], v / 100), ['KL2', 'KL1']],
+    ['glide', 'лодка', 'накат', 'больше — дальше катится после гребка', 60, 160, 93, v => v + '%', v => scale(['KF2', 'KF1'], 100 / v), ['KF2', 'KF1']],
+    ['spin', 'лодка', 'гашение вращения', 'больше — лодка быстрее перестаёт крутиться', 50, 160, 126, v => v + '%', v => scale(['TAU0'], v / 100), ['TAU0']],
     ['eddy', 'вода', 'жёсткость суводей', 'сила обратки в суводях: больше — сильнее крутит на линии', 30, 180, 100, v => v + '%',
       v => { S.eddyK = v / 100; each(S.eddies, f => { const e = f.eddy; if (e.Ue0 === undefined) e.Ue0 = e.Ue; e.Ue = e.Ue0 * v / 100; }); }, []],
-    ['hole', 'вода', 'сила бочек', 'как бочки держат', 40, 180, 100, v => v + '%',
+    ['hole', 'вода', 'сила бочек', 'как бочки держат', 40, 180, 89, v => v + '%',
       v => { S.holeK = v / 100; each(S.holes, f => { const h = f.hole; if (h.Uh0 === undefined) h.Uh0 = h.Uh; h.Uh = h.Uh0 * v / 100; }); }, []],
-    ['drops', 'вода', 'перепады', 'насколько сильно лодку тянет в яму бочки и в ложбину вала (уклон воды)', 0, 150, 100, v => (v < 1 ? 'выкл' : v + '%'), v => { P.KG = D.KG * v / 100; }, ['KG']],
-    ['flip', 'вода', 'бочка переворачивает', 'если в бочке накренился не в ту сторону (вверх по течению)', 50, 200, 100, v => v + '%', v => { P.HOLEBAD = D.HOLEBAD * v / 100; }, ['HOLEBAD']],
-    ['cdlEase', 'свеча', 'как легко встаёт', 'больше — свеча встаёт от более слабого разворота', 50, 200, 100, v => v + '%', v => { P.CDLW = D.CDLW * 100 / v; }, ['CDLW']],
-    ['cdlDepth', 'свеча', 'глубина', 'насколько уходит под воду корма', 50, 180, 100, v => v + '%', v => scale(['CDL0', 'CDLE'], v / 100), ['CDL0', 'CDLE']],
-    ['cdlLong', 'свеча', 'как долго крутится', 'больше — дольше крутится на свече', 50, 200, 100, v => v + '%',
+    ['drops', 'вода', 'перепады', 'насколько сильно лодку тянет в яму бочки и в ложбину вала (уклон воды)', 0, 150, 150, v => (v < 1 ? 'выкл' : v + '%'), v => { P.KG = D.KG * v / 100; }, ['KG']],
+    ['flip', 'вода', 'бочка переворачивает', 'если в бочке накренился не в ту сторону (вверх по течению)', 50, 200, 200, v => v + '%', v => { P.HOLEBAD = D.HOLEBAD * v / 100; }, ['HOLEBAD']],
+    ['cdlEase', 'свеча', 'как легко встаёт', 'больше — свеча встаёт от более слабого разворота', 50, 200, 91, v => v + '%', v => { P.CDLW = D.CDLW * 100 / v; }, ['CDLW']],
+    ['cdlDepth', 'свеча', 'глубина', 'насколько уходит под воду корма', 50, 180, 93, v => v + '%', v => scale(['CDL0', 'CDLE'], v / 100), ['CDL0', 'CDLE']],
+    ['cdlLong', 'свеча', 'как долго крутится', 'больше — дольше крутится на свече', 50, 200, 83, v => v + '%',
       v => { P.CDLD = Math.min(0.98, D.CDLD * v / 100); P.CDLR = Math.min(1, D.CDLR * v / 100); }, ['CDLD', 'CDLR']],
   ];
   const M = {};                                          // id -> { v, def, inp, out, show, apply, keys }
@@ -7757,7 +7882,11 @@ const GAME = {};
     G.lean.update(sdt);
     if (G.running && !G.frozen) {
       S.KB = 1 + 0.3 * G.focus.k;                        // slow-mo: each stroke a little more effective
-      S.headAssist = (G.focusCfg.assist === undefined ? 0.25 : G.focusCfg.assist) * G.focus.k; S.assistGate = G.focus.gate >= 0 && !G.race.res[G.focus.gate] ? G.focus.gate : -1;   // slow-mo: the head reaches into the gate (sim/hull.js)
+      // the gate he is taking (the slow-mo's, else the next one still to take): the head goes for it (sim/hull.js) — a little
+      // always, the full reach in the slow-mo
+      { const fg = G.focus.gate >= 0 && !G.race.res[G.focus.gate] ? G.focus.gate : -1, np = S.firstPending ? S.firstPending(G.race) : -1;
+        S.assistGate = fg >= 0 ? fg : np >= 0 && np < S.GATES.length ? np : -1;
+        S.headAssist = (G.focusCfg.assist === undefined ? 0.25 : G.focusCfg.assist) * (0.6 + 0.4 * G.focus.k); }
       G.input.read(sdt, dt);
       S.updateVortices(sdt, b.x, b.y);
       const n = 8, h = sdt / n, vx0 = b.vx, vy0 = b.vy;
