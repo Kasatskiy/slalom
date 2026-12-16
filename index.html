@@ -5622,6 +5622,272 @@ void main(){
   GFX.drawTop = drawTop;
 })();
 
+/* ===== render/boat3d.js — v20: the K1 and its paddler as a real 3D model (Denis: «почему в 3д лодка и тип такие плоские»).
+   A hull of stations (a sharp ridge on the deck, the sides down to the waterline), the cockpit rim and spray deck, a paddler
+   sitting up in it (trunk from the hips to the shoulders, the bib with the start number, the helmet, arms by IK onto the
+   paddle), all as faces lit by the sun, culled and sorted far to near, drawn through the game's camera: heights lift toward
+   the screen's top by OBL x cam.obl (a low camera at the red gates sees him upright, from behind). Below the water a face is
+   drawn faded into it (the sunk stern of a candle, a blade in the water, the paddler of an upside-down boat).
+   The look follows Denis's photo of a modern slalom K1: black carbon, the bow in bright blue; grey top, white bib, white helmet. ===== */
+(() => {
+  'use strict';
+  const S = SIM;
+  const { LIGHT, V, OBL } = GFX;
+  let ctx = null;
+  let LX = 0, LY = -0.3, LW = 0.3, GU = 1, GV = 0, px = 0.003;
+  const VC = [0, 0, 1], LT = [0, 0, 1], HV = [0, 0, 1];
+  const WATER = [30, 44, 40];
+  let A = [], B = [];
+
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]); return l > 1e-9 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 0]; };
+  const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+  // local 3D (u forward, v right, z up; metres from the boat's middle) -> the local drawing plane (x = v, y = -u) + the lift
+  const P = p => [p[1] + LX * p[2], -p[0] + LY * p[2]];
+  // how near the camera: up counts, and so does being low on the screen (the camera looks from behind, from above)
+  const near = p => p[2] - LW * (p[0] * GU + p[1] * GV);
+
+  function setup(c, th) {
+    ctx = c;
+    const cs = Math.cos(th), sn = Math.sin(th), toL = (dx, dy) => [cs * dx + sn * dy, -sn * dx + cs * dy];
+    LW = OBL * (V.obl || 1);
+    const l = toL(V.SA * LW, -V.CA * LW); LX = l[0]; LY = l[1];
+    GU = -LY / LW; GV = LX / LW;                         // the screen's up on the ground, in (u, v)
+    const vc = nrm([-LW * GU, -LW * GV, 1]); VC[0] = vc[0]; VC[1] = vc[1]; VC[2] = vc[2];
+    const lp = toL(LIGHT[0], LIGHT[1]);                  // toward the sun (63 deg up), local
+    const lt = nrm([-lp[1] * 0.46, lp[0] * 0.46, 0.89]); LT[0] = lt[0]; LT[1] = lt[1]; LT[2] = lt[2];
+    const hv = nrm(add(LT, VC)); HV[0] = hv[0]; HV[1] = hv[1]; HV[2] = hv[2];
+    px = 1.1 / Math.max(5, V.cam ? V.cam.sc : 25);
+    A = []; B = [];
+  }
+
+  // the colour of a face: sun (Lambert), sky from above, a glossy highlight (Blinn) for carbon, paint and the helmet
+  function shade(c, n, gl) {
+    const dl = Math.max(0, dot(n, LT)), sp = Math.pow(Math.max(0, dot(n, HV)), 10 + 80 * gl) * (0.04 + 0.85 * gl);
+    const k = 0.46 + 0.16 * (0.5 + 0.5 * n[2]) + 0.48 * dl;   // a white bib in its own shade still reads white
+    return [Math.min(255, c[0] * k + 255 * sp), Math.min(255, c[1] * k + 255 * sp), Math.min(255, c[2] * k + 255 * sp)];
+  }
+  const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a === undefined ? 1 : a})`;
+  // keep the part of a polygon above (or below) the water, z = 0
+  function clipZ(pts, above) {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], ia = above ? a[2] >= 0 : a[2] < 0, ib = above ? b[2] >= 0 : b[2] < 0;
+      if (ia) out.push(a);
+      if (ia !== ib) { const t = a[2] / (a[2] - b[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 0]); }
+    }
+    return out;
+  }
+  function push(L, pts, col, alpha, bias) {
+    if (pts.length < 3) return;
+    let c = 0; for (const p of pts) c += near(p);
+    L.push({ q: pts.map(P), c: c / pts.length + (bias || 0), col: rgba(col, alpha), a: alpha === undefined ? 1 : alpha });
+  }
+  // a face: outward from ctr (or, two-sided, toward the camera); culled when it looks away; split at the waterline
+  function face(L, pts, base, gl, ctr, bias) {
+    let nx = 0, ny = 0, nz = 0, cx = 0, cy = 0, cz = 0; const n0 = pts.length;
+    for (let i = 0; i < n0; i++) {
+      const a = pts[i], b = pts[(i + 1) % n0];
+      nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]);
+      cx += a[0]; cy += a[1]; cz += a[2];
+    }
+    let n = nrm([nx, ny, nz]);
+    if (n[0] === 0 && n[1] === 0 && n[2] === 0) return;
+    if (ctr) { if (dot(n, [cx / n0 - ctr[0], cy / n0 - ctr[1], cz / n0 - ctr[2]]) < 0) n = mul(n, -1); if (dot(n, VC) < -0.02) return; }
+    else if (dot(n, VC) < 0) n = mul(n, -1);
+    const col = shade(base, n, gl);
+    let lo = false, hi = false; for (const p of pts) { if (p[2] < 0) lo = true; else hi = true; }
+    if (!lo) { push(L, pts, col, 1, bias); return; }
+    const wet = mix(col, WATER, 0.62);
+    if (!hi) { push(L, pts, wet, 0.55, bias); return; }
+    push(L, clipZ(pts, true), col, 1, bias); push(L, clipZ(pts, false), wet, 0.55, bias);
+  }
+  function draw(L) {
+    L.sort((a, b) => a.c - b.c);
+    ctx.lineJoin = 'round'; ctx.lineWidth = px;
+    for (const f of L) {
+      if (f.fn) { f.fn(); continue; }
+      const q = f.q; ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath();
+      ctx.fillStyle = f.col; ctx.fill();
+      if (f.a >= 1) { ctx.strokeStyle = f.col; ctx.stroke(); }   // close the hairline seams between faces
+    }
+  }
+
+  // ---------- shapes ----------
+  // a round limb (a tapered prism, n sides) from p to q
+  function limb(L, p, q, r0, r1, col, gl, n) {
+    n = n || 7;
+    const d = nrm(sub(q, p)), t0 = Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], e1 = nrm(cross(d, t0)), e2 = cross(d, e1);
+    const ring = (c, r) => { const o = []; for (let i = 0; i < n; i++) { const a = i / n * 6.2832; o.push(add(c, add(mul(e1, Math.cos(a) * r), mul(e2, Math.sin(a) * r)))); } return o; };
+    const A0 = ring(p, r0), A1 = ring(q, r1), ctr = lerp3(p, q, 0.5);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; face(L, [A0[i], A1[i], A1[j], A0[j]], col, gl, ctr); }
+  }
+  // an ellipsoid (rx along ax, ry along ay, rz along az), nl around, nt from the top; skip(lat, lon) leaves holes; colf picks a colour
+  function blob(L, c, ax, ay, az, rx, ry, rz, nl, nt, col, gl, skip, colf, t0, t1) {
+    t0 = t0 || 0; t1 = t1 || Math.PI;
+    const pt = (th, ph) => add(c, add(add(mul(ax, Math.sin(th) * Math.cos(ph) * rx), mul(ay, Math.sin(th) * Math.sin(ph) * ry)), mul(az, Math.cos(th) * rz)));
+    for (let i = 0; i < nt; i++) {
+      const a0 = t0 + (t1 - t0) * i / nt, a1 = t0 + (t1 - t0) * (i + 1) / nt;
+      for (let j = 0; j < nl; j++) {
+        const b0 = j / nl * 6.2832, b1 = (j + 1) / nl * 6.2832;
+        if (skip && skip((a0 + a1) / 2, (b0 + b1) / 2)) continue;
+        const cc = colf ? colf((a0 + a1) / 2, (b0 + b1) / 2, i, j) : col;
+        face(L, i === 0 && t0 === 0 ? [pt(a0, b0), pt(a1, b0), pt(a1, b1)] : [pt(a0, b0), pt(a1, b0), pt(a1, b1), pt(a0, b1)], cc, gl, c);
+      }
+    }
+  }
+
+  // ---------- the hull ----------
+  const CARBON = [27, 29, 33], BLUE = [22, 104, 218], RIM = [14, 15, 17], SKIRT = [24, 26, 29];
+  const deckAt = u => {
+    const a = Math.min(1, Math.abs(u) / 1.75), zs = 0.04 + 0.035 * (1 - a * a);
+    return [zs, zs + 0.025 + 0.10 * Math.pow(Math.max(0, 1 - Math.pow(a, 1.5)), 1.2)];
+  };
+  const deckZ = (u, v) => { const [zs, zd] = deckAt(u), w = Math.max(1e-3, S.hw(u)), f = Math.min(1, Math.abs(v) / w); return zs + (zd - zs) * (1 - Math.pow(f, 1.7)); };
+  function hull(c, b, an, o) {
+    const T = o.T, NS = 26, secs = [], us = [];
+    for (let i = 0; i <= NS; i++) {
+      const u = -1.75 * Math.cos(Math.PI * i / NS), w = S.hw(u), [zs, zd] = deckAt(u), D = zd - zs;
+      us.push(u);
+      secs.push([[u, w * 0.9, 0], [u, w, zs], [u, w * 0.74, zs + 0.5 * D], [u, w * 0.4, zs + 0.86 * D], [u, w * 0.1, zd - 0.004], [u, 0, zd],
+        [u, -w * 0.1, zd - 0.004], [u, -w * 0.4, zs + 0.86 * D], [u, -w * 0.74, zs + 0.5 * D], [u, -w, zs], [u, -w * 0.9, 0]].map(T));
+    }
+    for (let i = 0; i < NS; i++) {
+      const um = (us[i] + us[i + 1]) / 2, bl = Math.min(1, Math.max(0, (um - 1.08) / 0.2)), base = mix(CARBON, BLUE, bl), ctr = T([um, 0, 0.05]);
+      for (let j = 0; j < 10; j++) face(A, [secs[i][j], secs[i + 1][j], secs[i + 1][j + 1], secs[i][j + 1]], j === 0 || j === 9 ? mix(base, [10, 11, 13], 0.3) : base, 0.5, ctr);
+    }
+    // the cockpit: the rim (a glossy black lip on a sloped skirt) and the neoprene spray deck inside it
+    const NC = 24, ca = 0.43, cb = 0.235, cu = -0.02, ring = (s, dz) => { const o2 = []; for (let i = 0; i < NC; i++) { const a = i / NC * 6.2832, u = cu + ca * s * Math.cos(a), v = cb * s * Math.sin(a); o2.push(T([u, v, deckZ(u, v) + dz])); } return o2; };
+    const R0 = ring(1.12, 0.0), R1 = ring(1.03, 0.03), R2 = ring(0.97, 0.03), ctrC = T([cu, 0, 0.12]);
+    for (let i = 0; i < NC; i++) {
+      const j = (i + 1) % NC;
+      face(A, [R0[i], R1[i], R1[j], R0[j]], RIM, 0.55, ctrC);
+      face(A, [R1[i], R2[i], R2[j], R1[j]], RIM, 0.65, T([cu, 0, -0.5]));
+    }
+    const SD = ring(0.97, 0.022);
+    face(A, SD, SKIRT, 0.12, T([cu, 0, -0.5]));
+    // the end grab loops
+    for (const u of [1.62, -1.62]) { const z = deckAt(u)[1] + 0.015; limb(A, T([u - 0.03, -0.02, z]), T([u + 0.03, 0.02, z]), 0.008, 0.008, [12, 12, 14], 0.3, 4); }
+  }
+
+  // ---------- the paddler ----------
+  const CAG = [92, 98, 106], SLEEVE = [150, 156, 162], BIB = [238, 238, 234], SKIN = [214, 168, 136], HELMET = [240, 241, 242], VENT = [44, 48, 52],
+    PEAK = [24, 26, 29], COLLAR = [22, 28, 38], NUM = '#2a5fc8';
+  function paddler(c, b, an, o) {
+    const T = o.T, Tp = o.Tp, yaw = an.yaw, hu = b.headU === undefined ? 0.1 : b.headU, hv = b.headV || 0, hip = -0.08;
+    const lean = an.lean || 0, lk = Math.max(-0.05, Math.min(0.25, lean - 0.07)) * 0.3;
+    const shZ = b.shZ !== undefined ? b.shZ : 0.64, headZ = b.headZ !== undefined ? b.headZ : 0.97, bk = b.back || 0;
+    const W = T([hip, 0, 0.16]), Sh = Tp([hip + (hu - hip) * 0.8 - 0.04 + lk, hv * 0.85, shZ]), H = Tp([hu, hv, headZ]);
+    // the trunk's frame: a up the spine, s across the shoulders (turned with the trunk's twist), f forward out of the chest
+    const a = nrm(sub(Sh, W));
+    let s = [-Math.sin(yaw), Math.cos(yaw), 0]; s = nrm(sub(s, mul(a, dot(s, a)))); const f = cross(s, a);   // f: out of the chest
+    const fwd = f, back = mul(f, -1);
+    // sections up the trunk: [t, half-width, half-depth, bib?]
+    const SEC = [[0, 0.150, 0.110, 0], [0.28, 0.160, 0.118, 1], [0.58, 0.186, 0.128, 1], [0.85, 0.206, 0.118, 1], [1.0, 0.19, 0.095, 0], [1.1, 0.12, 0.07, 0]];
+    const N = 14, rings = SEC.map(([t, w, d]) => { const cc = lerp3(W, add(Sh, mul(a, 0.0)), t); const o2 = []; for (let i = 0; i < N; i++) { const q = i / N * 6.2832; o2.push(add(cc, add(mul(s, Math.cos(q) * w), mul(f, Math.sin(q) * d)))); } return o2; });
+    const ctrT = lerp3(W, Sh, 0.5);
+    for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N, q = (i + 0.5) / N * 6.2832, panel = (r === 1 || r === 2) && Math.abs(Math.sin(q)) > 0.45;   // the bib: chest and back panels
+      face(B, [rings[r][i], rings[r + 1][i], rings[r + 1][j], rings[r][j]], panel ? BIB : CAG, panel ? 0.05 : 0.08, ctrT);
+    }
+    { const top = add(Sh, mul(a, 0.12)), rl = rings[rings.length - 1]; for (let i = 0; i < N; i++) face(B, [rl[i], rl[(i + 1) % N], top], CAG, 0.08, ctrT); }
+    // the number on the back panel (from behind, the camera's way at a red gate)
+    {
+      const bc = add(lerp3(W, Sh, 0.56), mul(back, 0.13)), nb = back;
+      if (dot(nb, VC) > 0.05) {
+        const c0 = P(bc), cx = P(add(bc, mul(s, 0.1))), cy = P(add(bc, mul(a, -0.1)));
+        B.push({ c: near(bc) + 0.02, fn: () => {
+          ctx.save(); ctx.transform((cx[0] - c0[0]) * 10, (cx[1] - c0[1]) * 10, (cy[0] - c0[0]) * 10, (cy[1] - c0[1]) * 10, c0[0], c0[1]);
+          ctx.fillStyle = NUM; ctx.font = '800 0.15px "Helvetica Neue",Arial,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('12', 0, 0); ctx.restore(); } });
+      }
+    }
+    // the collar and the neck up to the head
+    const up = nrm(sub(H, Sh));
+    limb(B, add(Sh, mul(a, 0.07)), sub(H, mul(up, 0.07)), 0.055, 0.05, SKIN, 0.05, 6);
+    blob(B, add(Sh, mul(a, 0.085)), s, fwd, a, 0.085, 0.075, 0.03, 10, 2, COLLAR, 0.1);
+    // the helmet: it turns to the gate he is taking (an.look); lying back, it tips up to the sky
+    const lookA = yaw * 0.35 + (an.look || 0);
+    let hf = [Math.cos(lookA), Math.sin(lookA), 0];
+    hf = nrm(add(mul(hf, 1 - 0.7 * bk), [0, 0, 0.9 * bk]));
+    const hz = nrm(sub([0, 0, 1], mul(hf, hf[2]))), hr = cross(hf, hz);
+    blob(B, add(H, mul(hf, 0.07 - 0.02 * bk)), hr, hf, hz, 0.065, 0.06, 0.08, 8, 4, SKIN, 0.05, null, null, 0.6, Math.PI);   // the face
+    const face0 = (th, ph) => th > 1.25 && Math.cos(ph) > 0.35;   // the opening for the face
+    blob(B, H, hf, hr, hz, 0.13, 0.112, 0.118, 14, 6, HELMET, 0.55, face0,
+      (th, ph, i, j) => (i >= 1 && i <= 2 && (j % 3 === 1) ? VENT : HELMET), 0, 1.95);
+    { // the peak over the eyes
+      const pts = [];
+      for (let i = 0; i <= 6; i++) { const ph = -1.0 + 2.0 * i / 6, d = add(mul(hf, Math.cos(ph)), mul(hr, Math.sin(ph))); pts.push(add(H, add(mul(d, 0.125), mul(hz, -0.005)))); }
+      for (let i = 6; i >= 0; i--) { const ph = -1.0 + 2.0 * i / 6, d = add(mul(hf, Math.cos(ph)), mul(hr, Math.sin(ph))); pts.push(add(H, add(mul(d, 0.125 + 0.05 * Math.cos(ph)), mul(hz, -0.02)))); }
+      face(B, pts, PEAK, 0.3, null);
+    }
+    // the paddle (lying back, a dry one comes back with the shoulders)
+    const pb = bk * (an.R[2] > 0.05 && an.L[2] > 0.05 ? 0.34 : 0.12);
+    const R = [an.R[0] - pb, an.R[1], an.R[2] + pb * 0.3], Lb = [an.L[0] - pb, an.L[1], an.L[2] + pb * 0.3];
+    const ax = nrm(sub(R, Lb)), along = t => lerp3(Lb, R, t);
+    limb(B, add(Lb, mul(ax, 0.2)), sub(R, mul(ax, 0.2)), 0.017, 0.017, [16, 17, 19], 0.6, 6);
+    for (const [C, sg, wv] of [[Lb, -1, an.wvL], [R, 1, an.wvR]]) {
+      const d = mul(ax, sg), prof = [[0, 0.02], [0.12, 0.056], [0.3, 0.086], [0.55, 0.1], [0.78, 0.094], [0.92, 0.07], [1, 0.0]], pts = [];
+      for (const [t, w] of prof) pts.push(add(C, add(mul(d, t * 0.46 - 0.23), mul(wv, w))));
+      for (let i = prof.length - 1; i >= 0; i--) { const [t, w] = prof[i]; pts.push(add(C, add(mul(d, t * 0.46 - 0.23), mul(wv, -w * (t > 0.5 ? 0.86 : 1))))); }
+      face(B, pts, [22, 24, 27], 0.55, null);
+      face(B, [add(C, mul(d, 0.2)), add(C, add(mul(d, 0.215), mul(wv, 0.03))), add(C, add(mul(d, 0.215), mul(wv, -0.03)))], [230, 90, 30], 0.2, null, 0.005);   // a coloured tip
+    }
+    // arms: shoulder -> elbow (IK, 2 x 33 cm) -> hand on the shaft
+    const SR = add(Sh, add(mul(s, 0.2), mul(a, -0.03))), SL = add(Sh, add(mul(s, -0.2), mul(a, -0.03)));
+    const lowL = Lb[2] < R[2] - 0.2, lowR = R[2] < Lb[2] - 0.2;
+    for (const [S0in, Hh, side, low] of [[SL, along(0.3), -1, lowL], [SR, along(0.7), 1, lowR]]) {
+      let S0 = S0in;
+      { const ex = Math.hypot(Hh[0] - S0[0], Hh[1] - S0[1], Hh[2] - S0[2]) - 0.66; if (ex > 0) S0 = lerp3(S0, Hh, Math.min(0.12, ex) / (ex + 0.66)); }
+      const dd = sub(Hh, S0), dl = Math.hypot(dd[0], dd[1], dd[2]), Ls = 0.33;
+      let E;
+      if (dl >= 2 * Ls) E = lerp3(S0, Hh, 0.5);
+      else {
+        const h = Math.sqrt(Math.max(0, Ls * Ls - dl * dl / 4));
+        let o2 = [0, low ? side * 0.25 : side, low ? -1 : -0.6]; const k = dot(o2, dd) / (dl * dl); o2 = nrm(sub(o2, mul(dd, k)));
+        E = add(lerp3(S0, Hh, 0.5), mul(o2, h));
+      }
+      blob(B, S0, s, fwd, a, 0.07, 0.066, 0.066, 10, 5, CAG, 0.08);          // the shoulder
+      limb(B, S0, E, 0.058, 0.047, SLEEVE, 0.1, 9);
+      blob(B, E, s, fwd, a, 0.047, 0.047, 0.047, 8, 4, SLEEVE, 0.1);
+      const Wr = lerp3(E, Hh, 0.86);
+      limb(B, E, Wr, 0.046, 0.036, SLEEVE, 0.1, 9);
+      limb(B, Wr, lerp3(E, Hh, 0.95), 0.038, 0.037, [18, 19, 21], 0.2, 6);   // the wrist gasket
+      blob(B, Hh, s, fwd, a, 0.046, 0.046, 0.05, 8, 4, SKIN, 0.05);         // the fist round the shaft
+    }
+  }
+
+  // the whole boat: hull (+ cockpit) and the paddler, each sorted; between the two, `mid` (the water's own drawing over the deck)
+  function drawBoat3D(c, b, an, t, o, mid) {
+    setup(c, b.th);
+    // the hull's pose: edged (+ the right side down), the candle (the bow up, the stern down about the cockpit), upside down
+    const e = o.e || 0, k = o.k || 0, roll = o.roll || 0;
+    const rA = e * 0.38 + roll * Math.PI * (b.capDir || 1), pA = k * 0.5;
+    const cr = Math.cos(rA), sr = Math.sin(rA), cp = Math.cos(pA), sp = Math.sin(pA), zc = 0.06;
+    const T = p => {
+      let u = p[0], v = p[1], z = p[2] - zc;
+      const v2 = v * cr - z * sr, z2 = v * sr + z * cr; v = v2; z = z2;      // roll about the keel line
+      const u3 = u * cp - z * sp, z3 = u * sp + z * cp; u = u3; z = z3;      // pitch about the cockpit
+      return [u, v, z + zc - (k > 0.02 ? 0.12 * k : 0) - (roll > 0.02 ? 0.25 * Math.sin(roll * Math.PI) : 0)];
+    };
+    const Tp = roll > 0.02 ? T : (p => p);
+    hull(c, b, an, { T });
+    draw(A);
+    if (mid) mid();
+    paddler(c, b, an, { T, Tp });
+    draw(B);
+  }
+  // a height as drawn here (the head marker's thread)
+  const lift3 = z => [LX * z, LY * z];
+  GFX.boat3d = { drawBoat3D, lift3 };
+})();
+
 /* ===== render/boat.js — the K1 and its paddler (top view, oblique heights), the paddle from the animation (game/anim.js) ===== */
 (() => {
   'use strict';
@@ -5741,6 +6007,57 @@ void main(){
       hullPath(1.07); ctx.strokeStyle = 'rgba(2,12,12,.28)'; ctx.lineWidth = 0.05; ctx.stroke();
       hullPath(1.13); ctx.strokeStyle = `rgba(225,236,230,${0.16 + 0.10 * Math.min(1, sp / 2.5)})`; ctx.lineWidth = 0.014; ctx.setLineDash([0.22, 0.05, 0.1, 0.04]); ctx.lineDashOffset = -t * 0.6; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
     }
+    // the water's own drawing over the deck (between the hull and the paddler)
+    function waterOver() {
+    // ---- submerged ends: water and foam over bow / stern
+    const subS = an.subS, subB = an.subB;
+    ctx.save(); hullPath(1.15); ctx.clip();
+    if (subS > 0.02) {
+      const g = ctx.createLinearGradient(0, 1.75, 0, 1.75 - 1.3 * subS - 0.1);
+      g.addColorStop(0, `rgba(24,32,28,${Math.min(0.92, 0.5 + subS * 0.5)})`); g.addColorStop(1, 'rgba(24,32,28,0)');
+      ctx.fillStyle = g; ctx.fillRect(-0.5, 0.2, 1, 1.6);
+    }
+    if (subB > 0.02) {
+      const g = ctx.createLinearGradient(0, -1.75, 0, -1.75 + 1.1 * subB + 0.1);
+      g.addColorStop(0, `rgba(24,32,28,${Math.min(0.9, 0.45 + subB * 0.5)})`); g.addColorStop(1, 'rgba(24,32,28,0)');
+      ctx.fillStyle = g; ctx.fillRect(-0.5, -1.8, 1, 1.6);
+    }
+    ctx.restore();
+    for (const [sub, y0, dirn] of [[subS, 1.75, -1], [subB, -1.75, 1]]) if (sub > 0.08) {
+      const yy = y0 + dirn * (1.25 * sub);
+      ctx.fillStyle = `rgba(240,240,232,${Math.min(0.85, sub)})`;
+      for (let k = 0; k < 6; k++) { const ph = t * 4 + k * 1.7; ctx.beginPath(); ctx.arc(Math.sin(ph) * S.hw(-yy) * 1.3, yy + Math.cos(ph * 1.3) * 0.08, 0.03 + 0.03 * ((k * 7) % 3), 0, 6.2832); ctx.fill(); }
+    }
+    if (capsized && roll > 0.5) {
+      ctx.fillStyle = 'rgba(240,240,232,.7)';
+      for (let k = 0; k < 10; k++) { const a = k * 0.63 + t * 2; ctx.beginPath(); ctx.arc(Math.cos(a) * 0.55, Math.sin(a) * 1.4, 0.05, 0, 6.2832); ctx.fill(); }
+      return true;
+    }
+    // in a hole: the white water piles over the deck, the boat sits buried in it to the cockpit
+    const ih = capsized ? 0 : S.clamp(((b.inHole || 0) - 0.25) / 0.5, 0, 1);
+    if (ih > 0.02) {
+      ctx.fillStyle = `rgba(236,231,214,${0.82 * ih})`;
+      for (let i = 0; i < 16; i++) { const u = -1.7 + 3.4 * ((i * 7) % 16) / 15, ph = t * (3 + (i % 4)) + i * 1.9;
+        if (Math.abs(u) < 0.45) continue;
+        const r = 0.12 + 0.08 * (0.5 + 0.5 * Math.sin(ph)), vv = (S.hw(u) + 0.05) * Math.sin(ph * 0.7 + i);
+        ctx.beginPath(); ctx.arc(vv, -u + 0.06 * Math.cos(ph), r, 0, 6.2832); ctx.fill(); }
+      ctx.strokeStyle = `rgba(245,245,238,${0.7 * ih})`; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.ellipse(0, 0, 0.34, 0.52, 0, 0, 6.2832); ctx.stroke();
+    }
+    // the candle: white water where the deck goes under (across the boat at the waterline, piled up at the sides)
+    if (under) {
+      const hw0 = S.hw(uw) + 0.06, wl = 0.08 + 0.04 * Math.sin(t * 7);
+      ctx.fillStyle = `rgba(244,245,240,${0.9 * kk})`;
+      ctx.beginPath(); ctx.ellipse(0, -uw + 0.04, hw0 * 1.35 + 0.08, wl + 0.06, 0, 0, 6.2832); ctx.fill();
+      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sd * (hw0 + 0.1), -uw + 0.12, 0.16, 0.24, 0, 0, 6.2832); ctx.fill(); }
+      ctx.fillStyle = `rgba(250,250,246,${0.85 * kk})`;
+      for (let i = 0; i < 8; i++) { const x = (i / 7 - 0.5) * 2 * (hw0 * 1.5 + 0.1), ph = t * 9 + i * 1.7; ctx.beginPath(); ctx.arc(x, -uw - 0.06 + 0.05 * Math.sin(ph), 0.04 + 0.02 * Math.cos(ph), 0, 6.2832); ctx.fill(); }
+    }
+      return false;
+    }
+    // v20: the boat and the paddler as a real 3D model (render/boat3d.js); the old flat drawing stays for «лодка: плоская»
+    const D3 = window.__boat3d !== false && GFX.boat3d;
+    if (D3) GFX.boat3d.drawBoat3D(ctx, b, an, t, { e, k, roll }, waterOver);
+    else {
     if (roll > 0.5) {
       // upside down: dark hull bottom
       ctx.save(); ctx.scale(Math.abs(Math.cos(roll * Math.PI)) * 0.8 + 0.2, 1); hullPath(); ctx.fillStyle = '#26292b'; ctx.fill();
@@ -5813,49 +6130,7 @@ void main(){
       }
       ctx.restore();
     }
-    // ---- submerged ends: water and foam over bow / stern
-    const subS = an.subS, subB = an.subB;
-    ctx.save(); hullPath(1.15); ctx.clip();
-    if (subS > 0.02) {
-      const g = ctx.createLinearGradient(0, 1.75, 0, 1.75 - 1.3 * subS - 0.1);
-      g.addColorStop(0, `rgba(24,32,28,${Math.min(0.92, 0.5 + subS * 0.5)})`); g.addColorStop(1, 'rgba(24,32,28,0)');
-      ctx.fillStyle = g; ctx.fillRect(-0.5, 0.2, 1, 1.6);
-    }
-    if (subB > 0.02) {
-      const g = ctx.createLinearGradient(0, -1.75, 0, -1.75 + 1.1 * subB + 0.1);
-      g.addColorStop(0, `rgba(24,32,28,${Math.min(0.9, 0.45 + subB * 0.5)})`); g.addColorStop(1, 'rgba(24,32,28,0)');
-      ctx.fillStyle = g; ctx.fillRect(-0.5, -1.8, 1, 1.6);
-    }
-    ctx.restore();
-    for (const [sub, y0, dirn] of [[subS, 1.75, -1], [subB, -1.75, 1]]) if (sub > 0.08) {
-      const yy = y0 + dirn * (1.25 * sub);
-      ctx.fillStyle = `rgba(240,240,232,${Math.min(0.85, sub)})`;
-      for (let k = 0; k < 6; k++) { const ph = t * 4 + k * 1.7; ctx.beginPath(); ctx.arc(Math.sin(ph) * S.hw(-yy) * 1.3, yy + Math.cos(ph * 1.3) * 0.08, 0.03 + 0.03 * ((k * 7) % 3), 0, 6.2832); ctx.fill(); }
-    }
-    if (capsized && roll > 0.5) {
-      ctx.fillStyle = 'rgba(240,240,232,.7)';
-      for (let k = 0; k < 10; k++) { const a = k * 0.63 + t * 2; ctx.beginPath(); ctx.arc(Math.cos(a) * 0.55, Math.sin(a) * 1.4, 0.05, 0, 6.2832); ctx.fill(); }
-      ctx.restore(); return;
-    }
-    // in a hole: the white water piles over the deck, the boat sits buried in it to the cockpit
-    const ih = capsized ? 0 : S.clamp(((b.inHole || 0) - 0.25) / 0.5, 0, 1);
-    if (ih > 0.02) {
-      ctx.fillStyle = `rgba(236,231,214,${0.82 * ih})`;
-      for (let i = 0; i < 16; i++) { const u = -1.7 + 3.4 * ((i * 7) % 16) / 15, ph = t * (3 + (i % 4)) + i * 1.9;
-        if (Math.abs(u) < 0.45) continue;
-        const r = 0.12 + 0.08 * (0.5 + 0.5 * Math.sin(ph)), vv = (S.hw(u) + 0.05) * Math.sin(ph * 0.7 + i);
-        ctx.beginPath(); ctx.arc(vv, -u + 0.06 * Math.cos(ph), r, 0, 6.2832); ctx.fill(); }
-      ctx.strokeStyle = `rgba(245,245,238,${0.7 * ih})`; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.ellipse(0, 0, 0.34, 0.52, 0, 0, 6.2832); ctx.stroke();
-    }
-    // the candle: white water where the deck goes under (across the boat at the waterline, piled up at the sides)
-    if (under) {
-      const hw0 = S.hw(uw) + 0.06, wl = 0.08 + 0.04 * Math.sin(t * 7);
-      ctx.fillStyle = `rgba(244,245,240,${0.9 * kk})`;
-      ctx.beginPath(); ctx.ellipse(0, -uw + 0.04, hw0 * 1.35 + 0.08, wl + 0.06, 0, 0, 6.2832); ctx.fill();
-      for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sd * (hw0 + 0.1), -uw + 0.12, 0.16, 0.24, 0, 0, 6.2832); ctx.fill(); }
-      ctx.fillStyle = `rgba(250,250,246,${0.85 * kk})`;
-      for (let i = 0; i < 8; i++) { const x = (i / 7 - 0.5) * 2 * (hw0 * 1.5 + 0.1), ph = t * 9 + i * 1.7; ctx.beginPath(); ctx.arc(x, -uw - 0.06 + 0.05 * Math.sin(ph), 0.04 + 0.02 * Math.cos(ph), 0, 6.2832); ctx.fill(); }
-    }
+    if (waterOver()) { ctx.restore(); return; }
     // ---- cockpit + spray deck
     ctx.save(); ctx.scale(1 - roll * 0.8, 1); ctx.translate(0.08 * e, 0);
     // the coaming (a glossy black rim, its lip catching the sun) and the neoprene spray deck stretched over it, pulled into
@@ -6060,6 +6335,7 @@ void main(){
     }
     if (highPaddle) paddle();
     ctx.restore();
+    }
     // a big hole (L, XL): the pile comes over the paddler too, and for a moment the boat is gone in the foam
     const deep = capsized ? 0 : S.clamp(((b.inHole || 0) - 0.8) / 0.35, 0, 1);
     if (deep > 0.02) {
@@ -6076,7 +6352,7 @@ void main(){
     // (in the race it shows only right by a pole: where it matters)
     const mark = (typeof training === 'number' ? training : training ? 1 : 0) * (training === true || training === 1 ? 1 : S.clamp((1.6 - (b.poleNear || 9)) / 0.5, 0, 1));
     if (mark > 0.05) {
-      const hz = lift(headZ);
+      const hu = b.headU === undefined ? 0.1 : b.headU, hv = b.headV || 0, hz = (D3 ? GFX.boat3d.lift3 : lift)(b.headZ !== undefined ? b.headZ : 0.97);
       ctx.globalAlpha = Math.min(1, mark);
       ctx.strokeStyle = 'rgba(120,230,255,.55)'; ctx.lineWidth = 0.015; ctx.beginPath(); ctx.moveTo(hv, -hu); ctx.lineTo(hv + hz[0], -hu + hz[1]); ctx.stroke();
       ctx.fillStyle = 'rgba(8,20,26,.8)'; ctx.beginPath(); ctx.arc(hv, -hu, 0.05, 0, 6.2832); ctx.fill();
@@ -7176,6 +7452,8 @@ const GAME = {};
   const MACROS = [
     ['water', 'картинка', 'вода', 'как выглядит вода: фото — как на твоих фото канала, кино — тёмная глянцевая, дрон, сочный', 0, 3, 0,
       v => ['дрон', 'сочный', 'кино', 'фото'][v] || 'фото', v => { window.__waterStyle = v; }, []],
+    ['boat3d', 'картинка', 'лодка', '3D — настоящая модель лодки и гребца (видно сбоку и сзади, как на фото); плоская — старая картинка сверху', 0, 1, 1,
+      v => (v ? '3D' : 'плоская'), v => { window.__boat3d = !!v; }, []],
     ['slow', 'у красных ворот', 'слоумо', 'когда подъезжаешь к красным, время замедляется. 0 — выкл', 0, 75, 60,
       v => (v < 1 ? 'выкл' : (100 / (100 - v)).toFixed(1) + '× медленнее'), v => { G.focusCfg.slow = 1 - v / 100; }, []],
     ['zoom', 'у красных ворот', 'приближение камеры', 'насколько камера наезжает на лодку у красных', 100, 400, 250,
