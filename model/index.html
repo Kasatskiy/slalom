@@ -223,8 +223,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
     Mr.grid(rows, true);
   }
   // the cockpit: the rim; the spray deck from the rim to the tunnel round the waist (uv: the deck's plan, for the texture)
-  function cockpit(Mr, Ms, T, waist) {
-    coaming(Mr, T);
+  function sprayDeck(Ms, T, waist) {
     const NW = waist[0].length, rings = [], plan = [];
     const ring = (sc, dy) => { const r = []; for (let i = 0; i < NW; i++) { const t = i / NW * 2 * Math.PI; r.push([CK.x + CK.a * sc * Math.cos(t), deckY(CK.x + CK.a * Math.cos(t), CK.b * Math.sin(t)) + dy, CK.b * sc * Math.sin(t)]); } return r; };
     for (const r of [ring(1.068, 0.013), ring(1.064, 0.026)]) { rings.push(r.map(T)); plan.push(r.map(p => [p[0], p[2]])); }
@@ -241,7 +240,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
     }
     for (const w of wL) { rings.push(w); plan.push(w.map(p => [p[0], p[2]])); }
     Ms.grid(rings, true, null, (i, j) => { const [x, z] = plan[i][j]; return [clamp((x - CK.x) / CK.a, -1.2, 1.2), clamp(z / CK.b, -1.2, 1.2)]; });
-    // the release loop at the front and its orange ball
+  }
+  function releaseLoop(Mr, T) {                          // the spray deck's release loop at the front and its orange ball
     const f = T([CK.x + CK.a + 0.03, deckY(CK.x + CK.a, 0) + 0.034, 0]);
     Mr.tube(spline([add(f, [-0.02, 0, 0.035]), add(f, [0.04, 0.01, 0.03]), add(f, [0.06, 0.012, 0]), add(f, [0.04, 0.01, -0.03]), add(f, [-0.02, 0, -0.035])], 4), () => 0.008, 6, () => C.neo);
     Mr.ellipsoid(add(f, [0.06, 0.012, 0]), [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [0.016, 0.016, 0.012], 12, 6, () => C.orange);
@@ -329,26 +329,56 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
   }
 
   // ---------- the whole model ----------
+  // the boat's fixed parts (the hull, the coaming, the release loop) and the eyes are built once, in their own frames; each
+  // call places them (xf): the boat by its edge, pitch and drop, the eyes with the head
+  const mat = (col, rough, spec) => ({ col, rough, spec });
+  let STATIC = null;
+  function statics() {
+    if (STATIC) return STATIC;
+    const I = p => p;
+    const hullM = new Mesh('hull', mat(C.carbon, 0.16, 0.55)), rimM = new Mesh('rim', mat(C.rim, 0.3, 0.55)), eyes = new Mesh('eyes', mat([0.92, 0.9, 0.86], 0.06, 0.9));
+    hullM.tex = 'carbon';
+    hull(hullM, I); coaming(rimM, I); releaseLoop(rimM, I);
+    // the eyes in the head's frame: glossy balls with the iris and the pupil
+    const IR = [0.34, 0.40, 0.38], LIMB = [0.12, 0.14, 0.14], PU = [0.02, 0.02, 0.02], WH = [0.93, 0.91, 0.87];
+    for (const zs of [-1, 1]) eyes.ellipsoid([0.083, 0.004, 0.033 * zs], [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [0.0126, 0.0126, 0.0126], 28, 48,
+      (i) => { const th = Math.PI * i / 48, k = Math.cos(th); return k > 0.972 ? PU : k > 0.885 ? mixc(IR, [0.5, 0.52, 0.45], sm(0.972, 0.9, k) * 0.4) : k > 0.862 ? LIMB : WH; });
+    for (const m of [hullM, rimM, eyes]) m.static = true;
+    STATIC = { hull: hullM, rim: rimM, eyes };
+    return STATIC;
+  }
+  const placed = (m, xf) => ({ name: m.name, mat: m.mat, pos: m.pos, col: m.col, idx: m.idx, uv: m.uv, tex: m.tex, static: true, xf });
+
+  // pose: the viewer's (phase: the built-in stroke) or the game's: pose.paddle = { neg, pos: the blades' middles (z < 0, z > 0),
+  // wNeg, wPos: their width directions } in the boat's frame, with pose.twist, pose.lean, pose.tilt, pose.head, pose.headUp
   function buildKayak(pose) {
     pose = pose || {};
-    const mat = (col, rough, spec) => ({ col, rough, spec });
-    const P = {
-      hull: new Mesh('hull', mat(C.carbon, 0.16, 0.55)), rim: new Mesh('rim', mat(C.rim, 0.3, 0.55)), spray: new Mesh('spray deck', mat(C.neo, 0.6, 0.25)),
-      arms: new Mesh('arms', mat(C.sleeve, 0.78, 0.14)), paddle: new Mesh('paddle', mat(C.paddle, 0.28, 0.6)),
-    };
-    P.spray.tex = 'spray'; P.hull.tex = 'carbon';
-    const e = pose.edge || 0, back = pose.back || 0, pch = -0.05 * back;
-    const T = p => { let q = rot(p, [1, 0, 0], -e); q = rot(q, [0, 0, 1], pch); return q; };
-    hull(P.hull, T);
-    // the stroke: the hands from the keys; the trunk twists and leans so the lower arm is straight at the catch and the
-    // top arm straight at the exit
-    const hip = T(HIP), tilt = e * 0.35;
-    const st = strokeAt(pose.phase === undefined ? 0.06 : pose.phase);
-    const lean = st.ln + (pose.lean || 0) - 0.95 * back, twist = st.tw + (pose.twist || 0);
+    const ST = statics();
+    const P = { spray: new Mesh('spray deck', mat(C.neo, 0.6, 0.25)), arms: new Mesh('arms', mat(C.sleeve, 0.78, 0.14)), paddle: new Mesh('paddle', mat(C.paddle, 0.28, 0.6)) };
+    P.spray.tex = 'spray';
+    const e = pose.edge || 0, back = pose.back || 0, pch = pose.pitch !== undefined ? pose.pitch : -0.05 * back, drop = pose.drop || 0;
+    // the boat's frame: rolled on its edge, pitched (the bow up), dropped
+    const rotB = p => rot(rot(p, [1, 0, 0], -e), [0, 0, 1], pch);
+    const boatXf = F([0, -drop, 0], rotB([1, 0, 0]), rotB([0, 1, 0]), rotB([0, 0, 1])), T = boatXf.at;
+    const hip = T(HIP), ext = !!pose.paddle;
+    let lean, twist, tilt, low, R, L, PD = null;
+    if (ext) {
+      // the game's paddle: the hands at the grips, 0.43 m in from each blade's middle
+      const pd = pose.paddle, ax = norm(sub(pd.pos, pd.neg));
+      PD = { neg: pd.neg.slice(), pos: pd.pos.slice() };
+      R = add(pd.neg, mul(ax, BL)); L = sub(pd.pos, mul(ax, BL));
+      lean = pose.lean || 0; twist = pose.twist || 0; tilt = (pose.tilt || 0) + e * 0.35;
+      low = clamp(0.5 + (L[1] - R[1]) / 0.3, 0, 1);
+    } else {
+      // the stroke: the hands from the keys; the trunk twists and leans so the lower arm is straight at the catch and the
+      // top arm straight at the exit
+      const st = strokeAt(pose.phase === undefined ? 0.06 : pose.phase);
+      lean = st.ln + (pose.lean || 0) - 0.95 * back; twist = st.tw + (pose.twist || 0); tilt = e * 0.35; low = st.low;
+      // leaning or lying back, the hands come along with the shoulders
+      const tf0 = torsoFrame(hip, lean, twist, tilt), ref = torsoFrame(hip, st.ln, twist, tilt), dl = sub(tf0.at([0, 0.5, 0]), ref.at([0, 0.5, 0]));
+      R = add(st.R, mul(dl, 0.85)); L = add(st.L, mul(dl, 0.85));
+    }
     const tf = torsoFrame(hip, lean, twist, tilt);
-    // leaning or lying back, the hands come along with the shoulders
-    const ref = torsoFrame(hip, st.ln, twist, tilt), dl = sub(tf.at([0, 0.5, 0]), ref.at([0, 0.5, 0]));
-    let R = add(st.R, mul(dl, 0.85)), L = add(st.L, mul(dl, 0.85));
     // the shaft never goes through the trunk or the head: pushed out the shortest way
     for (const [c0, c1, rad] of [[tf.at([0.02, 0.22, 0]), tf.at([0.02, 0.56, 0]), 0.21], [tf.at([0.06, 0.82, 0]), tf.at([0.06, 0.82, 0]), 0.21]]) {
       const d = norm(sub(L, R)), M = lerp(R, L, 0.5); let best = null;
@@ -356,9 +386,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
         const pt = add(M, mul(d, s)), ab = sub(c1, c0), h = clamp(dot(sub(pt, c0), ab) / (dot(ab, ab) || 1), 0, 1), q = add(c0, mul(ab, h)), dd = len(sub(pt, q));
         if (!best || dd < best.dd) best = { dd, pt, q };
       }
-      if (best.dd < rad) { const push = mul(norm(sub(best.pt, best.q)), rad - best.dd); R = add(R, push); L = add(L, push); }
+      if (best.dd < rad) { const push = mul(norm(sub(best.pt, best.q)), rad - best.dd); R = add(R, push); L = add(L, push); if (PD) { PD.neg = add(PD.neg, push); PD.pos = add(PD.pos, push); } }
     }
-    const parts = [P.hull, P.rim, P.spray];
+    const parts = [placed(ST.hull, boatXf), placed(ST.rim, boatXf), P.spray];
     parts.push({ name: 'torso', mat: mat([1, 1, 1], 0.78, 0.14), asset: 'torso', xf: tf });
     parts.push({ name: 'bib', mat: mat([1, 1, 1], 0.72, 0.12), asset: 'bib', tex: 'bib', xf: tf });
     // the arms: two-bone IK; the elbow of the lower arm points out and down, the top arm's points down (the hand in front
@@ -366,7 +396,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
     const d0 = norm(sub(L, R)), G = { '-1': R, '1': L };
     for (const side of [-1, 1]) {
       const S0 = tf.at([SHO[0], SHO[1], SHO[2] * side]), g = G[side];
-      const lowness = side < 0 ? st.low : 1 - st.low;
+      const lowness = side < 0 ? low : 1 - low;
       const pLow = madd(tf.Z, side * 1.0, [0, 1, 0], -0.75, tf.X, -0.3), pTop = madd([0, 1, 0], -1.0, tf.Z, side * 0.4, tf.X, -0.35);
       const pole = norm(lerp(pTop, pLow, sm(0.15, 0.85, lowness)));
       // the hand's frame: x along the shaft toward the paddle's middle, y from the wrist to the grip (the forearm's line), z
@@ -382,11 +412,19 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
       G[side] = gr;
     }
     R = G['-1']; L = G['1'];
-    // the paddle through the hands: the wet blade's power face to the stern, the other one feathered 45 deg
+    // the paddle: through the hands (the viewer) or where the game has it; the wet blade's power face to the stern, the other
+    // one feathered 45 deg (or the game's own blade angles)
     {
-      const dd = norm(sub(L, R)), M = lerp(R, L, 0.5), h = (PAD.len - PAD.blade) / 2;
-      const wetR = st.low > 0.5, out = wetR ? mul(dd, -1) : dd;
-      const n0 = orth([-1, 0, 0], out), nR = wetR ? n0 : rot(n0, dd, -PAD.feather), nL = wetR ? rot(n0, dd, PAD.feather) : n0;
+      const A0 = PD ? PD.neg : null, A1 = PD ? PD.pos : null;
+      const dd = PD ? norm(sub(A1, A0)) : norm(sub(L, R)), h = (PAD.len - PAD.blade) / 2, M = PD ? lerp(A0, A1, 0.5) : lerp(R, L, 0.5);
+      let nR, nL;
+      if (PD) {
+        const nOf = (wv, o) => norm(cross(o, orth(wv, o)));
+        nR = nOf(pose.paddle.wNeg, mul(dd, -1)); nL = nOf(pose.paddle.wPos, dd);
+      } else {
+        const wetR = low > 0.5, out = wetR ? mul(dd, -1) : dd;
+        const n0 = orth([-1, 0, 0], out); nR = wetR ? n0 : rot(n0, dd, -PAD.feather); nL = wetR ? rot(n0, dd, PAD.feather) : n0;
+      }
       P.paddle.tube([sub(M, mul(dd, h - 0.12)), add(M, mul(dd, h - 0.12))], t => (Math.abs(t - 0.5) > 0.14 && Math.abs(t - 0.5) < 0.33 ? 0.0165 : 0.0145), 14, null, true);
       for (const [Cc, o, nn] of [[sub(M, mul(dd, h)), mul(dd, -1), nR], [add(M, mul(dd, h)), dd, nL]]) {
         const w = norm(cross(nn, o)), rows = [];
@@ -396,34 +434,28 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
         P.paddle.tube([madd(Cc, 1, o, -PAD.blade / 2 - 0.01), madd(Cc, 1, o, PAD.blade * 0.25, nn, 0.002)], t => 0.012 * (1 - t) + 0.003, 8, () => C.paddle);
       }
     }
+    // the head: level, eyes ahead; it does not follow the stroke (only the sliders, or the game's look, lean and lying back)
+    let hfr;
     {
-      // the head does not follow the stroke: level, eyes ahead; only the sliders (lean, lying back, turning) move it
-      const hu = norm(rot([0, 1, 0], [0, 0, 1], -0.45 * ((pose.lean || 0) - 0.95 * back)));
+      const hu = norm(rot([0, 1, 0], [0, 0, 1], ext ? -(pose.headUp || 0) : -0.45 * ((pose.lean || 0) - 0.95 * back)));
       let hf = orth([1, 0, 0], hu); hf = rot(hf, hu, pose.head || 0); hf = norm(add(hf, mul(hu, 0.03 + 0.35 * back)));
       const hup = orth(hu, hf), hl = cross(hf, hup);
-      const hfr = F(madd(tf.at([0.0, 0.6, 0]), 1, hup, 0.205, hf, 0.012), hf, hup, hl);
+      hfr = F(madd(tf.at([0.0, 0.6, 0]), 1, hup, 0.205, hf, 0.012), hf, hup, hl);
       parts.push({ name: 'head', mat: mat([1, 1, 1], 0.58, 0.2), asset: 'head', xf: hfr });
-      // the eyes: glossy balls with the iris and the pupil, looking where the head looks
-      const eyes = new Mesh('eyes', mat([0.92, 0.9, 0.86], 0.06, 0.9));
-      const IR = [0.34, 0.40, 0.38], LIMB = [0.12, 0.14, 0.14], PU = [0.02, 0.02, 0.02], WH = [0.93, 0.91, 0.87];
-      for (const zs of [-1, 1]) {
-        const c = hfr.at([0.083, 0.004, 0.033 * zs]);
-        eyes.ellipsoid(c, [hup, hl, hf], [0.0126, 0.0126, 0.0126], 28, 48, (i) => { const th = Math.PI * i / 48, k = Math.cos(th); return k > 0.972 ? PU : k > 0.885 ? mixc(IR, [0.5, 0.52, 0.45], sm(0.972, 0.9, k) * 0.4) : k > 0.862 ? LIMB : WH; });
-      }
-      parts.push(eyes);
+      parts.push(placed(ST.eyes, hfr));
       parts.push({ name: 'helmet', mat: mat([1, 1, 1], 0.14, 0.75), asset: 'helmet', xf: hfr });
     }
-    // the spray deck's tunnel round the waist, in the torso's frame (its angle runs from the bow to the left, like the rim's)
+    // the spray deck's tunnel round the waist, in the torso's frame (its angle runs from the bow round, like the rim's)
     const waist = [];
     for (const [y, ex] of [[0.22, 0.05], [0.25, 0.03], [0.285, 0.016], [0.32, 0.008]]) {
       const r = []; for (let i = 0; i < 72; i++) { const t = i / 72 * 2 * Math.PI; r.push(tf.at([Math.cos(t) * (0.114 + ex) + 0.004, y, Math.sin(t) * (0.15 + ex)])); } waist.push(r);
     }
-    cockpit(P.rim, P.spray, T, waist);
+    sprayDeck(P.spray, T, waist);
     parts.push(P.arms, P.paddle);
-    return { parts, size: { length: 2 * HALF, width: 2 * hw(0) } };
+    return { parts, size: { length: 2 * HALF, width: 2 * hw(0) }, head: hfr.o, hip, shoulders: tf.at([0, SHO[1], 0]) };
   }
 
-  const API = { buildKayak, hw, prof, deckY, KEYS, PAD, CK, strokeAt, cycle };
+  const API = { buildKayak, hw, prof, deckY, KEYS, PAD, CK, strokeAt, cycle, HIP, SHO };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.KayakModel = API;
 })(typeof self !== 'undefined' ? self : this);
 
@@ -642,18 +674,24 @@ const ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const xfMat = xf => new Float32Array([...xf.X, 0, ...xf.Y, 0, ...xf.Z, 0, ...xf.o, 1]);
 const det3 = xf => xf.X[0] * (xf.Y[1] * xf.Z[2] - xf.Y[2] * xf.Z[1]) - xf.Y[0] * (xf.X[1] * xf.Z[2] - xf.X[2] * xf.Z[1]) + xf.Z[0] * (xf.X[1] * xf.Y[2] - xf.X[2] * xf.Y[1]);
 const WRAP = { 'hand R': 0.35, 'hand L': 0.35, head: 0.35 };
+// the built parts' buffers: the fixed ones (q.static: the hull, the coaming, the eyes) once, the moving ones on every change
+const STATICBUF = {};
+function meshBuf(q) {
+  const nv = q.pos.length / 3, pos = new Float32Array(q.pos), nor = normals(q.pos, q.idx), inter = new Float32Array(nv * 11);
+  for (let i = 0; i < nv; i++) { inter.set(pos.subarray(i * 3, i * 3 + 3), i * 11); inter.set(nor.subarray(i * 3, i * 3 + 3), i * 11 + 3); inter[i * 11 + 6] = q.col[i * 3]; inter[i * 11 + 7] = q.col[i * 3 + 1]; inter[i * 11 + 8] = q.col[i * 3 + 2]; inter[i * 11 + 9] = q.uv ? q.uv[i * 2] : -9; inter[i * 11 + 10] = q.uv ? q.uv[i * 2 + 1] : -9; }
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, inter, q.static ? gl.STATIC_DRAW : gl.DYNAMIC_DRAW);
+  const big = nv > 65535 && ext32, ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? new Uint32Array(q.idx) : new Uint16Array(q.idx), q.static ? gl.STATIC_DRAW : gl.DYNAMIC_DRAW);
+  return { b, i: ib, n: q.idx.length, big };
+}
 function upload(m) {
-  for (const p of parts) if (!p.asset) { gl.deleteBuffer(p.b); gl.deleteBuffer(p.i); }
-  model = m; { const h = m.parts.find(q => q.name === 'head'); if (h) window.__head = h.xf.o; }
+  for (const p of parts) if (!p.asset && !p.static) { gl.deleteBuffer(p.b); gl.deleteBuffer(p.i); }
+  model = m; window.__head = m.head;
   parts = m.parts.map(q => {
-    const base = { name: q.name, mat: q.mat, tex: q.tex || null, wrap: WRAP[q.name] || 0 };
-    if (q.asset) { const A = ASSETS[q.asset]; return Object.assign(base, { asset: true, b: A.b, i: A.i, n: A.n, big: A.big, M: xfMat(q.xf), flip: det3(q.xf) < 0 }); }
-    const nv = q.pos.length / 3, pos = new Float32Array(q.pos), nor = normals(q.pos, q.idx), inter = new Float32Array(nv * 11);
-    for (let i = 0; i < nv; i++) { inter.set(pos.subarray(i * 3, i * 3 + 3), i * 11); inter.set(nor.subarray(i * 3, i * 3 + 3), i * 11 + 3); inter[i * 11 + 6] = q.col[i * 3]; inter[i * 11 + 7] = q.col[i * 3 + 1]; inter[i * 11 + 8] = q.col[i * 3 + 2]; inter[i * 11 + 9] = q.uv ? q.uv[i * 2] : -9; inter[i * 11 + 10] = q.uv ? q.uv[i * 2 + 1] : -9; }
-    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, inter, gl.DYNAMIC_DRAW);
-    const big = nv > 65535 && ext32, ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, big ? new Uint32Array(q.idx) : new Uint16Array(q.idx), gl.DYNAMIC_DRAW);
-    return Object.assign(base, { b, i: ib, n: q.idx.length, big, M: ID, flip: false });
+    const base = { name: q.name, mat: q.mat, tex: q.tex || null, wrap: WRAP[q.name] || 0, M: q.xf ? xfMat(q.xf) : ID, flip: q.xf ? det3(q.xf) < 0 : false };
+    if (q.asset) { const A = ASSETS[q.asset]; return Object.assign(base, { asset: true, b: A.b, i: A.i, n: A.n, big: A.big }); }
+    if (q.static) return Object.assign(base, { static: true }, STATICBUF[q.name] || (STATICBUF[q.name] = meshBuf(q)));
+    return Object.assign(base, meshBuf(q));
   });
 }
 // ---------- camera ----------
@@ -778,11 +816,9 @@ async function exportGLB() {
   for (const [k, c] of [['spray', sprayCanvas], ['bib', bibCanvas], ['carbon', carbonCanvas]]) { images.push({ bufferView: put(await png(c)), mimeType: 'image/png' }); textures.push({ source: images.length - 1, sampler: k === 'carbon' ? 1 : 0 }); texIdx[k] = textures.length - 1; }
   for (const q of model.parts) {
     let pos, col, uv, idx;
-    if (q.asset) {
-      const A = ASSETS[q.asset], xf = q.xf, n = A.pos.length / 3; pos = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const x = A.pos[i * 3], y = A.pos[i * 3 + 1], z = A.pos[i * 3 + 2]; for (let c = 0; c < 3; c++) pos[i * 3 + c] = xf.o[c] + xf.X[c] * x + xf.Y[c] * y + xf.Z[c] * z; }
-      col = A.col; uv = A.uv; idx = new Uint32Array(A.idx);
-    } else { pos = new Float32Array(q.pos); col = new Float32Array(q.col); uv = q.uv ? new Float32Array(q.uv) : null; idx = new Uint32Array(q.idx); }
+    const place = (src, xf) => { const n = src.length / 3, o = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const x = src[i * 3], y = src[i * 3 + 1], z = src[i * 3 + 2]; for (let c = 0; c < 3; c++) o[i * 3 + c] = xf.o[c] + xf.X[c] * x + xf.Y[c] * y + xf.Z[c] * z; } return o; };
+    if (q.asset) { const A = ASSETS[q.asset]; pos = place(A.pos, q.xf); col = A.col; uv = A.uv; idx = new Uint32Array(A.idx); }
+    else { pos = q.xf ? place(q.pos, q.xf) : new Float32Array(q.pos); col = new Float32Array(q.col); uv = q.uv ? new Float32Array(q.uv) : null; idx = new Uint32Array(q.idx); }
     const nor = normals(pos, idx), lc = new Float32Array(col.length); for (let i = 0; i < col.length; i++) lc[i] = Math.pow(col[i], 2.2);
     let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
     const attrs = { POSITION: acc(put(new Uint8Array(pos.buffer), 34962), 5126, pos.length / 3, 'VEC3', lo, hi), NORMAL: acc(put(new Uint8Array(nor.buffer), 34962), 5126, pos.length / 3, 'VEC3') };
