@@ -160,10 +160,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = A; else ro
   // length; the ends are thin flat blades, the bow lifted; the deck rises only round the cockpit, with knee bumps in front of
   // it. Black carbon (a twill weave under clear coat, as a texture) ----------
   const HALF = 1.75;
+  // the seam's outline from above, traced from Denis's top photo (Vajda Salto 4): the width as a share of 0.60 m every
+  // 1/40 of the length, from the stern tip to the bow tip. The widest point is just behind the cockpit; the stern is a long
+  // straight-sided wedge to a small round tip, the bow a little fuller
+  const PLAN = [0, .138, .185, .228, .279, .333, .391, .457, .518, .583, .656, .728, .797, .862, .924, .964, .989, .996, 1, .993, .986,
+    .971, .953, .931, .906, .880, .848, .812, .783, .739, .696, .649, .594, .525, .453, .406, .344, .295, .239, .159, 0];
   function hw(x) {                                       // the seam's half-width (0.30 = 0.60 m across)
-    if (x > 0.1) { const t = Math.min(1, (x - 0.1) / 1.65); return 0.30 * Math.pow(Math.max(0, 1 - Math.pow(t, 1.9)), 0.62); }
-    if (x < -0.15) { const t = Math.min(1, (-x - 0.15) / 1.6); return 0.30 * Math.pow(Math.max(0, 1 - Math.pow(t, 2.1)), 0.58); }
-    return 0.30;
+    const f = clamp((x + HALF) / (2 * HALF), 0, 1) * 40, i = Math.min(39, Math.floor(f)), t = f - i;
+    const p0 = PLAN[Math.max(0, i - 1)], p1 = PLAN[i], p2 = PLAN[i + 1], p3 = PLAN[Math.min(40, i + 2)];
+    const v = 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+    return 0.30 * clamp(v, 0, 1);
   }
   function prof(x) {          // ys: the seam's height over the water; D: the hull's depth under the seam; H: the deck over it
     const tb = clamp((x - 0.1) / 1.65, 0, 1), ts = clamp((-x - 0.15) / 1.6, 0, 1);
@@ -483,9 +489,8 @@ vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
 float hwid(float x){
-  if (x > 0.1) { float t = min(1.0, (x - 0.1) / 1.65); return 0.30 * sqrt(max(0.0, 1.0 - pow(t, 2.1))); }
-  if (x < -0.15) { float t = min(1.0, (-x - 0.15) / 1.6); return 0.30 * sqrt(max(0.0, 1.0 - pow(t, 2.3))); }
-  return 0.30; }
+  if (x > -0.245) { float t = min(1.0, (x + 0.245) / 1.995); return 0.30 * pow(max(0.0, 1.0 - pow(t, 1.8)), 0.8); }
+  float s = min(1.0, (-0.245 - x) / 1.505); return 0.30 * pow(max(0.0, 1.0 - pow(s, 1.4)), 1.1); }
 void main(){
   vec2 p = vP.xz;
   vec2 g = vec2(0.0);
