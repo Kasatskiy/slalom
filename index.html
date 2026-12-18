@@ -3115,6 +3115,7 @@ SIM.VELMAP = {
     const slope = ((bankLo(y - 1) + bankHi(y - 1)) - (bankLo(y + 1) + bankHi(y + 1))) / 4;
     let vx = vm * slope, vy = -vm;
     let foam = (0.10 + 0.05 * smooth(1 - sw / 1.5)) * (1 - calmStart * 0.8), turb = 0.25 * (1 - calmStart), calm = 0, glassy = 0, hole = 0, wave = 0, pile = 0;
+    let hdx = 0, hdy = 0;                                  // v24: what the holes' suction changed here (the hull's turning sees only part of it)
     // pass 1: jets and pillows around the structures, holes, waves
     for (let i = 0; i < list.length; i++) {
       const f = list[i];
@@ -3159,10 +3160,11 @@ SIM.VELMAP = {
           const tail = (0.15 + 0.025 * h.hold) * (1 - smooth((d - Lc) / (Lh - Lc + 0.01)));
           const kb = smooth(d / 0.22) * smooth((Lh - d) / 0.45);
           const up = h.Uh * U * Math.max(core, tail);
-          const kk = kb * ke * inX;
+          const kk = kb * ke * inX, vx0 = vx, vy0 = vy;
           vy = vy * (1 - kk) + up * kk;
           vy -= 0.28 * U * kb * (1 - ke) * core * (inX || smooth(1 - Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1)) / 1.4));
           if (f.ws) vx += f.ws * 0.10 * U * kk * core; else vx += -Math.sign(x - h.mid) * 0.09 * U * kk * core;
+          hdx += vx - vx0; hdy += vy - vy0;
           if (aux) {
             const outD = inX ? 0 : Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1));
             hole = Math.max(hole, kk * h.sizeK * (h.weak ? 0.45 : 1) * (core + 0.22 * (1 - core)));
@@ -3199,7 +3201,7 @@ SIM.VELMAP = {
       }
     }
     // a tongue in a squeezed jet next to a barrier's jet must not add up past ~1.55 U (the real jets run 6-7 m/s at most)
-    { const sp = Math.hypot(vx, vy), cap = 1.45 * U; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; } }
+    { const sp = Math.hypot(vx, vy), cap = 1.45 * U; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; hdx *= cap / sp; hdy *= cap / sp; } }
     // pass 2: the eddies (override, sharp eddy line): nearly still water, a weak counter-current along the wall
     for (let i = 0; i < list.length; i++) {
       const f = list[i]; if (!f.eddy) continue;
@@ -3211,6 +3213,7 @@ SIM.VELMAP = {
         const vt = e.Ue * U * 4 * (r / e.R) * Math.max(0, 1 - r / e.R), rr = r || 1;
         vx = vx * (1 - k) + (-dy / rr) * vt * k;
         vy = vy * (1 - k) + (dx / rr) * vt * k;
+        hdx *= 1 - k; hdy *= 1 - k;
         if (aux) { const seam = Math.exp(-((r - e.R) * (r - e.R)) / 0.12); calm = Math.max(calm, k * 0.8); foam = foam * (1 - 0.7 * k) + 0.55 * seam; turb = turb * (1 - 0.8 * k) + 0.8 * seam; }
         continue;
       }
@@ -3234,11 +3237,12 @@ SIM.VELMAP = {
       const k = kb * kq;
       vx = vx * (1 - k) + (-f.ws * vs) * k;
       vy = vy * (1 - k) + (-vd) * k;
+      hdx *= 1 - k; hdy *= 1 - k;
       // v18: a wall standing off its bank: the water shoots through the gap behind it, down along the bank, for a few metres
       if (e.gap > 0.02 && d < 4.5) {
         const kg = (1 - smooth((s - e.gap) / 0.35)) * (1 - smooth((d - 0.5) / 4)) * clamp(e.gap / 0.6, 0.3, 1);
         if (kg > 0) {
-          vy = vy * (1 - kg) - U * 0.75 * kg; vx *= 1 - kg;
+          vy = vy * (1 - kg) - U * 0.75 * kg; vx *= 1 - kg; hdx *= 1 - kg; hdy *= 1 - kg;
           if (aux) { calm *= 1 - kg; turb += 0.5 * kg; foam += 0.25 * kg; }
         }
       }
@@ -3249,7 +3253,7 @@ SIM.VELMAP = {
         turb = turb * (1 - 0.8 * k) + 0.9 * seam;
       }
     }
-    o.vx = vx; o.vy = vy;
+    o.vx = vx; o.vy = vy; o.hdx = hdx; o.hdy = hdy;
     if (aux) { o.foam = foam; o.turb = Math.min(1.5, turb); o.calm = calm; o.glassy = glassy; o.hole = hole; o.wave = wave; o.pile = pile; }
     return o;
   }
@@ -3562,6 +3566,7 @@ SIM.VELMAP = {
     ['EDGEST', 0.75, 0, 2, 'крен', 'кант на ходу заворачивает лодку в сторону крена (рад/с²)'],
     ['HOLEOK', 0.3, 0, 1, 'крен', 'бочка: крен вниз по течению — держит, не переворачивает (множитель)'],
     ['HOLEBAD', 2.6, 1, 6, 'крен', 'бочка: крен вверх по течению — кант цепляет, переворот быстрее (множитель)'],
+    ['HOLEYAW', 0.6, 0, 1, 'вода', 'бочка: насколько её вода разворачивает лодку — меньше, меньше кидает нос из стороны в сторону (1 — как до v24)'],
     ['KG', 1, 0, 1.5, 'вода', 'перепады: доля веса лодки, которую уклон воды тянет в яму бочки и в ложбину вала'],
     ['DODGE', 1, 0, 1, 'голова', 'гребец сам уводит голову и плечи от вешки, которая вот-вот заденет (доля): 0 — не уворачивается'],
   ];
@@ -4104,7 +4109,7 @@ SIM.VELMAP = {
       const px = b.x + fx * a, py = b.y + fy * a;
       const w = waterAt(px, py);
       const wl = w.vx * rx + w.vy * ry;
-      sAW += wgt * a * wl;
+      sAW += wgt * a * (wl - (1 - P.HOLEYAW) * (w.hdx * rx + w.hdy * ry));   // v24: a hole's water turns the hull only HOLEYAW as hard (Denis: it threw the boat about)
       const sl = b.vx * rx + b.vy * ry - wl;
       const ke = (i === 0 || i === 4) ? kEdge : (i === 1 || i === 3) ? 0.5 + 0.5 * kEdge : 1;
       const f = -(P.KL2 * sl * Math.abs(sl) + P.KL1 * sl) * wgt * ke * kd * kRel * (1 + 0.5 * (kCatch - 1));
