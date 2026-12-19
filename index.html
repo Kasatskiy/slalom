@@ -3472,10 +3472,13 @@ SIM.VELMAP = {
   const GATE_HALF = 0.9;                                    // 1.8 m between the poles (ICF 2025: 1.4 m; ours for now)
   const POLE_R = 0.02, POLE_Z = 0.20;                       // poles: 4 cm thick; their ends hang 20 cm above the water (the sim's
   // default; the game sets SIM.POLE_Z from «высота ворот», 55 cm — Denis: about the shoulders of a paddler sitting up)
-  function setGates(list) { GATES.length = 0; for (const g of list) GATES.push({ x: g[1], y: g[2], type: g[0], half: g[3] || GATE_HALF, eddy: g[4] || null }); }
-  // course: [type, s (m from the start), x (m from the left wall)]
-  const COURSE = SIM.VELMAP.gates.map(g => [g.type, g.s, g.x, g.eddy || null]);
-  setGates(COURSE.map(g => { const w = W2(g[1], g[2]); return [g[0], w[0], w[1], 0, g[3]]; }));
+  // [type, x, y, half, eddy, sdx, sdy, line]: v25 — a red gate's spot for the upstream take (sim/upauto.js) as an offset from the
+  // gate (world m; none: the computed one) and Denis's recorded line for it
+  const nn = v => (v === null || v === undefined ? undefined : v);
+  function setGates(list) { GATES.length = 0; for (const g of list) GATES.push({ x: g[1], y: g[2], type: g[0], half: g[3] || GATE_HALF, eddy: g[4] || null, sdx: nn(g[5]), sdy: nn(g[6]), line: g[7] || null }); }
+  // course: [type, s (m from the start), x (m from the left wall), eddy, spot ds (m below the gate), spot dx, line]
+  const COURSE = SIM.VELMAP.gates.map(g => [g.type, g.s, g.x, g.eddy || null, g.spot ? g.spot[0] : null, g.spot ? g.spot[1] : null, g.line || null]);
+  setGates(COURSE.map(g => { const w = W2(g[1], g[2]); return [g[0], w[0], w[1], 0, g[3], g[5], g[4] === null ? null : -g[4], g[6]]; }));
   const firstPending = race => { const i = race.res.indexOf(0); return i < 0 ? GATES.length : i; };
 
   Object.assign(SIM, { GATES, setGates, COURSE, firstPending, GATE_HALF, POLE_R, POLE_Z });
@@ -3568,6 +3571,11 @@ SIM.VELMAP = {
     ['HOLEBAD', 2.6, 1, 6, 'крен', 'бочка: крен вверх по течению — кант цепляет, переворот быстрее (множитель)'],
     ['HOLEYAW', 0.6, 0, 1, 'вода', 'бочка: насколько её вода разворачивает лодку — меньше, меньше кидает нос из стороны в сторону (1 — как до v24)'],
     ['KG', 1, 0, 1.5, 'вода', 'перепады: доля веса лодки, которую уклон воды тянет в яму бочки и в ложбину вала'],
+    ['UPT', 1.15, 0.7, 2, 'обратные: автовзятие', 'сколько длится автовзятие от гребка от кормы до носа на +UPEND° за верхом (с, время игры)'],
+    ['UPEND', 20, 0, 45, 'обратные: автовзятие', 'где автоматика отдаёт лодку: нос на столько градусов за «прямо вверх», в сторону струи'],
+    ['UPGAP', 0.02, 0, 0.12, 'обратные: автовзятие', 'зазор между шлемом и ближней вешкой, когда голова входит в ворота (м)'],
+    ['UPR', 0.5, 0.2, 1.2, 'обратные: автовзятие', 'насколько близко к точке (середина лодки) надо начать от кормы, м'],
+    ['UPD', 0.9, 0.5, 1.3, 'обратные: автовзятие', 'ось разворота: на сколько она позади середины лодки (там села корма), м'],
     ['DODGE', 1, 0, 1, 'голова', 'гребец сам уводит голову и плечи от вешки, которая вот-вот заденет (доля): 0 — не уворачивается'],
   ];
   const P = {};
@@ -3636,6 +3644,16 @@ SIM.VELMAP = {
   // b.headU / b.headV in the boat frame (smoothed), b.hx / b.hy in the world.
   const HEAD_R = 0.11;
   function updateHead(b, dt) {
+    if (b.autoHead) {                                      // v25: the upstream take (sim/upauto.js) sets the head itself
+      const A = b.autoHead;
+      b.backT = b.back; b.backAuto = 0; b.dodge = 0;
+      b.headU = A.u; b.headV = A.v; b.hvU = A.vu; b.hvV = A.vv;
+      const fwd = Math.max(0, Math.min(1, (b.headU - 0.08) / 0.35));
+      b.headZ = 0.97 - 0.12 * fwd - 0.57 * (b.back || 0); b.shZ = 0.64 - 0.20 * fwd - 0.30 * (b.back || 0);
+      const fx = Math.sin(b.th), fy = -Math.cos(b.th), rx = Math.cos(b.th), ry = Math.sin(b.th);
+      b.hx = b.x + fx * b.headU + rx * b.headV; b.hy = b.y + fy * b.headU + ry * b.headV;
+      return;
+    }
     const c = b.ctrl, ln = b.lean || 0;
     let tu = 0.08 - 0.15 * Math.abs(ln), tv = 0.30 * ln;
     if (c && c.planted && !b.cap) {
@@ -3970,7 +3988,7 @@ SIM.VELMAP = {
   }
   // b: the boat (b.ctrl, b.cap); lastSide: the side of the last stroke (the idle paddle is set up for the other side); t: seconds (idle sway)
   function paddlerPose(b, lastSide, t, out) {
-    const c = b.ctrl;
+    const c = b.auto ? b.autoCtl : b.ctrl;                 // v25: the upstream take plays its own paddle (sim/upauto.js)
     let tL, tR, wvL, wvR, yaw, lean, k, mode;
     if (c && c.planted && b.cap === 0 && (c.rudder || c.brace)) {
       // held blades: stern rudder (blade trailing upright behind the hip) or low brace (flat blade on the water, body over it)
@@ -4076,6 +4094,10 @@ SIM.VELMAP = {
 
   function step(b, race, dt, ev) {
     if (race.started && !race.done) race.t += dt;
+    // v25: the upstream take «на голову» (sim/upauto.js): a stern stroke on a red gate's spot plays the move; while it plays
+    // the boat goes where the move has it
+    const UA = SIM.upAuto;
+    if (UA) { if (!b.auto) UA.begin(b, race, dt, ev); if (b.auto) { UA.drive(b, race, dt, ev); return; } }
     const fx = Math.sin(b.th), fy = -Math.cos(b.th), rx = Math.cos(b.th), ry = Math.sin(b.th);
     let Fx = 0, Fy = 0, T = 0;
     field(b.x, b.y, aux, true); vortAdd(b.x, b.y, aux);
@@ -4272,9 +4294,15 @@ SIM.VELMAP = {
     collide(b, race, ev);
     if (b.y > WORLD_BOT) { b.y = WORLD_BOT; if (b.vy > 0) b.vy = 0; }
 
-    // gates (ICF; race.free = training: judged, but no order, no gates passed by, no finish): the whole head and part of the boat cross the gate line together, the right way. The poles hang 20 cm above
-    // the water: the hull's low ends slide under them; the body, the head, the paddle (not the blade in the water) touch them,
-    // and so does the bow lifted on a candle. A head through the wrong way, or upside down, is 50; so is a gate passed by.
+    judge(b, race, dt, ev, capsized, fx, fy, rx, ry);
+    if (b.rec && UA) UA.record(b, race, dt, ev);           // v25: Denis taking a red gate himself from its spot: kept as his line
+  }
+
+  // gates (ICF; race.free = training: judged, but no order, no gates passed by, no finish): the whole head and part of the boat cross the gate line together, the right way. The poles hang 20 cm above
+  // the water: the hull's low ends slide under them; the body, the head, the paddle (not the blade in the water) touch them,
+  // and so does the bow lifted on a candle. A head through the wrong way, or upside down, is 50; so is a gate passed by.
+  // (fx..ry: the hull's frame the step started with)
+  function judge(b, race, dt, ev, capsized, fx, fy, rx, ry) {
     const hx0 = b.hx, hy0 = b.hy;
     updateHead(b, dt);
     if (!race.started && b.y < START_Y) { race.started = true; ev('start'); }
@@ -4422,7 +4450,368 @@ SIM.VELMAP = {
     if (hit > 0.6) ev('bump', hit);
   }
 
-  Object.assign(SIM, { step, collide, LATP, LATI });
+  Object.assign(SIM, { step, judge, collide, LATP, LATI });
+})();
+
+/* ===== sim/upauto.js — the upstream-gate take «на голову» (Denis, v25).
+   Before every red gate lies a small spot (Denis moves it in the gate editor). A stern stroke («от кормы») begun on it, on
+   the gate's side, plays the move by itself, in one go: the stern anchors and sinks, the boat pivots on it round the near
+   pole, the paddler lies back and his head comes into the gate two centimetres from that pole (it «licks» it), and the bow
+   comes round to UPEND° past straight upstream, toward the current. Then the boat is the player's again: the wide and the
+   stroke out.
+   The line: my computed one, or Denis's own recorded take (S.upRec on: the auto is off, a clean take from the spot is kept
+   as that gate's line) — either way fitted so the head passes the near pole at exactly the gap.
+   The move is planned from the boat's real state at the stroke (its place within the spot, its speed, heading and spin):
+   nothing snaps and nothing waits. It is checked first (the head, the shoulders, the paddle and the bow against the poles,
+   the hull against the walls, the head through the gate the right way) and played kinematically; when it ends — or when
+   the next stroke comes once the head is in — the physics goes on from the same position, speeds and spin.
+   Worked in the gate's own frame («canonical»): the gate's middle at 0, the boat coming down on its −x side and turning to
+   +x (θ grows: a right turn, a right stern stroke); the other way round is the mirror (x, θ, the paddler's sideways and the
+   stroke's side change sign). ===== */
+(() => {
+  'use strict';
+  const { clamp, lerp, P, GATES, HEAD_R, POLE_R, segPt, inPoly, hw, HULLPTS, TOUCHPTS, solids, bankLo, bankHi, featOn,
+    paddleDry, gesturePt, field, heightAt, hullAcross } = SIM;
+  const PI = Math.PI;
+  // quintic Hermite pieces (u in 0..1): value / slope at either end, the second derivatives zero there — smooth starts and stops
+  const H01 = u => u * u * u * (10 + u * (-15 + 6 * u)), H01d = u => 30 * u * u * (1 - u) * (1 - u);
+  const H00 = u => 1 - H01(u), H00d = u => -H01d(u);
+  const H10 = u => u + u * u * u * (-6 + u * (8 - 3 * u)), H10d = u => 1 + u * u * (-18 + u * (32 - 15 * u));
+  const H11 = u => u * u * u * (-4 + u * (7 - 3 * u)), H11d = u => u * u * (-12 + u * (28 - 15 * u));
+  const ramp = (t, a, b) => (t <= a ? 0 : t >= b ? 1 : H01((t - a) / (b - a)));
+  const wrap = a => { while (a > PI) a -= 2 * PI; while (a <= -PI) a += 2 * PI; return a; };
+  const DTS = 1 / 120;                                    // the plan's samples
+  const STROKE = 0.34;                                    // the stern stroke as played by the simple controls (input.js)
+  const NS = 14;                                          // numbers per sample, below
+
+  // ---------- the gate ----------
+  // σ: +1 the boat comes down on the gate's −x side and turns to +x; −1 the mirror. The spot's side says it (Denis's), else
+  // the gate's wall: the boat comes down the current and turns into the eddy along the nearer wall
+  function sigOf(g) {
+    if (g.sdx !== undefined && Math.abs(g.sdx) > 0.12) return g.sdx < 0 ? 1 : -1;
+    return bankHi(g.y) - g.x < g.x - bankLo(g.y) ? 1 : -1;
+  }
+  const gapOf = () => HEAD_R + POLE_R + (P.UPGAP === undefined ? 0.02 : P.UPGAP);
+  // the highest the stern may sink: the bow comes up 0.12 + 0.9·cdl, and over the pole's end it would hit it
+  const cdlMax = () => clamp(((SIM.POLE_Z || 0.2) - 0.12) / 0.9 - 0.03, 0, 0.45);
+  // the paddler on the move (the canonical take): the head lies back toward the stern as the boat comes round (Denis:
+  // «отклонился назад, всунул туда голову»), the stern goes under, he leans out of the spin (the candle's lean); once the head
+  // is in he sits up, levels the boat, the bow drops
+  const HUX = -0.36, HVX = 0.05, HUE = 0.10, HVE = 0, BK = 0.85, LNX = -0.85;
+
+  // ---------- my line: planned from the start state st (canonical: x y th vx vy w hu hv back cdl lean) ----------
+  // returns { ok, why, T, tc, s: Float64Array of samples [t x y th vx vy w hu hv back cdl lean sink hz] } (canonical)
+  // vr: the variant — after the head is in, where the boat turns about (DE: the pivot's place behind the middle at the end;
+  // fast: it gets there quickly). Next to a block up above the gate the bow must not swing up into it: the boat then spins
+  // about its middle, or about its dropped bow
+  const VARIANTS = [{ DE: 0.3 }, { DE: 0.0, fast: 1 }, { DE: -0.35, fast: 1 }];
+  function planMine(st, h, wantSpot, vr) {
+    vr = vr || VARIANTS[0];
+    const END = (P.UPEND === undefined ? 20 : P.UPEND) * PI / 180, thE = PI + END, thX = PI / 2;
+    const th0 = wrap(st.th), dTh = thE - th0;
+    if (dTh < 2.3 || dTh > 4.6 || th0 > thX - 0.35) return { ok: false, why: 'лодка не туда смотрит' };
+    const T = (P.UPT || 1.15) * (0.55 + 0.45 * dTh / thE), wE = 1.4;
+    const m0 = clamp(st.w * T / dTh, -0.6, 1.6), m1 = clamp(wE * T / dTh, 0, 0.9);
+    const thAt = t => { const u = clamp(t / T, 0, 1); return th0 + dTh * (H10(u) * m0 + H01(u) + H11(u) * m1); };
+    const wAt = t => { const u = clamp(t / T, 0, 1); return dTh / T * (H10d(u) * m0 + H01d(u) + H11d(u) * m1); };
+    // the head comes in when the boat lies across the gate's line
+    let a = 0, b = T;
+    for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (thAt(m) < thX) a = m; else b = m; }
+    const tx = (a + b) / 2;
+    if (tx < 0.18 || tx > T - 0.25) return { ok: false, why: 'лодка не туда смотрит' };
+    // the paddler's numbers over the move
+    const CM = cdlMax();
+    const pose = t => {
+      const r1 = ramp(t, 0, 0.6 * tx), r2 = ramp(t, tx + 0.1, T - 0.05);
+      const hu = lerp(lerp(st.hu, HUX, r1), HUE, r2), hv = lerp(lerp(st.hv, HVX, r1), HVE, r2);
+      const back = lerp(lerp(st.back, BK, ramp(t, 0, 0.5 * tx)), 0.05, ramp(t, tx + 0.08, T - 0.08));
+      const cdl = lerp(lerp(st.cdl, CM, ramp(t, 0.03, 0.45 * tx)), 0, ramp(t, tx + 0.12, T - 0.06));
+      const lean = lerp(lerp(st.lean, LNX, ramp(t, 0, 0.4 * tx)), 0, ramp(t, tx + 0.1, T));
+      return [hu, hv, back, cdl, lean, CM > 0.05 ? 0.85 * cdl / CM : 0.5 * (1 - ramp(t, tx, T))];
+    };
+    // the path: the pivot UPD behind the middle (the anchored, sinking stern) loses the boat's run in ~TAUD, the bow swings round
+    // it; once the head is in, the pivot moves up toward the middle as the bow drops (it spins about itself, as a free hull does)
+    const D0 = P.UPD || 0.9, DE = vr.DE, TAUD = 0.16, tdE = vr.fast ? Math.min(T, tx + 0.35) : T;
+    const dAt = t => (t <= tx ? D0 : lerp(D0, DE, ramp(t, tx, tdE)));
+    const q0x = st.vx - st.w * D0 * Math.cos(th0), q0y = st.vy - st.w * D0 * Math.sin(th0);
+    const n = Math.ceil(T / DTS) + 1, s = new Float64Array(n * NS);
+    // I(t) = ∫ q0·e^(−τ/TAUD) + ω·d·r(θ) dτ, fine steps
+    const sub = 4, hh = DTS / sub, Ix = new Float64Array(n), Iy = new Float64Array(n);
+    let ix = 0, iy = 0;
+    for (let k = 1; k < n; k++) {
+      for (let j = 0; j < sub; j++) {
+        const t0 = (k - 1) * DTS + j * hh, tm = t0 + hh / 2;
+        const e = Math.exp(-tm / TAUD), w = wAt(tm), th = thAt(tm), d = dAt(tm);
+        ix += (q0x * e + w * d * Math.cos(th)) * hh; iy += (q0y * e + w * d * Math.sin(th)) * hh;
+      }
+      Ix[k] = ix; Iy[k] = iy;
+    }
+    // where the middle must be as the head comes in: the head right by the near pole, inside it, on the gate's line
+    const htx = -h + gapOf(), hty = 0;
+    const cxT = htx - Math.sin(thX) * HUX - Math.cos(thX) * HVX, cyT = hty + Math.cos(thX) * HUX - Math.sin(thX) * HVX;
+    const fr = tx / DTS - Math.floor(tx / DTS), k0 = Math.floor(tx / DTS), k1 = Math.min(n - 1, k0 + 1);
+    const Itx = lerp(Ix[k0], Ix[k1], fr), Ity = lerp(Iy[k0], Iy[k1], fr);
+    if (wantSpot) return { ok: true, spot: [cxT - Itx, cyT - Ity], T, tc: tx };
+    const DX = cxT - (st.x + Itx), DY = cyT - (st.y + Ity);
+    if (Math.hypot(DX, DY) > 1.4) return { ok: false, why: 'далеко от точки' };
+    for (let k = 0; k < n; k++) {
+      const t = Math.min(T, k * DTS), u = Math.min(1, t / tx), cr = t < tx ? H01(u) : 1, crd = t < tx ? H01d(u) / tx : 0;
+      const th = thAt(t), w = wAt(t), d = dAt(t), e = Math.exp(-t / TAUD);
+      const x = st.x + Ix[k] + DX * cr, y = st.y + Iy[k] + DY * cr;
+      const vx = q0x * e + w * d * Math.cos(th) + DX * crd, vy = q0y * e + w * d * Math.sin(th) + DY * crd;
+      const ps = pose(t), o = k * NS;
+      s[o] = t; s[o + 1] = x; s[o + 2] = y; s[o + 3] = th; s[o + 4] = vx; s[o + 5] = vy; s[o + 6] = w;
+      s[o + 7] = ps[0]; s[o + 8] = ps[1]; s[o + 9] = ps[2]; s[o + 10] = ps[3]; s[o + 11] = ps[4]; s[o + 12] = ps[5]; s[o + 13] = 0;
+    }
+    return { ok: true, T, tc: tx, s, n, mine: true };
+  }
+
+  // ---------- Denis's recorded line, fitted: L = { T, tc, dt, w0, v0, s: [[x y th hu hv back cdl lean] ...] } (canonical) ----------
+  // the recording at time t: a smooth curve through its samples (Catmull–Rom; at the start the speed it began with), so the
+  // speeds read off it have no steps
+  function recAt(L, t) {
+    const S = L.s, n = S.length, f = clamp(t / L.dt, 0, n - 1), i = Math.min(n - 2, Math.floor(f)), q = f - i;
+    const tan = (k, j) => (k === 0 ? (j === 0 ? (L.v0 ? L.v0[0] : S[1][0] - S[0][0]) * (L.v0 ? L.dt : 1) : j === 1 ? (L.v0 ? L.v0[1] * L.dt : S[1][1] - S[0][1]) : j === 2 ? (L.w0 !== undefined ? L.w0 * L.dt : S[1][2] - S[0][2]) : S[1][j] - S[0][j])
+      : k === n - 1 ? S[k][j] - S[k - 1][j] : (S[k + 1][j] - S[k - 1][j]) / 2);
+    const q2 = q * q, q3 = q2 * q, h00 = 2 * q3 - 3 * q2 + 1, h10 = q3 - 2 * q2 + q, h01 = -2 * q3 + 3 * q2, h11 = q3 - q2;
+    const d00 = 6 * q2 - 6 * q, d10 = 3 * q2 - 4 * q + 1, d01 = -6 * q2 + 6 * q, d11 = 3 * q2 - 2 * q;
+    const o = [];
+    for (let j = 0; j < 8; j++) o.push(h00 * S[i][j] + h10 * tan(i, j) + h01 * S[i + 1][j] + h11 * tan(i + 1, j));
+    for (let j = 0; j < 3; j++) o.push((d00 * S[i][j] + d10 * tan(i, j) + d01 * S[i + 1][j] + d11 * tan(i + 1, j)) / L.dt);   // its velocity and spin
+    return o;
+  }
+  function planRec(st, h, L) {
+    if (!L || !L.s || L.s.length < 6 || !(L.tc > 0.1) || !(L.T > L.tc)) return { ok: false, why: 'запись битая' };
+    const T = L.T, tc = L.tc, r0 = L.s[0];
+    const a0t = wrap(st.th - r0[2]), a1t = st.w - (L.w0 || 0);
+    if (Math.abs(a0t) > 1.0) return { ok: false, why: 'лодка не туда смотрит' };
+    const hc = recAt(L, tc), hx = hc[0] + Math.sin(hc[2]) * hc[3] + Math.cos(hc[2]) * hc[4], hy = hc[1] - Math.cos(hc[2]) * hc[3] + Math.sin(hc[2]) * hc[4];
+    const AX = -h + gapOf() - hx, AY = 0 - hy;
+    const a0x = st.x - r0[0], a0y = st.y - r0[1], a1x = st.vx - (L.v0 ? L.v0[0] : 0), a1y = st.vy - (L.v0 ? L.v0[1] : 0);
+    if (Math.hypot(a0x - AX, a0y - AY) > 1.6) return { ok: false, why: 'далеко от точки' };
+    const n = Math.ceil(T / DTS) + 1, s = new Float64Array(n * NS);
+    for (let k = 0; k < n; k++) {
+      const t = Math.min(T, k * DTS), R = recAt(L, t), u = Math.min(1, t / tc), pre = t < tc;
+      const ex = pre ? H00(u) * a0x + H10(u) * a1x * tc + H01(u) * AX : AX, ey = pre ? H00(u) * a0y + H10(u) * a1y * tc + H01(u) * AY : AY;
+      const et = pre ? H00(u) * a0t + H10(u) * a1t * tc : 0;
+      const dx = pre ? (H00d(u) * a0x + H10d(u) * a1x * tc + H01d(u) * AX) / tc : 0, dy = pre ? (H00d(u) * a0y + H10d(u) * a1y * tc + H01d(u) * AY) / tc : 0;
+      const dt = pre ? (H00d(u) * a0t + H10d(u) * a1t * tc) / tc : 0;
+      const o = k * NS;
+      s[o] = t; s[o + 1] = R[0] + ex; s[o + 2] = R[1] + ey; s[o + 3] = R[2] + et; s[o + 4] = R[8] + dx; s[o + 5] = R[9] + dy; s[o + 6] = R[10] + dt;
+      s[o + 7] = R[3]; s[o + 8] = R[4]; s[o + 9] = R[5]; s[o + 10] = R[6]; s[o + 11] = R[7]; s[o + 12] = R[6] > 0.02 ? clamp(R[6] * 2, 0, 0.85) : 0; s[o + 13] = 0;
+    }
+    return { ok: true, T, tc, s, n, mine: false };
+  }
+
+  // ---------- canonical <-> world ----------
+  function toWorld(pl, g, sg) {                           // in place: x y th vx vy w hv lean
+    const s = pl.s;
+    for (let k = 0; k < pl.n; k++) {
+      const o = k * NS;
+      s[o + 1] = g.x + sg * s[o + 1]; s[o + 2] = g.y + s[o + 2]; s[o + 3] *= sg; s[o + 4] *= sg; s[o + 6] *= sg; s[o + 8] *= sg; s[o + 11] *= sg;
+    }
+    return pl;
+  }
+  function stateC(b, g, sg) {                             // the boat's state in the gate's frame
+    return { x: sg * (b.x - g.x), y: b.y - g.y, th: sg * b.th, vx: sg * b.vx, vy: b.vy, w: sg * (b.w || 0),
+      hu: b.headU === undefined ? 0.08 : b.headU, hv: sg * (b.headV || 0), back: b.back || 0, cdl: b.cdl || 0, lean: sg * (b.lean || 0) };
+  }
+
+  // ---------- the spot ----------
+  let dflt = null, dfltKey = '';
+  function spotC(h) {                                     // my spot (canonical): where the middle is when the stroke starts on my line
+    const key = [P.UPT, P.UPD, P.UPEND, P.UPGAP, h].join();
+    if (dflt && dfltKey === key) return dflt;
+    const th = 0.25, v = 2.8;                             // a usual way in: down the current, angled a little toward the gate
+    const r = planMine({ x: 0, y: 0, th, vx: v * Math.sin(th), vy: -v * Math.cos(th), w: 0, hu: 0, hv: 0.1, back: 0, cdl: 0, lean: 0 }, h, true);
+    dflt = r.ok ? r.spot : [-h + 0.1, -0.4]; dfltKey = key;
+    return dflt;
+  }
+  // the spot in the world: Denis's (an offset from the gate, so it goes with the gate) or mine
+  function spotOf(g) {
+    if (g.sdx !== undefined) return [g.x + g.sdx, g.y + g.sdy];
+    const c = spotC(g.half || 0.9), sg = sigOf(g);
+    return [g.x + sg * c[0], g.y + c[1]];
+  }
+
+  // ---------- the paddle while it plays ----------
+  // the stern stroke as it is in such a take: a low reverse sweep from the stern out to the hip (the shaft low across the body),
+  // then the paddle up out of the water, waiting for the boat to come round (the candle's pose). The same for both controls and
+  // for the check below, so what is drawn is what is judged
+  function strokeCtl(out, side, t) {
+    if (t >= STROKE) return null;
+    const p = t / STROKE, q = gesturePt('stern', p), q2 = gesturePt('stern', Math.min(1, p + 0.02)), du = q2[0] - q[0], dv = q2[1] - q[1], m = Math.hypot(du, dv) || 1;
+    out.planted = true; out.side = side; out.input = 'stern'; out.kind = 'stern'; out.rel = 0.6; out.lu = 1.2; out.bu = q[0]; out.bv = q[1]; out.nu = du / m; out.nv = dv / m;
+    return out;
+  }
+
+  // ---------- the check before it plays ----------
+  const MB = { ctrl: null, cap: 0, cdl: 0, lean: 0, lastSide: 1, jumpA: 0, popT: 0, poleSide: 0, poleNear: 9 };
+  function check(pl, g, sg, side) {
+    const s = pl.s, PZ = SIM.POLE_Z || 0.2, h = g.half, poles = [[g.x - h, g.y], [g.x + h, g.y]], need = gapOf() - 0.005;
+    const ctl = {};
+    let hx0 = null, hy0 = null, crossed = false;
+    for (let k = 0; k < pl.n; k++) {
+      const o = k * NS, t = s[o], x = s[o + 1], y = s[o + 2], th = s[o + 3], hu = s[o + 7], hv = s[o + 8], back = s[o + 9], cdl = s[o + 10];
+      const fx = Math.sin(th), fy = -Math.cos(th), rx = Math.cos(th), ry = Math.sin(th);
+      const hxw = x + fx * hu + rx * hv, hyw = y + fy * hu + ry * hv;
+      const fwd = clamp((hu - 0.08) / 0.35, 0, 1), hz = 0.97 - 0.12 * fwd - 0.57 * back, sz = 0.64 - 0.20 * fwd - 0.30 * back;
+      const hipx = x - fx * 0.05, hipy = y - fy * 0.05, shx = hipx + (hxw - hipx) * 0.7, shy = hipy + (hyw - hipy) * 0.7;
+      // the paddle as the judge sees it: the stern stroke, then (on the candle) held up, waiting
+      MB.x = x; MB.y = y; MB.th = th; MB.w = s[o + 6]; MB.cdl = cdl; MB.lean = s[o + 11]; MB.lastSide = side;
+      let pn = 1.7, ps = 0;
+      for (const p of poles) { const dx = p[0] - x, dy = p[1] - y, d = Math.hypot(dx, dy); if (d < pn) { pn = d; ps = Math.sign(dx * rx + dy * ry) || 1; } }
+      MB.poleNear = pn; MB.poleSide = ps;
+      MB.auto = true; MB.autoCtl = strokeCtl(ctl, side, t);
+      const pd = paddleDry(MB, [0, 0, 0, 0]);
+      for (const p of poles) {
+        if (hz + HEAD_R > PZ && Math.hypot(hxw - p[0], hyw - p[1]) < need) return 'голова заденет вешку';
+        const sq = segPt(p[0], p[1], hipx, hipy, shx, shy), sl = Math.hypot(shx - hipx, shy - hipy) || 1;
+        const bz = 0.25 + (sz - 0.25) * Math.min(1, Math.hypot(sq[0] - hipx, sq[1] - hipy) / sl);
+        if (sq[2] < 0.18 + POLE_R + 0.004 && bz + 0.09 > PZ) return 'плечи заденут вешку';
+        if (pd && segPt(p[0], p[1], pd[0], pd[1], pd[2], pd[3])[2] < 0.03 + POLE_R + 0.004) return 'весло заденет вешку';
+        if (0.12 + 0.9 * cdl > PZ) for (const tp of TOUCHPTS) { if (tp[0] < 0.6) continue; if (Math.hypot(x + fx * tp[0] + rx * tp[1] - p[0], y + fy * tp[0] + ry * tp[1] - p[1]) < 0.05 + POLE_R) return 'нос заденет вешку'; }
+      }
+      // the hull: in the canal, clear of the walls and blocks
+      for (const hp of HULLPTS) {
+        const px = x + fx * hp[0] + rx * hp[1], py = y + fy * hp[0] + ry * hp[1];
+        if (px < bankLo(py) + 0.06 || px > bankHi(py) - 0.06) return 'мешает стенка';
+        if (featOn()) for (const sd of solids) { if (py < sd.ymin - 0.5 || py > sd.ymax + 0.5) continue; if (sd.poly ? inPoly(sd.poly, px, py) : sd.cap && segPt(px, py, sd.cap.a[0], sd.cap.a[1], sd.cap.b[0], sd.cap.b[1])[2] < sd.cap.rad) return 'мешает стенка'; }
+      }
+      // the gate: the head goes in once, the right way (up through its line between the poles), with the boat across the line
+      if (hx0 !== null && (hy0 - g.y) * (hyw - g.y) <= 0 && hy0 !== hyw) {
+        const xc = hx0 + (hxw - hx0) * (g.y - hy0) / (hyw - hy0);
+        if (Math.abs(xc - g.x) < h) {
+          if (crossed || hyw < hy0) return 'голова не через ворота';
+          if (!hullAcross({ x, y, th }, g.y, g.x - h, g.x + h)) return 'лодка не в створе';
+          crossed = true;
+        }
+      }
+      hx0 = hxw; hy0 = hyw;
+      s[o + 13] = hz;
+    }
+    return crossed ? null : 'голова не через ворота';
+  }
+
+  // ---------- the start: the stroke on the spot ----------
+  // called by the physics step before anything moves; b.auto starts (or, recording, b.rec), or an event says why not
+  function begin(b, race, dt, ev) {
+    const c = b.ctrl;
+    if (!c || !c.planted || b.cap > 0 || c.upDone || (c.input !== 'stern' && c.kind !== 'stern') || c.rudder || c.brace) return;
+    c.upAge = (c.upAge || 0) + dt;
+    let best = -1, bd = 1e9;
+    for (let i = 0; i < GATES.length; i++) {
+      const g = GATES[i];
+      if (g.type !== 'up' || race.res[i] || Math.abs(g.y - b.y) > 5) continue;
+      const sp = spotOf(g), d = Math.hypot(b.x - sp[0], b.y - sp[1]);
+      if (d < bd) { bd = d; best = i; }
+    }
+    if (best < 0) { if (c.upAge > 0.15) c.upDone = 1; return; }
+    const R = P.UPR || 0.5;
+    if (bd > R) {                                         // not on it (yet): the stroke's first moments still count
+      if (c.upAge > 0.15) { c.upDone = 1; if (bd < R + 1.0) ev('upauto', best, bd, 'мимо точки'); }
+      return;
+    }
+    c.upDone = 1;
+    const g = GATES[best], sg = sigOf(g);
+    if (c.side !== sg) { ev('upauto', best, bd, 'от кормы не с той стороны'); return; }
+    const st = stateC(b, g, sg);
+    if (SIM.upRec) {                                      // Denis takes it himself: record
+      b.rec = { gi: best, sg, t: 0, acc: 0, tc: null, th0: st.th, s: [], w0: st.w, v0: [st.vx, st.vy], hy0: null, hx0: null };
+      recPush(b, g, sg);
+      ev('uprecgo', best, 0, '');
+      return;
+    }
+    // his recorded line first (if he made one for this gate), then mine and its variants: the first that passes the check
+    const tries = (g.line ? [() => planRec(st, g.half, g.line)] : []).concat(VARIANTS.map(v => () => planMine(st, g.half, false, v)));
+    let pl = null, why = null;
+    for (const mk of tries) {
+      const q = mk();
+      if (!q.ok) { why = why || q.why; continue; }
+      { const off = st.th - q.s[3]; for (let k = 0; k < q.n; k++) q.s[k * NS + 3] += off; }   // the heading goes on from his own (no 2π jump)
+      toWorld(q, g, sg);
+      const w = check(q, g, sg, c.side);
+      if (!w) { pl = q; break; }
+      why = why || w;
+    }
+    if (!pl) { ev('upauto', best, bd, why); return; }
+    b.auto = { gi: best, sg, t: 0, T: pl.T, tc: pl.tc, s: pl.s, n: pl.n, c0: c, mine: pl.mine, side: c.side, ctl: {} };
+    b.autoCtl = strokeCtl(b.auto.ctl, c.side, 0);
+    b.holeT = 0; b.rel = 0; b.relW = 0; b.swE = 0; b.catchE = 0; b.popT = 0; b.jumpT = 0;
+    ev('upautogo', best, bd, pl.mine ? 'моя линия' : 'твоя линия');
+  }
+
+  // ---------- playing it ----------
+  const Q = new Float64Array(NS), Q2 = new Float64Array(NS), BKS = {}, AUX = {};
+  function at(A, t, out) {
+    const f = clamp(t / DTS, 0, A.n - 1), i = Math.min(A.n - 2, Math.floor(f)), q = f - i, s = A.s, o = i * NS, o2 = o + NS;
+    for (let j = 0; j < NS; j++) out[j] = s[o + j] + (s[o2 + j] - s[o + j]) * q;
+    return out;
+  }
+  // one physics step of the move: the boat where the plan has it, the paddle's stroke playing on for the look, the gates judged
+  function drive(b, race, dt, ev) {
+    const A = b.auto;
+    A.t += dt;
+    const t = Math.min(A.t, A.T);
+    at(A, t, Q); at(A, Math.min(A.T, t + DTS), Q2);
+    const over = Math.max(0, A.t - A.T);                    // the last step runs past the end: on at the end's speed
+    b.x = Q[1] + Q[4] * over; b.y = Q[2] + Q[5] * over; b.th = Q[3] + Q[6] * over; b.vx = Q[4]; b.vy = Q[5]; b.w = Q[6];
+    b.back = Q[9]; b.cdl = Q[10]; b.lean = Q[11]; b.edge = Q[11]; b.sternSink = Q[12];
+    b.cdlMax = Math.max(b.cdlMax || 0, b.cdl);
+    b.autoCtl = strokeCtl(A.ctl, A.side, t);
+    const fx = Math.sin(b.th), fy = -Math.cos(b.th), rx = Math.cos(b.th), ry = Math.sin(b.th);
+    // the water under it: for the look (foam, the ends dipping) and for the readouts
+    field(b.x, b.y, AUX, true);
+    b.inHole = AUX.hole; b.wave = AUX.wave; b.turb = AUX.turb;
+    b.ur = (b.vx - AUX.vx) * fx + (b.vy - AUX.vy) * fy; b.slip = (b.vx - AUX.vx) * rx + (b.vy - AUX.vy) * ry;
+    if (featOn()) { b.surfH = heightAt(b.x, b.y); b.pitch = (heightAt(b.x + fx * 1.5, b.y + fy * 1.5) - heightAt(b.x - fx * 1.5, b.y - fy * 1.5)) / 3; } else { b.pitch = 0; b.surfH = 0; }
+    // the paddle: whatever stroke is in the water plays its path (its forces go nowhere: the move is set)
+    const c = b.ctrl;
+    if (c && c.planted && b.cap === 0) {
+      b.lastSide = c.side; b.lastSideT = 0;
+      Object.assign(BKS, { fx, fy, rx, ry, ur: b.ur, wcx: AUX.vx, wcy: AUX.vy, capsized: false, Fx: 0, Fy: 0, T: 0 });
+      const ss = b.sternSink; SIM.bladeForces(b, dt, BKS); b.sternSink = ss;
+    }
+    // the head: where the plan has it (its speed too, so the spring goes on smoothly after)
+    b.autoHead = { u: Q[7], v: Q[8], vu: (Q2[7] - Q[7]) / DTS, vv: (Q2[8] - Q[8]) / DTS };
+    SIM.judge(b, race, dt, ev, false, fx, fy, rx, ry);
+    b.autoHead = null;
+    // the end: the bow at UPEND° past upstream — or the next stroke once the head is in: from here the physics goes on
+    const next = c && c !== A.c0 && c.planted;
+    if (A.t >= A.T || (next && A.t > A.tc + 0.04) || b.cap > 0) {
+      b.auto = null; b.autoCtl = null; b.rel = 0; b.relW = 0; b.holeT = 0;
+      ev('upautoend', A.gi, 0, '');
+    }
+  }
+
+  // ---------- recording Denis's own take ----------
+  function recPush(b, g, sg) {
+    const R = b.rec;
+    R.s.push([sg * (b.x - g.x), b.y - g.y, sg * b.th, b.headU === undefined ? 0.08 : b.headU, sg * (b.headV || 0), b.back || 0, b.cdl || 0, sg * (b.lean || 0)]
+      .map(v => Math.round(v * 1000) / 1000));
+  }
+  function record(b, race, dt, ev) {
+    const R = b.rec, g = GATES[R.gi];
+    if (!g) { b.rec = null; return; }
+    R.t += dt; R.acc += dt;
+    const sg = R.sg, hxc = sg * (b.hx - g.x), hyc = b.hy - g.y;
+    // the head going up through the gate's line between the poles: the moment the fitted line puts it by the near pole
+    if (R.tc === null && R.hy0 !== null && R.hy0 < 0 && hyc >= 0) { const xc = R.hx0 + (hxc - R.hx0) * (0 - R.hy0) / (hyc - R.hy0); if (Math.abs(xc) < g.half) R.tc = R.t - dt * hyc / (hyc - R.hy0 || 1); }
+    R.hx0 = hxc; R.hy0 = hyc;
+    if (R.acc >= 1 / 60 - 1e-9) { R.acc -= 1 / 60; recPush(b, g, sg); }
+    const END = (P.UPEND === undefined ? 20 : P.UPEND) * PI / 180;
+    const turned = sg * b.th - R.th0, goal = PI + END - wrap(R.th0);
+    if (b.cap > 0 || R.t > 4) { b.rec = null; ev('uprecfail', R.gi, 0, b.cap > 0 ? 'оверкиль' : 'не довернул до +' + Math.round(END * 57.3) + '°'); return; }
+    if (turned >= goal - 1e-3) {
+      if (R.acc > 0.5 / 60) recPush(b, g, sg);
+      b.rec = null;
+      const n = R.s.length, T = (n - 1) / 60;
+      if (race.res[R.gi] !== 1 || race.touch[R.gi] || R.tc === null) { ev('uprecfail', R.gi, 0, race.touch[R.gi] ? 'было касание' : 'голова не прошла в ворота'); return; }
+      ev('uprec', R.gi, 0, { T, tc: Math.min(R.tc, T - 0.05), dt: 1 / 60, w0: Math.round(R.w0 * 1000) / 1000, v0: R.v0.map(v => Math.round(v * 1000) / 1000), s: R.s });
+    }
+  }
+
+  SIM.upAuto = { begin, drive, record, spotOf, sigOf, planMine, planRec, check, toWorld, stateC, spotC, NS, DTS, VARIANTS };
 })();
 
 /* ===== render/core.js — the GFX namespace: drawing constants, this frame's camera view, small helpers ===== */
@@ -5755,6 +6144,17 @@ void main(){
       ctx.beginPath(); ctx.moveTo(g.x - g.half, g.y); ctx.lineTo(g.x + g.half, g.y); ctx.stroke(); ctx.setLineDash([]);
     }
   }
+  // v25: the spot before a red gate (sim/upauto.js): a stern stroke begun on it takes the gate «на голову» by itself. A small dot
+  // on the water — for now, while it is being tried (Denis: later nobody will see it); bigger in the editor, where it is dragged
+  function drawSpot(g, i, st) {
+    if (!S.upAuto) return;
+    const sp = S.upAuto.spotOf(g), sc = V.cam ? V.cam.sc : 25, ed = !!st.editing;
+    if (!onScreen(sp[0], sp[1], 1)) return;
+    const r = Math.max(0.07, (ed ? 6 : 3.2) / sc);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ell(sp[0], sp[1], r * 1.45, r * 1.45); ctx.fill();
+    ctx.fillStyle = g.sdx === undefined ? '#ffd21f' : '#ffef5c'; ell(sp[0], sp[1], r, r); ctx.fill();
+    if (ed && g.line) { ctx.strokeStyle = '#34d27a'; ctx.lineWidth = r * 0.5; ell(sp[0], sp[1], r * 2.1, r * 2.1); ctx.stroke(); }   // his recorded line
+  }
   function drawBanner(y, text, col) {
     const lo = S.bankLo(y) - 3, hi = S.bankHi(y) + 3, z = 3.6, WX = LX * z, WY = LY * z;
     ctx.strokeStyle = 'rgba(0,8,6,.16)'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.moveTo(lo + SUN[0] * z, y + SUN[1] * z); ctx.lineTo(hi + SUN[0] * z, y + SUN[1] * z); ctx.stroke();
@@ -5850,6 +6250,7 @@ void main(){
     if (S.START_Y > ya - 8 && S.START_Y < yb + 6) drawBanner(S.START_Y, 'START', '#1f9d55');
     if (S.FINISH_Y > ya - 8 && S.FINISH_Y < yb + 6) drawBanner(S.FINISH_Y, 'CÍL', '#d7262b');
     drawParticles(st.foam, false);
+    S.GATES.forEach((g, i) => { if (g.type === 'up' && g.y > ya - 6 && g.y < yb + 4) drawSpot(g, i, st); });
     // gates farther up the screen than the boat go behind it
     // gates behind the boat first, then the boat, then those in front — and a gate right by the boat over it: its poles hang
     // above the deck, so they cross over the boat, the paddler's arms and paddle
@@ -8456,6 +8857,8 @@ const GAME = {};
       v => v + ' см', v => { S.POLE_Z = v / 100; }, []],
     ['assist', 'у красных ворот', 'помощь головой', 'в слоумо голова сама тянется в ворота, если чуть не дотягиваешь (сантиметры). 0 — выкл', 0, 50, 25,
       v => (v < 1 ? 'выкл' : 'до ' + v + ' см'), v => { G.focusCfg.assist = v / 100; }, []],
+    ['upRec', 'у красных ворот', 'запись своей линии', 'вкл — автовзятие выключено: сам берёшь обратные от точки (от кормы в точке). Чистое взятие (голова в воротах, без касаний, нос довёрнут до +20° за верх) запоминается как твоя линия этих ворот, дальше автовзятие идёт по ней. «копировать» в редакторе ворот отдаёт и точки, и линии', 0, 1, 0,
+      v => (v ? 'вкл' : 'выкл'), v => { S.upRec = !!v; }, []],
     ['jump', 'у красных ворот', 'выпрыгивание из обратных', 'первый гребок вперёд сразу после обратных (или после свечи) выкидывает лодку из суводи, гребец резко бросается вперёд. 0 — выкл', 0, 250, 207,
       v => (v < 1 ? 'выкл' : v + '%'), v => { P.JUMP = D.JUMP * v / 100; }, ['JUMP']],
     ['fwd', 'гребки', 'сила вперёд', 'разгон от гребка вперёд', 50, 150, 91, v => v + '%', v => { S.K.fwd = v / 100; }, []],
@@ -8615,9 +9018,16 @@ const GAME = {};
     try { const old = localStorage.getItem('vel_gates_v13'); if (old && !localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify(JSON.parse(old).map(g => [g[0], g[1], Math.round(g[2] * 123) / 100]))); } catch (e) {}
   }
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
-  // a gate in map terms: [type, s (m from the start), x (m from the left wall)]
-  const toMap = g => [g.type, +(-g.y).toFixed(1), +(g.x - S.bankLo(g.y)).toFixed(2)];
-  const fromMap = l => { const w = S.W2(l[1], l[2]); return [l[0], w[0], w[1], 0, null]; };
+  // a gate in map terms: [type, s (m from the start), x (m from the left wall)] — v25, a red one: + [its spot: m below the gate,
+  // m across (− toward the left wall)] once moved, + Denis's recorded line
+  const r2 = v => Math.round(v * 100) / 100;
+  const toMap = g => {
+    const m = [g.type, +(-g.y).toFixed(1), +(g.x - S.bankLo(g.y)).toFixed(2)];
+    if (g.type === 'up' && (g.sdx !== undefined || g.line)) m.push(g.sdx === undefined ? null : r2(-g.sdy), g.sdx === undefined ? null : r2(g.sdx));
+    if (g.type === 'up' && g.line) m.push(g.line);
+    return m;
+  };
+  const fromMap = l => { const w = S.W2(l[1], l[2]); return [l[0], w[0], w[1], 0, null, l[4] === undefined ? null : l[4], l[3] === undefined || l[3] === null ? null : -l[3], l[5] || null]; };
   function apply(list) {
     list = list.slice().sort((a, b) => a[1] - b[1]);
     S.setGates(list.map(fromMap));
@@ -8631,14 +9041,19 @@ const GAME = {};
   const save = () => store.set(KEY, JSON.stringify(S.GATES.map(toMap)));
   const own = load();
 
-  const E = G.editor = { on: false, own, sel: -1, y: 0, sc: 20, mode: 'gates', csel: null };
+  const E = G.editor = { on: false, own, sel: -1, y: 0, sc: 20, mode: 'gates', csel: null, spot: false };
   const bar = $('ed'), info = $('edInfo'), ring = $('edRing');
   let drag = null;                                   // {id, kind: 'pan' | 'gate', i, x0, y0, cy0, gx0, gy0, moved}
   function show() {
     if (E.mode === 'canal') { E.canalShow && E.canalShow(); return; }
     $('edParams').innerHTML = '';
     const n = S.GATES.length, up = S.GATES.filter(g => g.type === 'up').length;
-    if (E.sel >= 0 && S.GATES[E.sel]) { const g = S.GATES[E.sel], m = toMap(g); info.textContent = `${E.sel + 1} · ${g.type === 'up' ? 'красные' : 'зелёные'} · ${m[1]} м от старта · ${m[2]} м от левой стенки`; }
+    if (E.sel >= 0 && S.GATES[E.sel] && E.spot) {
+      const g = S.GATES[E.sel], sp = S.upAuto.spotOf(g), sg = S.upAuto.sigOf(g), np = g.x - sg * g.half;
+      const below = g.y - sp[1], out = (np - sp[0]) * sg;
+      info.textContent = `точка ворот ${E.sel + 1}${g.sdx === undefined ? ' (моя)' : ''} · ${below >= 0 ? below.toFixed(2) + ' м ниже' : (-below).toFixed(2) + ' м выше'} ворот по течению · ${out >= 0 ? out.toFixed(2) + ' м снаружи от' : (-out).toFixed(2) + ' м внутри от'} ближней вешки${g.line ? ' · есть твоя запись' : ''}. «удалить» — вернуть мою точку`;
+    }
+    else if (E.sel >= 0 && S.GATES[E.sel]) { const g = S.GATES[E.sel], m = toMap(g); info.textContent = `${E.sel + 1} · ${g.type === 'up' ? 'красные' : 'зелёные'} · ${m[1]} м от старта · ${m[2]} м от левой стенки`; }
     else info.textContent = `${n} ворот, красных ${up}. Тяни ворота пальцем, тяни воду — едешь по каналу`;
   }
   function enter() {
@@ -8670,9 +9085,14 @@ const GAME = {};
     cam.bx0 = x0; cam.bx1 = x1; cam.by0 = y0; cam.by1 = y1;
     [G.bsx, G.bsy] = G.w2s(G.boat.x, G.boat.y);
     if (E.mode === 'gates' && E.sel >= 0 && S.GATES[E.sel]) {
-      const g = S.GATES[E.sel], [sx, sy] = G.w2s(g.x, g.y), r = (g.half + 0.6) * E.sc;
+      const g = S.GATES[E.sel], sp = S.upAuto.spotOf(g), [sx, sy] = E.spot ? G.w2s(sp[0], sp[1]) : G.w2s(g.x, g.y), r = E.spot ? 16 : (g.half + 0.6) * E.sc;
       Object.assign(ring.style, { display: 'block', left: sx - r + 'px', top: sy - r + 'px', width: 2 * r + 'px', height: 2 * r + 'px' });
     } else ring.style.display = 'none';
+  };
+  const nearSpot = (sx, sy) => {                     // v25: a red gate's spot (small: picked first, within ~22 px)
+    let best = -1, bd = 1e9;
+    S.GATES.forEach((g, i) => { if (g.type !== 'up') return; const sp = S.upAuto.spotOf(g), [px, py] = G.w2s(sp[0], sp[1]), d = Math.hypot(px - sx, py - sy); if (d < bd) { bd = d; best = i; } });
+    return bd < 22 ? best : -1;
   };
   const near = (sx, sy) => {
     let best = -1, bd = 1e9;
@@ -8682,8 +9102,9 @@ const GAME = {};
   const inUi = e => e.target && e.target.closest && e.target.closest('#ed');
   addEventListener('pointerdown', e => {
     if (!E.on || E.mode !== 'gates' || inUi(e) || drag) return;
-    const i = near(e.clientX, e.clientY);
-    if (i >= 0) { const g = S.GATES[i]; E.sel = i; drag = { id: e.pointerId, kind: 'gate', i, x0: e.clientX, y0: e.clientY, gx0: g.x, gy0: g.y, moved: false }; }
+    const si = nearSpot(e.clientX, e.clientY), i = si >= 0 ? -1 : near(e.clientX, e.clientY);
+    if (si >= 0) { const g = S.GATES[si], sp = S.upAuto.spotOf(g); E.sel = si; E.spot = true; drag = { id: e.pointerId, kind: 'spot', i: si, x0: e.clientX, y0: e.clientY, gx0: sp[0], gy0: sp[1], moved: false }; }
+    else if (i >= 0) { const g = S.GATES[i]; E.sel = i; E.spot = false; drag = { id: e.pointerId, kind: 'gate', i, x0: e.clientX, y0: e.clientY, gx0: g.x, gy0: g.y, moved: false }; }
     else drag = { id: e.pointerId, kind: 'pan', x0: e.clientX, y0: e.clientY, cy0: E.y, moved: false };
     show();
   });
@@ -8692,6 +9113,11 @@ const GAME = {};
     const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
     if (Math.hypot(dx, dy) > 6) drag.moved = true;
     if (drag.kind === 'pan') E.y = drag.cy0 - dy / E.sc;
+    else if (drag.kind === 'spot' && drag.moved) {       // the spot: anywhere within 3 m of its gate, in the water
+      const g = S.GATES[drag.i];
+      const y = S.clamp(drag.gy0 + dy / E.sc, g.y - 3, g.y + 3), x = S.clamp(drag.gx0 + dx / E.sc, Math.max(g.x - 3, S.bankLo(y) + 0.3), Math.min(g.x + 3, S.bankHi(y) - 0.3));
+      g.sdx = x - g.x; g.sdy = y - g.y; show();
+    }
     else if (drag.moved) {
       const g = S.GATES[drag.i];
       let y = drag.gy0 + dy / E.sc, x = drag.gx0 + dx / E.sc;
@@ -8704,7 +9130,8 @@ const GAME = {};
     if (!drag || drag.id !== e.pointerId) return;
     const was = drag; drag = null;
     if (was.kind === 'gate' && was.moved) { renumber(); save(); E.own = true; }
-    if (was.kind === 'pan' && !was.moved) E.sel = -1;
+    if (was.kind === 'spot' && was.moved) { save(); E.own = true; }
+    if (was.kind === 'pan' && !was.moved) { E.sel = -1; E.spot = false; }
     show();
   };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -8716,16 +9143,23 @@ const GAME = {};
   $('edAddG').onclick = () => add('down');
   $('edAddR').onclick = () => add('up');
   $('edFlip').onclick = () => { if (E.sel < 0) return; const g = S.GATES[E.sel]; g.type = g.type === 'up' ? 'down' : 'up'; save(); E.own = true; show(); };
-  $('edDel').onclick = () => { if (E.sel < 0) return; S.GATES.splice(E.sel, 1); E.sel = -1; renumber(); save(); E.own = true; show(); };
-  $('edReset').onclick = () => { store.del(KEY); E.own = false; apply(S.COURSE.map(c => [c[0], c[1], c[2]])); E.sel = -1; G.race = S.newRace(); info.textContent = 'вернул ворота как было'; };
+  $('edDel').onclick = () => {
+    if (E.sel < 0) return;
+    if (E.spot) { const g = S.GATES[E.sel]; g.sdx = undefined; g.sdy = undefined; save(); E.own = true; show(); return; }   // the spot: back to mine
+    S.GATES.splice(E.sel, 1); E.sel = -1; renumber(); save(); E.own = true; show();
+  };
+  $('edReset').onclick = () => { store.del(KEY); E.own = false; apply(S.COURSE.map(c => [c[0], c[1], c[2], c[4], c[5], c[6]])); E.sel = -1; E.spot = false; G.race = S.newRace(); info.textContent = 'вернул ворота как было'; };
+  // v25: Denis's recorded take for a red gate (the game, main.js): kept with the gates
+  E.setLine = (i, line) => { const g = S.GATES[i]; if (!g) return; g.line = line; save(); E.own = true; };
+  E.clearLines = () => { let n = 0; for (const g of S.GATES) if (g.line) { g.line = null; n++; } save(); return n; };
   $('edCopy').onclick = () => {
-    const t = 'ворота Велтрусы v14: ' + JSON.stringify(S.GATES.map(toMap));
+    const t = 'ворота Велтрусы v15: ' + JSON.stringify(S.GATES.map(toMap));
     const ok = () => { info.textContent = 'скопировано — кинь в чат'; };
     try { navigator.clipboard.writeText(t).then(ok, () => { window.prompt('скопируй:', t); }); } catch (e) { window.prompt('скопируй:', t); }
   };
   // the tabs: gates | canal (canaled.js)
   function setMode(m) {
-    E.mode = m; E.sel = -1; E.csel = null;
+    E.mode = m; E.sel = -1; E.csel = null; E.spot = false;
     for (const b of document.querySelectorAll('#edTabs button')) b.classList.toggle('on', b.dataset.m === m);
     bar.classList.toggle('canal', m === 'canal');
     show();
@@ -9117,6 +9551,11 @@ const GAME = {};
     if (k === 'bump') { G.shake = 0.25; noise(300, 1.2, 0.25, 0.18); }
     if (k === 'start') tone(880, 0.12, 0.18);
     if (k === 'finish') { tone(1320, 0.12, 0.25); setTimeout(showFinish, 900); }
+    // v25: the upstream take from the spot (sim/upauto.js); while the spot is a test one, it says why it did not go
+    if (k === 'upauto') flash('автовзятие: ' + why, 'y');
+    if (k === 'uprecgo') flash('запись: бери ворота ' + (i + 1) + ' сам', 'g');
+    if (k === 'uprec') { if (G.editor.setLine) G.editor.setLine(i, why); flash('записал твою линию ворот ' + (i + 1), 'g'); tone(1760, 0.08, 0.1); }
+    if (k === 'uprecfail') flash('запись не вышла: ' + why, 'y');
   }
 
   // ---------- quality ladder: slow frames lower the world's resolution (water first), fast ones bring it back ----------
@@ -9169,7 +9608,7 @@ const GAME = {};
     G.fx.update(sdt); G.updateAnim(sdt); G.readout.track();
     if (G.shake > 0) G.shake -= dt;
     if (G.editing) G.editor.cam(); else G.updateCam(dt, false);
-    Render.frame(cam, G.VW, G.VH, G.DPRG, { t: G.tGame, boat: G.boat, anim, race: G.race, training: G.training, focusK: G.focus.k, foam: G.foam, drops: G.drops, vort: S.vort,
+    Render.frame(cam, G.VW, G.VH, G.DPRG, { t: G.tGame, boat: G.boat, anim, race: G.race, training: G.training, editing: !!G.editing, focusK: G.focus.k, foam: G.foam, drops: G.drops, vort: S.vort,
       splashes: G.fx.splashList(), noWater: !!window.__noWater, foamSkip: frameNo % LEVELS[lvl].foamEvery !== 0 });
     G.gT.clearRect(0, 0, G.cvO.width, G.cvO.height); G.hud.overlay(G.gT); if (G.editing && G.editor.overlay) G.editor.overlay(G.gT); G.hud.draw(); G.hud.msgFrame(dt); G.audio.frame();
     if (rawMs > 0 && rawMs < 250) G.hud.perf(rawMs, simMs);
