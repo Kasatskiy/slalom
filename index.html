@@ -124,6 +124,24 @@
   #leanBar[data-s="-1"] div:first-child,#leanBar[data-s="1"] div:last-child{background:rgba(242,106,27,.35);color:#fff}
   #note{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 120px);z-index:7;text-align:center;font:700 13px/1.35 var(--f);color:#fff;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:8px 10px;opacity:0;transition:opacity .25s;pointer-events:none}
   #note.on{opacity:1}
+  /* v26 the tutorial: the coach's card at the top, the ghost finger that shows each gesture */
+  #coach{position:fixed;left:10px;right:10px;width:auto;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:9;display:none;max-width:460px;margin:0 auto;padding:12px 14px 12px;box-sizing:border-box}
+  #coach.on{display:block}
+  #coach .ct{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  #coach h3{margin:0;font-size:16px;font-weight:800;letter-spacing:.3px}
+  #coach .cn{font-size:11px;color:rgba(244,242,234,.55);font-weight:700;white-space:nowrap}
+  #coach .cx{margin:6px 0 0;font-size:13.5px;line-height:1.38;color:rgba(244,242,234,.92)}
+  #coach .cx b{color:#fff}
+  #coach .cp{margin-top:6px;font-size:13px;font-weight:800;color:#7cf0a8;min-height:16px}
+  #coach .cb{display:flex;gap:8px;margin-top:9px}
+  #coach .cb button{flex:1;margin:0;padding:10px 6px;font:800 13px var(--f);border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:#f4f2ea}
+  #coach .cb button.go{background:var(--or);border-color:var(--or)}
+  #coach .cb button.ghost{flex:0 0 auto;padding:10px 12px;background:transparent;color:rgba(244,242,234,.6);font-weight:700}
+  #coach .cb button[hidden]{display:none}
+  #finger{position:fixed;left:0;top:0;z-index:9;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid #fff;box-shadow:0 0 0 6px rgba(255,255,255,.18),0 4px 14px rgba(0,0,0,.35);pointer-events:none;display:none}
+  #finger.on{display:block}
+  #finger.press{transform:scale(.82);background:rgba(255,210,120,.75)}
+  #tutBtn{border-color:rgba(242,106,27,.55);color:#fff}
   #perf{display:none;position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);z-index:7;font:600 10.5px/1.3 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.55);border-radius:8px;padding:4px 7px;pointer-events:none}
 </style>
 </head>
@@ -143,6 +161,9 @@
 <div id="perf"></div>
 <div id="note"></div>
 <div id="edRing"></div>
+<div class="card" id="coach"><div class="ct"><h3></h3><span class="cn"></span></div><div class="cx"></div><div class="cp"></div>
+  <div class="cb"><button class="ghost" data-a="skip"></button><button data-a="show"></button><button class="go" data-a="next"></button></div></div>
+<div id="finger"></div>
 <div id="ed"><div id="edTabs"><button data-m="gates" class="on">ворота</button><button data-m="canal">канал</button></div><div id="edInfo"></div><div id="edParams"></div>
   <div class="edb edG"><button id="edAddG">+ зелёные</button><button id="edAddR">+ красные</button><button id="edFlip">цвет</button><button id="edDel">удалить</button>
   <button id="edReset">как было</button><button id="edCopy">копировать</button><button id="edDone" class="ok">готово</button></div>
@@ -152,8 +173,8 @@
 <div class="scr on" id="start"><div class="card tall">
   <h1>СЛАЛОМ<span>.</span></h1>
   <div class="sub">Велтрусы · 247 м · 36 ворот · 1:1</div>
-  <div class="cur"><span>УПРАВЛЕНИЕ</span><div class="seg" id="ctlSeg"><button data-m="easy">просто</button><button data-m="sim">симулятор</button></div></div>
-  <div class="row"><div class="ic">⛵</div><div>левая половина экрана — весло слева, правая — справа. Верх экрана — всегда нос.</div></div>
+  <div class="cur" id="ctlRow"><span>УПРАВЛЕНИЕ</span><div class="seg" id="ctlSeg"><button data-m="easy">просто</button><button data-m="sim">симулятор</button></div></div>
+  <div class="row" id="rowHalves"><div class="ic">⛵</div><div>левая половина экрана — весло слева, правая — справа. Верх экрана — всегда нос.</div></div>
   <div class="gst ezOnly">
     <i>•</i><div><b>тап</b> — гребок вперёд в полную силу. Частишь лево-право — разгоняешься; тап во время гребка встаёт в очередь</div>
     <i>→</i><div><b>разворотный</b> — тяни палец наружу, от лодки: нос уходит от весла. Чем длиннее свайп, тем сильнее разворот</div>
@@ -162,7 +183,7 @@
     <i>●</i><div><b>руль</b> — зажми палец: держит курс, палец вбок — подруливаешь. В бочке сам становится опорой. Свайп вниз и не отпускать — гребок переходит в руль</div>
     <i>◤</i><div><b>свеча</b> — разворотный или обратный и <b>не отпускай палец</b>: лодка сама кренится наружу разворота, корма уходит под воду. Отпустил — нос падает, тап — выпрыгиваешь вперёд</div>
   </div>
-  <div class="row ezOnly"><div class="ic">◢</div><div><b>крен</b> по умолчанию сам: в повороте режет дугу, на линии суводи поднимает нужный борт, в бочке кренится вниз по течению. Наклон телефона — в настройке «КРЕН».</div></div>
+  <div class="row ezOnly" id="rowLeanEz"><div class="ic">◢</div><div><b>крен</b> по умолчанию сам: в повороте режет дугу, на линии суводи поднимает нужный борт, в бочке кренится вниз по течению. Наклон телефона — в настройке «КРЕН».</div></div>
   <div class="gst simOnly">
     <i>↓</i><div><b>вперёд</b> — свайп вниз, наискосок наружу — с подруливанием. Задержи палец в конце — <b>кормовой руль</b>: держит курс, палец вбок — подруливаешь (наружу — нос к веслу)</div>
     <i>→</i><div><b>широкий</b> — от центра к краю: нос от весла. Не отпуская, веди вниз — полный круг до кормы</div>
@@ -170,30 +191,31 @@
     <i>↑</i><div><b>от кормы</b> — свайп вверх: разворот к веслу и стоп</div>
     <i>●</i><div><b>опора</b> — просто зажми палец. В бочке опора со стороны «по течению» держит, с другой — переворачивает</div>
   </div>
-  <div class="row simOnly"><div class="ic">◢</div><div><b>крен</b> — чуть поверни телефон вокруг длинной стороны: правый край от себя — крен вправо, левый — влево. Хватает 2–3°, в любой позе. Значок крена — слева над лодкой; тап по нему — «ровно» там, как держишь сейчас.</div></div>
-  <div class="row simOnly"><div class="ic">◤</div><div><b>свеча</b> — крен наружу разворота, туда, куда уходит корма: правый крен + правый широкий, левый зацеп или левый от кормы (и наоборот). Корма под воду, нос вверх, лодка крутится почти на месте. Выровнял — нос падает; гребок в этот момент — лодка выпрыгивает вперёд. В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
-  <div class="row"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Вешки висят в 20 см над водой: нос и корма проходят под ними, голова — между ними, и гребец сам уводит голову от вешки в последний момент. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50. У красных включается слоумо и камера наезжает на лодку — время заезда при этом идёт честно, как без слоумо.</div></div>
-  <div class="cur"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="45"><output id="curOut">4.5 м/с</output></div>
+  <div class="row simOnly" id="rowLeanSim"><div class="ic">◢</div><div><b>крен</b> — чуть поверни телефон вокруг длинной стороны: правый край от себя — крен вправо, левый — влево. Хватает 2–3°, в любой позе. Значок крена — слева над лодкой; тап по нему — «ровно» там, как держишь сейчас.</div></div>
+  <div class="row simOnly" id="rowCandleSim"><div class="ic">◤</div><div><b>свеча</b> — крен наружу разворота, туда, куда уходит корма: правый крен + правый широкий, левый зацеп или левый от кормы (и наоборот). Корма под воду, нос вверх, лодка крутится почти на месте. Выровнял — нос падает; гребок в этот момент — лодка выпрыгивает вперёд. В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
+  <div class="row" id="rowGates"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Вешки висят в 20 см над водой: нос и корма проходят под ними, голова — между ними, и гребец сам уводит голову от вешки в последний момент. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50. У красных включается слоумо и камера наезжает на лодку — время заезда при этом идёт честно, как без слоумо.</div></div>
+  <div class="cur" id="curRow"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="45"><output id="curOut">4.5 м/с</output></div>
   <div id="best"></div>
-  <div class="cur"><span>КАМЕРА</span><div class="seg" id="camSeg"><button data-m="1">с наклоном</button><button data-m="0">строго сверху</button></div></div>
-  <div class="cur"><span>КРЕН</span><div class="seg" id="leanSeg"><button data-m="auto">сам</button><button data-m="tilt">телефоном</button><button data-m="bar">кнопками</button><button data-m="off">выкл</button></div></div>
+  <div class="cur" id="camRow"><span>КАМЕРА</span><div class="seg" id="camSeg"><button data-m="1">с наклоном</button><button data-m="0">строго сверху</button></div></div>
+  <div class="cur" id="leanRow"><span>КРЕН</span><div class="seg" id="leanSeg"><button data-m="auto">сам</button><button data-m="tilt">телефоном</button><button data-m="bar">кнопками</button><button data-m="off">выкл</button></div></div>
   <div class="sens tiltOnly">
     <div class="h"><span>ЧУВСТВИТЕЛЬНОСТЬ</span><output id="leanSensOut">5°</output></div>
     <input id="leanSens" type="range" min="1" max="8" step="0.5" value="4">
     <div class="ends"><span>надо сильно повернуть</span><span>хватит чуть-чуть</span></div>
   </div>
   <div class="dn" id="leanSt"></div>
-  <label class="chk tiltOnly"><input type="checkbox" id="leanInv"> крен в другую сторону</label>
+  <label class="chk tiltOnly" id="leanInvLbl"><input type="checkbox" id="leanInv"> крен в другую сторону</label>
   <button class="btn" id="go" disabled>СТАРТ</button>
   <button class="btn2" id="train" disabled>тренировка · стоячая вода</button>
+  <button class="btn2" id="tutBtn">обучение</button>
   <button class="btn2" id="edit">редактор ворот</button>
   <button class="btn2" id="editC">редактор канала</button>
   <details id="tune"><summary>настройка игры</summary>
     <div class="dn">меняется сразу, даже посреди заезда, и запоминается на этом телефоне</div>
     <div id="macros"></div>
-    <div class="dg">экран</div>
-    <label class="chk"><input type="checkbox" id="rotOn" checked> камера крутится вместе с лодкой</label>
-    <label class="chk"><input type="checkbox" id="dbgOn"> течение стрелками и цифры гребка</label>
+    <div class="dg" id="dgScreen">экран</div>
+    <label class="chk" id="rotLbl"><input type="checkbox" id="rotOn" checked> камера крутится вместе с лодкой</label>
+    <label class="chk" id="dbgLbl"><input type="checkbox" id="dbgOn"> течение стрелками и цифры гребка</label>
     <label class="chk"><input type="checkbox" id="perfOn"> FPS</label>
     <div class="dg" id="pultHdr">пульт с компа</div>
     <div class="dn" id="pultInfo"></div>
@@ -205,6 +227,7 @@
       <div id="devParams"></div>
     </details>
   </details>
+  <button class="btn2" id="langBtn">язык: русский · langue</button>
   <div id="loading">готовлю воду…</div>
 </div></div>
 <div class="scr" id="finish"><div class="card">
@@ -4696,6 +4719,7 @@ SIM.VELMAP = {
   // ---------- the start: the stroke on the spot ----------
   // called by the physics step before anything moves; b.auto starts (or, recording, b.rec), or an event says why not
   function begin(b, race, dt, ev) {
+    if (!SIM.UPAUTO) return;                              // v26: off (Denis: «хуйня, мб это не лучшая идея») — the code stays
     const c = b.ctrl;
     if (!c || !c.planted || b.cap > 0 || c.upDone || (c.input !== 'stern' && c.kind !== 'stern') || c.rudder || c.brace) return;
     c.upAge = (c.upAge || 0) + dt;
@@ -4811,6 +4835,7 @@ SIM.VELMAP = {
     }
   }
 
+  SIM.UPAUTO = false;
   SIM.upAuto = { begin, drive, record, spotOf, sigOf, planMine, planRec, check, toWorld, stateC, spotC, NS, DTS, VARIANTS };
 })();
 
@@ -6147,7 +6172,7 @@ void main(){
   // v25: the spot before a red gate (sim/upauto.js): a stern stroke begun on it takes the gate «на голову» by itself. A small dot
   // on the water — for now, while it is being tried (Denis: later nobody will see it); bigger in the editor, where it is dragged
   function drawSpot(g, i, st) {
-    if (!S.upAuto) return;
+    if (!S.upAuto || !S.UPAUTO) return;
     const sp = S.upAuto.spotOf(g), sc = V.cam ? V.cam.sc : 25, ed = !!st.editing;
     if (!onScreen(sp[0], sp[1], 1)) return;
     const r = Math.max(0.07, (ed ? 6 : 3.2) / sc);
@@ -7873,6 +7898,180 @@ const GAME = {};
   Object.assign(G, { boat: SIM.newBoat(), race: SIM.newRace(), running: false, finished: false, training: false, frozen: false, tGame: 0, shake: 0, showDbg: false, showPerf: false, grids: null });
 })();
 
+/* ===== game/i18n.js — the game in Russian or French (v26, Denis: «при первом запуске выбрать русский или французский»).
+   The first time the game opens it asks the language (a card over everything); the choice is kept on the device and the page
+   reloads in it; the menu can change it again. Russian is the source: the code and the page are written in it, and in French
+   every visible string goes through G.tr() (exact strings, {0} {1} for numbers) or, for the page, FR_DOM (element -> its
+   French HTML). Units and short words inside formatted values: G.trs() (substrings). ===== */
+(() => {
+  'use strict';
+  const G = GAME, $ = G.$;
+  let lang = null;
+  try { lang = localStorage.getItem('vel_lang'); } catch (e) {}
+  if (lang !== 'ru' && lang !== 'fr') lang = null;
+  G.lang = lang || 'ru';
+  G.langChosen = !!lang;
+  const FR = {
+    // events and flashes (main.js, sim reasons)
+    'готовлю воду…': 'je prépare l’eau…',
+    'голова': 'tête', 'тело': 'corps', 'весло': 'pagaie', 'нос': 'pointe avant',
+    'пропуск': 'porte ratée', 'не в ту сторону': 'mauvais sens', 'вверх дном': 'à l’envers',
+    'ворота {0} · чисто': 'porte {0} · propre', 'ворота {0} · +2 {1}': 'porte {0} · +2 {1}',
+    'голова прошла, лодка — нет: не засчитано': 'la tête est passée, pas le bateau : non comptée',
+    'ОВЕРКИЛЬ': 'CHAVIRÉ', 'ЭСКИМОС!': 'ESQUIMAUTAGE !',
+    'лучший: {0}': 'record : {0}', 'новый рекорд': 'nouveau record',
+    'касания: {0}': 'touches : {0}', 'без касаний': 'aucune touche', 'пропуски: {0}': 'portes ratées : {0}', 'все ворота пройдены': 'toutes les portes passées',
+    // HUD, readout
+    'трен.': 'entr.', 'СВЕЧА': 'CHANDELLE', 'КРЕН': 'GÎTE',
+    'справа': 'à droite', 'слева': 'à gauche', 'вправо': 'droite', 'влево': 'gauche', 'скорость': 'vitesse',
+    'вперёд': 'avant', 'разворотный': 'circulaire', 'зацеп': 'appel', 'обратный': 'circulaire arrière', 'руль': 'gouvernail', 'опора': 'appui',
+    'широкий': 'circulaire', 'от кормы': 'circulaire arrière', 'зацеп → вперёд': 'appel → avant', 'полный круг': 'circulaire complète', 'вперёд + руль': 'avant + gouvernail',
+    // the lean (lean.js)
+    'работает': 'ça marche', 'наклон телефона заработал': 'l’inclinaison du téléphone marche',
+    'у этого устройства нет датчика наклона': 'cet appareil n’a pas de capteur d’inclinaison',
+    'в этом окне наклон телефона закрыт': 'dans cette fenêtre, l’inclinaison du téléphone est bloquée',
+    'наклон телефона здесь заблокирован ({0})': 'inclinaison du téléphone bloquée ici ({0})',
+    'нет доступа к наклону телефона ({0})': 'pas d’accès à l’inclinaison du téléphone ({0})',
+    'жду данные…': 'j’attends les données…', 'датчик наклона молчит': 'le capteur d’inclinaison ne répond pas',
+    '{0}. Крен — кнопками внизу': '{0}. Gîte : boutons en bas', '{0} — сейчас кнопки внизу': '{0} — pour l’instant, boutons en bas',
+    'датчик: {0}': 'capteur : {0}', 'крен — кнопки ◀ ▶ внизу экрана': 'gîte : boutons ◀ ▶ en bas de l’écran',
+    'гребец кренит лодку сам': 'le kayakiste gîte le bateau tout seul', 'лодка всегда ровная': 'le bateau reste à plat',
+    'включится на старте (айфон спросит доступ)': 's’active au départ (l’iPhone demandera l’accès)', 'ровно — как держишь сейчас': 'à plat : tel que tu le tiens maintenant',
+    // the gate editor
+    '{0} ворот, красных {1}. Тяни ворота пальцем, тяни воду — едешь по каналу': '{0} portes, dont {1} rouges. Fais glisser une porte pour la déplacer, fais glisser l’eau pour parcourir le canal',
+    '{0} · красные · {1} м от старта · {2} м от левой стенки': '{0} · rouge · à {1} m du départ · à {2} m du mur gauche',
+    '{0} · зелёные · {1} м от старта · {2} м от левой стенки': '{0} · verte · à {1} m du départ · à {2} m du mur gauche',
+    'вернул ворота как было': 'portes remises comme à l’origine', 'скопировано — кинь в чат': 'copié', 'скопируй:': 'copie :',
+    // the canal editor
+    'тапни стену, сувадь, бочку или вал. Тяни воду — едешь по каналу': 'touche un épi, un contre-courant, un rappel ou une vague. Fais glisser l’eau pour parcourir le canal',
+    ' · вода пересчитана за {0} мс': ' · eau recalculée en {0} ms',
+    'тяни кружки — форма, тяни саму — двигаешь': 'tire les ronds pour la forme, tire l’objet pour le déplacer',
+    'стена': 'épi', 'сувадь': 'contre-courant', 'бочка': 'rappel', 'вал': 'vague',
+    'форма: {0} точек': 'forme : {0} points', ' · голубые кружки — где кончается пена': ' · ronds bleus : où finit l’écume', '+ точка': '+ point', '− точка': '− point',
+    'течение': 'courant', 'm/s вверх по сувади (минус — слабое вниз)': 'm/s vers l’amont dans le contre-courant (négatif : faible vers l’aval)',
+    'радиус': 'rayon', 'м': 'm', 'длина': 'longueur', 'до конца сувади, м': 'jusqu’au bout du contre-courant, m', 'ширина': 'largeur', 'насколько шире стены, м': 'de combien plus large que l’épi, m',
+    'перепад': 'chute', 'яма за сливом, см': 'creux après le déversoir, cm', 'держит': 'retient', '1 — слабо, 10 — не отпускает': '1 : à peine, 10 : ne lâche plus',
+    'размер': 'taille', 'длина пены': 'longueur d’écume', 'вниз по течению, м': 'vers l’aval, m',
+    'высота': 'hauteur', 'от ложбины до гребня, см': 'du creux à la crête, cm', 'длина волны': 'longueur d’onde', 'от гребня до гребня, м (короче — круче)': 'de crête à crête, m (plus court = plus raide)',
+    'хвост': 'train', 'гребни за первым: 0 — один вал, 100 — целый поезд': 'crêtes après la première : 0 = une seule vague, 100 = tout un train',
+    'вылет': 'avancée', 'насколько стена выходит в канал, м': 'de combien l’épi avance dans le canal, m',
+    'отступ от берега': 'écart avec la berge', 'щель между стеной и берегом: вода бьёт в неё, сувадь за стеной слабее': 'fente entre l’épi et la berge : l’eau s’y engouffre, le contre-courant derrière est plus faible',
+    'вплотную': 'collé', 'возвращаю канал как было, пересчитываю воду…': 'je remets le canal d’origine, je recalcule l’eau…',
+    // the settings (devpanel.js): groups, names, what they do
+    'картинка': 'image', 'у красных ворот': 'aux portes rouges', 'гребки': 'coups de pagaie', 'лодка': 'bateau', 'вода': 'eau', 'свеча': 'chandelle',
+    'как выглядит вода: фото — как на твоих фото канала, кино — тёмная глянцевая, дрон, сочный': 'l’aspect de l’eau : photo (comme les photos du bassin), ciné (sombre et brillante), drone, vif',
+    '3D — настоящая модель лодки и гребца (видно сбоку и сзади, как на фото); плоская — старая картинка сверху': '3D : vrai modèle du bateau et du kayakiste (vu de côté et de dos) ; plat : l’ancienne image vue de dessus',
+    'обзор': 'champ de vision', 'сколько видно в обычном режиме (вне слоумо): больше — камера выше, видно больше реки; меньше — ближе к лодке': 'ce qu’on voit hors ralenti : plus = caméra plus haute, on voit plus de rivière ; moins = plus près du bateau',
+    'слоумо': 'ralenti', 'когда подъезжаешь к красным, время замедляется. 0 — выкл': 'le temps ralentit à l’approche des rouges. 0 = off',
+    'приближение камеры': 'zoom de la caméra', 'насколько камера наезжает на лодку у красных': 'de combien la caméra se rapproche du bateau aux rouges',
+    'и у зелёных (прямых) тоже': 'aussi aux vertes', 'слоумо и камера ближе и у зелёных ворот: включается примерно за метр до них и выключается сразу после': 'ralenti et caméra rapprochée aussi aux portes vertes : à un mètre environ avant, coupé juste après',
+    'уклон головы от вешек': 'esquive de la tête', 'гребец сам уводит голову и плечи от вешки в последний момент — так голова проходит в сантиметрах': 'le kayakiste écarte la tête et les épaules du piquet au dernier moment : la tête passe à quelques centimètres',
+    'высота ворот над водой': 'hauteur des portes', 'помощь головой': 'aide de la tête', 'в слоумо голова сама тянется в ворота, если чуть не дотягиваешь (сантиметры). 0 — выкл': 'au ralenti, la tête va d’elle-même dans la porte s’il manque quelques centimètres. 0 = off',
+    'выпрыгивание из обратных': 'sortie en force des rouges',
+    'первый гребок вперёд сразу после обратных (или после свечи) выкидывает лодку из суводи, гребец резко бросается вперёд. 0 — выкл': 'le premier coup d’avant juste après une porte rouge (ou une chandelle) éjecte le bateau du contre-courant, le kayakiste se jette en avant. 0 = off',
+    'где кончаются вешки: голова и плечи их задевают, бёдра и палуба проходят под ними; откинувшись назад, под ними проходит и грудь (наклони телефон верхом к себе)': 'où s’arrêtent les piquets : la tête et les épaules les touchent, les hanches et le pont passent dessous ; en se couchant en arrière, la poitrine passe aussi (incline le haut du téléphone vers toi)', 'сила вперёд': 'force du coup d’avant', 'разгон от гребка вперёд': 'accélération d’un coup d’avant',
+    'сила разворотного': 'force de la circulaire', 'насколько разворачивает разворотный': 'de combien tourne une circulaire',
+    'сила зацепа': 'force de l’appel', 'насколько тянет нос зацеп': 'de combien l’appel tire l’avant',
+    'сила обратного': 'force de la circulaire arrière', 'разворот и торможение обратным': 'pivot et freinage de la circulaire arrière',
+    'темп гребков': 'cadence', 'быстрее — каждый гребок короче и резче (режим «просто»)': 'plus vite = chaque coup plus court et plus sec (commandes « simple »)',
+    'насколько сильно подруливает зажатый палец': 'force du gouvernail (doigt posé)',
+    'тяжесть': 'poids', 'тяжелее — медленнее разгоняется и крутится, зато дольше катится': 'plus lourd = accélère et tourne moins vite, mais glisse plus longtemps',
+    'держит линию': 'tenue de cap', 'больше — меньше сносит боком, лодка режет': 'plus = dérape moins, le bateau taille sa trajectoire',
+    'накат': 'glisse', 'больше — дальше катится после гребка': 'plus = glisse plus loin après un coup',
+    'гашение вращения': 'amorti de rotation', 'больше — лодка быстрее перестаёт крутиться': 'plus = le bateau arrête de tourner plus vite',
+    'жёсткость суводей': 'force des contre-courants', 'сила обратки в суводях: больше — сильнее крутит на линии': 'force du contre-courant : plus = ça fait tourner plus fort sur la ligne',
+    'сила бочек': 'force des rappels', 'как бочки держат': 'combien les rappels retiennent',
+    'перепады': 'dénivelés', 'насколько сильно лодку тянет в яму бочки и в ложбину вала (уклон воды)': 'combien le bateau est aspiré dans le creux d’un rappel ou d’une vague (pente de l’eau)',
+    'бочка переворачивает': 'le rappel retourne', 'если в бочке накренился не в ту сторону (вверх по течению)': 'si dans un rappel tu gîtes du mauvais côté (vers l’amont)',
+    'как легко встаёт': 'facilité', 'больше — свеча встаёт от более слабого разворота': 'plus = la chandelle monte avec un pivot plus faible',
+    'глубина': 'profondeur', 'насколько уходит под воду корма': 'de combien l’arrière s’enfonce', 'как долго крутится': 'durée du pivot', 'больше — дольше крутится на свече': 'plus = pivote plus longtemps en chandelle',
+    'скопировано ✓': 'copié ✓', 'скопировать для Клода': 'copier les réglages',
+    // the remote from a computer (devpanel.js)
+    'не отправилось — нет связи?': 'pas envoyé : pas de connexion ?', 'связь есть, ищу телефон с кодом {0}…': 'connecté, je cherche le téléphone avec le code {0}…', 'жду пульт': 'j’attends la télécommande',
+    'нет связи с ретранслятором, пробую ещё…': 'pas de connexion au relais, je réessaie…', 'телефон на связи ✓ — крути, на телефоне меняется сразу': 'téléphone connecté ✓ : règle ici, ça change aussitôt sur le téléphone',
+    'пульт на связи ✓': 'télécommande connectée ✓', 'жду телефон: открой на нём меню → «настройка игры»': 'j’attends le téléphone : ouvre le menu → « réglages du jeu »',
+    'введи код с телефона (он в меню → «настройка игры» → «пульт с компа»)': 'entre le code du téléphone (menu → « réglages du jeu » → « télécommande »)', 'нужно 3 цифры': 'il faut 3 chiffres',
+    'код пульта: <b class="pcode">{0}</b><br>на компе открой <b>kasatskiy.github.io/slalom/?pult</b> и введи эти 3 цифры. Связь через бесплатный ретранслятор ntfy.sh, передаются только настройки':
+      'code de la télécommande : <b class="pcode">{0}</b><br>sur l’ordinateur, ouvre <b>kasatskiy.github.io/slalom/?pult</b> et tape ces 3 chiffres. La liaison passe par le relais gratuit ntfy.sh, seuls les réglages transitent',
+  };
+  // pieces inside values (units, on/off, the water looks): replaced inside a string in French
+  const FR_SUB = [['× медленнее', '× plus lent'], ['выкл', 'off'], ['вкл', 'on'], ['до ', 'jusqu’à '], [' м/с', ' m/s'], ['м/с', 'm/s'], [' см', ' cm'], [' мс', ' ms'], [' м', ' m'],
+    ['дрон', 'drone'], ['сочный', 'vif'], ['кино', 'ciné'], ['фото', 'photo'], ['плоская', 'plat'], ['вплотную', 'collé']];
+  const fill = (s, a) => (a.length ? s.replace(/\{(\d)\}/g, (m, k) => (a[+k] !== undefined ? a[+k] : m)) : s);
+  G.tr = (s, ...a) => fill(G.lang === 'fr' && FR[s] !== undefined ? FR[s] : s, a);
+  G.trs = s => { if (G.lang !== 'fr' || typeof s !== 'string') return s; for (const [a, b] of FR_SUB) s = s.split(a).join(b); return s; };
+  // the canal's items are named by their Russian letter + number (Б7 a hole, В15 a wave, С4 an eddy, П7 a wall): in French
+  // R (rappel), V (vague), C (contre-courant), E (épi); the names in the data stay
+  const IDS = { 'Б': 'R', 'В': 'V', 'С': 'C', 'П': 'E' };
+  G.idTr = id => (G.lang === 'fr' && id && IDS[id[0]] ? IDS[id[0]] + id.slice(1) : id);
+
+  // ---------- the page ----------
+  const FR_DOM = [
+    ['#restart', null, { 'aria-label': 'recommencer' }], ['#hMenu', null, { 'aria-label': 'menu' }],
+    ['#tCell small', 'TEMPS'], ['#hud .cell:nth-child(3) small', 'PORTES'], ['#hud .cell:nth-child(4) small', 'PÉNALITÉS'],
+    ['#dbgStroke', 'coup : —'],
+    ['#edTabs [data-m=gates]', 'portes'], ['#edTabs [data-m=canal]', 'canal'],
+    ['#edAddG', '+ verte'], ['#edAddR', '+ rouge'], ['#edFlip', 'couleur'], ['#edDel', 'supprimer'], ['#edReset', 'origine'], ['#edCopy', 'copier'], ['#edDone', 'terminé'],
+    ['#ecWallL', '+ épi ⟵'], ['#ecWallR', '+ épi ⟶'], ['#ecHole', '+ rappel'], ['#ecWave', '+ vague'], ['#ecDel', 'supprimer'], ['#ecReset', 'origine'], ['#ecCopy', 'copier'], ['#edDone2', 'terminé'],
+    ['#leanBar div:first-child', '◀ GÎTE'], ['#leanBar div:last-child', 'GÎTE ▶'],
+    ['#start h1', 'SLALOM<span>.</span>'], ['#start .sub', 'Veltrusy · 247 m · 36 portes · 1:1'],
+    ['#ctlRow > span', 'COMMANDES'], ['#ctlSeg [data-m=easy]', 'simple'], ['#ctlSeg [data-m=sim]', 'simulateur'],
+    ['#rowHalves > div:last-child', 'moitié gauche de l’écran = pagaie à gauche, moitié droite = à droite. Le haut de l’écran, c’est toujours l’avant du bateau.'],
+    ['.gst.ezOnly', `<i>•</i><div><b>tape</b> : coup d’avant à pleine force. Alterne gauche-droite pour accélérer ; une tape pendant un coup se met en attente</div>
+    <i>→</i><div><b>circulaire</b> : glisse vers l’extérieur, loin du bateau : l’avant s’écarte de la pagaie. Plus le geste est long, plus tu tournes</div>
+    <i>←</i><div><b>appel</b> : glisse vers le centre : l’avant part vers la pagaie, la vitesse reste. Doigt posé = appel tenu</div>
+    <i>↑</i><div><b>circulaire arrière</b> : glisse vers le haut : pivot vers la pagaie et frein</div>
+    <i>●</i><div><b>gouvernail</b> : pose le doigt : le bateau garde son cap, déplace le doigt de côté pour corriger. Dans un rappel il devient un appui. Glisse vers le bas sans lâcher : le coup finit en gouvernail</div>
+    <i>◤</i><div><b>chandelle</b> : circulaire ou circulaire arrière et <b>ne lâche pas le doigt</b> : le bateau gîte vers l’extérieur, l’arrière s’enfonce. Tu lâches : l’avant retombe, une tape et tu jaillis en avant</div>`],
+    ['#rowLeanEz > div:last-child', '<b>gîte</b> automatique par défaut : le kayakiste incline le bateau dans les virages, lève le bon bord sur la ligne de contre-courant, penche vers l’aval dans un rappel. Inclinaison du téléphone : réglage « GÎTE ».'],
+    ['.gst.simOnly', `<i>↓</i><div><b>avant</b> : glisse vers le bas, en biais vers l’extérieur pour corriger. Garde le doigt à la fin : <b>gouvernail</b>, le bateau garde son cap, doigt de côté pour corriger (vers l’extérieur : l’avant vers la pagaie)</div>
+    <i>→</i><div><b>circulaire</b> : du centre vers le bord : l’avant s’écarte de la pagaie. Sans lâcher, descends : circulaire complète jusqu’à l’arrière</div>
+    <i>←</i><div><b>appel</b> : du bord vers le centre : l’avant vers la pagaie, la vitesse reste. Doigt posé = appel tenu. Sans lâcher, descends : l’appel devient un coup d’avant</div>
+    <i>↑</i><div><b>circulaire arrière</b> : glisse vers le haut : pivot vers la pagaie et frein</div>
+    <i>●</i><div><b>appui</b> : pose simplement le doigt. Dans un rappel, un appui côté aval tient ; côté amont, il te retourne</div>`],
+    ['#rowLeanSim > div:last-child', '<b>gîte</b> : tourne un peu le téléphone autour de son grand côté : bord droit vers l’avant = gîte à droite, gauche = à gauche. 2–3° suffisent, dans n’importe quelle position. L’indicateur de gîte est au-dessus du bateau à gauche ; une tape dessus = « à plat » comme tu le tiens.'],
+    ['#rowCandleSim > div:last-child', '<b>chandelle</b> : gîte vers l’extérieur du pivot, là où part l’arrière : gîte droite + circulaire droite, appel gauche ou circulaire arrière gauche (et inversement). L’arrière plonge, l’avant monte, le bateau pivote presque sur place. Tu remets à plat : l’avant retombe ; un coup à ce moment-là et le bateau jaillit en avant. Dans un rappel, gîte vers l’aval : tu tiens ; vers l’amont : tu te retournes.'],
+    ['#rowGates > div:last-child', '<span class="g">Les vertes</span> se passent dans le sens du courant, <span class="r">les rouges</span> à contre-courant, depuis le contre-courant. C’est la <b>tête</b> qui valide la porte : toute la tête entre les piquets et une partie du bateau sous la ligne, au même moment et dans le bon sens. Les piquets pendent au-dessus de l’eau : l’avant et l’arrière passent dessous, la tête entre eux, et le kayakiste l’écarte lui-même au dernier moment. Toucher avec la tête, le corps ou la pagaie : +2 ; porte ratée ou passée à l’envers : +50. Aux rouges, le jeu passe au ralenti et la caméra se rapproche ; le chrono, lui, reste honnête.'],
+    ['#curRow > span', 'COURANT'], ['#camRow > span', 'CAMÉRA'], ['#camSeg [data-m="1"]', 'inclinée'], ['#camSeg [data-m="0"]', 'de dessus'],
+    ['#leanRow > span', 'GÎTE'], ['#leanSeg [data-m=auto]', 'auto'], ['#leanSeg [data-m=tilt]', 'téléphone'], ['#leanSeg [data-m=bar]', 'boutons'], ['#leanSeg [data-m=off]', 'off'],
+    ['.sens .h span', 'SENSIBILITÉ'], ['.sens .ends span:first-child', 'incliner beaucoup'], ['.sens .ends span:last-child', 'un peu suffit'],
+    ['#leanInvLbl', '<input type="checkbox" id="leanInv"> gîte inversée'],
+    ['#go', 'DÉPART'], ['#train', 'entraînement · eau calme'], ['#tutBtn', 'tutoriel'], ['#edit', 'éditeur de portes'], ['#editC', 'éditeur du canal'],
+    ['#tune > summary', 'réglages du jeu'], ['#tune > .dn', 'ça s’applique tout de suite, même en pleine course, et reste enregistré sur ce téléphone'],
+    ['#dgScreen', 'écran'], ['#rotLbl', '<input type="checkbox" id="rotOn" checked> la caméra tourne avec le bateau'], ['#dbgLbl', '<input type="checkbox" id="dbgOn"> courant en flèches et chiffres des coups'],
+    ['#pultHdr', 'télécommande depuis un ordinateur'], ['#pultGo', 'connecter'], ['#devCopy', 'copier les réglages'], ['#devReset', 'tout réinitialiser'],
+    ['#loading', 'je prépare l’eau…'],
+    ['#finish h1', 'ARRIVÉE<span>.</span>'], ['#finish .res div:nth-child(1) small', 'TEMPS'], ['#finish .res div:nth-child(2) small', 'PÉNALITÉS'], ['#finish .res div:nth-child(3) small', 'TOTAL'],
+    ['#again', 'ENCORE'], ['#menu', 'menu'],
+  ];
+  G.applyLangDom = () => {
+    document.documentElement.lang = G.lang;
+    const lb = $('langBtn'); if (lb) lb.textContent = G.lang === 'fr' ? 'langue : français · язык' : 'язык: русский · langue';
+    if (G.lang !== 'fr') return;
+    document.title = 'Slalom — Veltrusy';
+    for (const [sel, html, attrs] of FR_DOM) {
+      const el = document.querySelector(sel); if (!el) continue;
+      if (html !== null && html !== undefined) el.innerHTML = html;
+      if (attrs) for (const k in attrs) el.setAttribute(k, attrs[k]);
+    }
+    const dev = $('dev'); if (dev) dev.style.display = 'none';            // the raw physics numbers: for Denis and me only
+  };
+  G.applyLangDom();
+
+  // ---------- the choice ----------
+  G.setLang = l => { try { localStorage.setItem('vel_lang', l); } catch (e) {} location.reload(); };
+  { const lb = $('langBtn'); if (lb) lb.onclick = () => G.setLang(G.lang === 'fr' ? 'ru' : 'fr'); }
+  if (!G.langChosen) {
+    const scr = document.createElement('div');
+    scr.className = 'scr on'; scr.id = 'langPick'; scr.style.zIndex = 30; scr.style.alignItems = 'center';
+    scr.innerHTML = `<div class="card" style="text-align:center"><h1>SLALOM<span>.</span></h1><div class="sub">Veltrusy · K1</div>
+      <div class="row" style="justify-content:center">Выбери язык · Choisis ta langue</div>
+      <button class="btn" data-l="ru">Русский</button><button class="btn" data-l="fr" style="background:#2c6be0;box-shadow:0 6px 18px rgba(44,107,224,.35)">Français</button></div>`;
+    scr.addEventListener('click', e => { const l = e.target && e.target.dataset && e.target.dataset.l; if (l) G.setLang(l); });
+    document.body.appendChild(scr);
+  }
+})();
+
 /* ===== game/audio.js — synthesized sounds: the river's roar, splashes, gate and penalty tones ===== */
 (() => {
   'use strict';
@@ -8196,7 +8395,8 @@ const GAME = {};
   const dbgEl = $('dbg'), dbgStroke = $('dbgStroke');
   let rec = null;
   const relSpd = () => { const w = S.flowStatic(G.boat.x, G.boat.y); return Math.hypot(G.boat.vx - w[0], G.boat.vy - w[1]); };
-  function strokeStart(c, name) { rec = { name, side: c.side, th0: G.boat.th, v0: relSpd(), u0: c.bu, vb0: c.bv, umin: c.bu, umax: c.bu, out: 0, in: 0, wPk: 0, ended: false }; }
+  function strokeStart(c, name) { if (G.onStroke) G.onStroke(c.input || c.kind, c.side);   // v26: the tutorial counts them
+    rec = { name, side: c.side, th0: G.boat.th, v0: relSpd(), u0: c.bu, vb0: c.bv, umin: c.bu, umax: c.bu, out: 0, in: 0, wPk: 0, ended: false }; }
   function strokeTrack() {
     if (!rec) return;
     const c = G.boat.ctrl;
@@ -8209,7 +8409,7 @@ const GAME = {};
     if (rec.ended && (Math.abs(G.boat.w) < 0.06 * rec.wPk || G.tGame - rec.tEnd > 0.9)) {
       const name = rec.name;
       const dth = (G.boat.th - rec.th0) * 57.2958, v1 = relSpd();
-      dbgStroke.innerHTML = `<b>${name}</b> ${rec.side > 0 ? 'справа' : 'слева'} · ${dth >= 0 ? 'вправо' : 'влево'} ${Math.abs(dth).toFixed(0)}° · скорость ${rec.v0.toFixed(1)}→${v1.toFixed(1)} м/с`;
+      dbgStroke.innerHTML = `<b>${G.tr(name)}</b> ${G.tr(rec.side > 0 ? 'справа' : 'слева')} · ${G.tr(dth >= 0 ? 'вправо' : 'влево')} ${Math.abs(dth).toFixed(0)}° · ${G.tr('скорость')} ${rec.v0.toFixed(1)}→${v1.toFixed(1)}${G.trs(' м/с')}`;
       rec = null;
     }
   }
@@ -8222,7 +8422,7 @@ const GAME = {};
   const hT = $('hT'), hG = $('hG'), hP = $('hP'), arrow = $('arrow');
   const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return (m ? m + ':' + (s < 10 ? '0' : '') : '') + s.toFixed(2); };
   function hud() {
-    if (G.training) { hT.textContent = 'трен.'; hG.innerHTML = '<b>—</b>'; hP.textContent = '0'; arrow.style.display = 'none'; return; }
+    if (G.training) { hT.textContent = G.tr('трен.'); hG.innerHTML = '<b>—</b>'; hP.textContent = '0'; arrow.style.display = 'none'; return; }
     hT.textContent = fmt(G.race.t);
     const fp = S.firstPending(G.race), n = S.GATES.length;
     hG.innerHTML = fp < n ? `<b class="${S.GATES[fp].type}">${fp + 1}</b><i>/${n}</i>` : `<b>✓</b><i>/${n}</i>`;
@@ -8302,7 +8502,7 @@ const GAME = {};
       g.font = '700 8.5px -apple-system,system-ui,sans-serif'; g.textAlign = 'center';
       if ('letterSpacing' in g) g.letterSpacing = '1.4px';
       g.fillStyle = hot ? `rgba(120,230,255,${0.5 + 0.5 * cdl})` : 'rgba(244,242,234,.5)';
-      g.fillText(hot ? 'СВЕЧА' : 'КРЕН', cx, cy + R + 12);
+      g.fillText(G.tr(hot ? 'СВЕЧА' : 'КРЕН'), cx, cy + R + 12);
       g.restore();
     }
     if (G.training) {                                   // the two halves
@@ -8324,7 +8524,8 @@ const GAME = {};
       perfEl.style.display = on ? 'block' : 'none';
       if (on) {
         const st = Render.stats;
-        perfEl.textContent = `${(1000 * pfN / Math.max(1, pfT)).toFixed(0)} fps · худший кадр ${pfWorst.toFixed(0)} мс · физика ${(pfSim / pfN).toFixed(1)} · мир ${st.world.toFixed(1)} · верх ${st.top.toFixed(1)} мс · вода ×${G.DPRG.toFixed(2)} · ${st.mode}`;
+        perfEl.textContent = G.lang === 'fr' ? `${(1000 * pfN / Math.max(1, pfT)).toFixed(0)} fps · pire image ${pfWorst.toFixed(0)} ms · physique ${(pfSim / pfN).toFixed(1)} · monde ${st.world.toFixed(1)} · dessus ${st.top.toFixed(1)} ms · eau ×${G.DPRG.toFixed(2)} · ${st.mode}`
+          : `${(1000 * pfN / Math.max(1, pfT)).toFixed(0)} fps · худший кадр ${pfWorst.toFixed(0)} мс · физика ${(pfSim / pfN).toFixed(1)} · мир ${st.world.toFixed(1)} · верх ${st.top.toFixed(1)} мс · вода ×${G.DPRG.toFixed(2)} · ${st.mode}`;
       }
     }
     pfShown = now; pfN = 0; pfT = 0; pfWorst = 0; pfSim = 0;
@@ -8593,7 +8794,8 @@ const GAME = {};
     }
     if (!b.ctrl && EZ.q.length) ezStart('fwd', EZ.q.shift(), null);
   }
-  G.input = { read: (dt, dtR) => (ezOn() ? ezRead(dt) : readInput(dt, dtR)), reset: () => { active = null; ptrs.clear(); EZ.ptrs.clear(); EZ.q.length = 0; G.boat.candleReq = 0; } };
+  G.input = { read: (dt, dtR) => (ezOn() ? ezRead(dt) : readInput(dt, dtR)), reset: () => { active = null; ptrs.clear(); EZ.ptrs.clear(); EZ.q.length = 0; G.boat.candleReq = 0; },
+    busy: () => !!G.boat.ctrl || EZ.q.length > 0, clearQ: () => { EZ.q.length = 0; } };   // the tutorial: a stroke still running or waiting
 })();
 
 /* ===== game/lean.js — the lean (крен): the phone turned a little about its own long side (2.5 deg by default) puts the boat
@@ -8629,7 +8831,7 @@ const GAME = {};
     const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
     const W = ca * cb, X = ca * sb, Y = sa * sb, Z = sa * cb;
     q = [W * cg - Y * sg, X * cg - Z * sg, W * sg + Y * cg, X * sg + Z * cg];
-    if (!L.got) { L.got = true; status('работает'); if (L.fallback && L.mode === 'tilt') { L.fallback = false; showBar(false); note('наклон телефона заработал', 2.5); } }
+    if (!L.got) { L.got = true; status('работает'); if (L.fallback && L.mode === 'tilt') { L.fallback = false; showBar(false); note(G.tr('наклон телефона заработал'), 2.5); } }
   }
   // the screen's up-down axis in the phone's own axes (its long side in portrait)
   function upAxis() {
@@ -8670,29 +8872,29 @@ const GAME = {};
     else if (L.fallback) { showBar(true); return; }
     else showBar(false);
     const DOE = window.DeviceOrientationEvent;
-    if (!DOE) return fallBack('у этого устройства нет датчика наклона');
+    if (!DOE) return fallBack(G.tr('у этого устройства нет датчика наклона'));
     // a page inside a frame gets the motion sensors only if the frame allows them (the claude.ai viewer does not, as checked)
     const pol = document.permissionsPolicy || document.featurePolicy;
-    try { if (pol && pol.allowsFeature && !pol.allowsFeature('gyroscope') && !pol.allowsFeature('accelerometer')) return fallBack('в этом окне наклон телефона закрыт'); } catch (e) {}
+    try { if (pol && pol.allowsFeature && !pol.allowsFeature('gyroscope') && !pol.allowsFeature('accelerometer')) return fallBack(G.tr('в этом окне наклон телефона закрыт')); } catch (e) {}
     if (typeof DOE.requestPermission === 'function' && !L.asked) {
       L.asked = true;
-      let p; try { p = DOE.requestPermission(); } catch (e) { return fallBack('наклон телефона здесь заблокирован (' + (e && e.name || 'ошибка') + ')'); }
-      Promise.resolve(p).then(st => { if (st === 'granted') listen(); else fallBack('нет доступа к наклону телефона (' + st + ')'); },
-        e => fallBack('наклон телефона здесь заблокирован (' + (e && e.name || 'ошибка') + ')'));
+      let p; try { p = DOE.requestPermission(); } catch (e) { return fallBack(G.tr('наклон телефона здесь заблокирован ({0})', e && e.name || 'error')); }
+      Promise.resolve(p).then(st => { if (st === 'granted') listen(); else fallBack(G.tr('нет доступа к наклону телефона ({0})', st)); },
+        e => fallBack(G.tr('наклон телефона здесь заблокирован ({0})', e && e.name || 'error')));
     } else listen();
     watch();
   }
   // no readings within 1.6 s, whatever the permission did (a prompt left open, a promise that never answers, a silent sensor)
-  function watch() { status('жду данные…'); setTimeout(() => { if (!L.got && L.mode === 'tilt' && !L.fallback) fallBack('датчик наклона молчит'); }, 1600); }
+  function watch() { status('жду данные…'); setTimeout(() => { if (!L.got && L.mode === 'tilt' && !L.fallback) fallBack(G.tr('датчик наклона молчит')); }, 1600); }
   function fallBack(why) {
     if (L.mode !== 'tilt') return;                    // the auto lean needs no buttons: only the back lean is gone (↓ / S on a computer)
     if (L.fallback) return;
     L.fallback = true; showBar(true);
-    note(why + '. Крен — кнопками внизу', 5); status(why + ' — сейчас кнопки внизу');
+    note(G.tr('{0}. Крен — кнопками внизу', why), 5); status(G.tr('{0} — сейчас кнопки внизу', why));
   }
   // the menu's line under the lean switch: what the sensor is doing
   const stEl = $('leanSt');
-  function status(text) { L.st = text; if (stEl) stEl.textContent = L.mode === 'tilt' ? 'датчик: ' + text : L.mode === 'bar' ? 'крен — кнопки ◀ ▶ внизу экрана' : 'лодка всегда ровная'; }
+  function status(text) { L.st = text; if (stEl) stEl.textContent = L.mode === 'tilt' ? G.tr('датчик: {0}', G.tr(text)) : L.mode === 'bar' ? G.tr('крен — кнопки ◀ ▶ внизу экрана') : L.mode === 'auto' ? G.tr('гребец кренит лодку сам') : G.tr('лодка всегда ровная'); }
   function showBar(on) { barEl.classList.toggle('on', !!on); document.body.classList.toggle('barOn', !!on); }
   // the fallback buttons: hold the left or right half
   const barPtr = new Map();
@@ -8769,7 +8971,7 @@ const GAME = {};
   function setDeg(v) { L.deg = v; store.set('vel_tilt_deg5', String(v)); }
   function reset() { L.zero = null; axRef = null; L.state = 0; L.pend = 0; L.bar = 0; barPtr.clear(); L.pZero = null; L.bState = 0; }
   // a tap on the lean gauge: how the phone is held now is level
-  function rezero() { if (L.rawF !== null) { L.zero = L.rawF = L.raw; L.state = 0; L.pend = 0; if (q) axRef = axisWorld(q); } if (L.rawPF !== null) { L.pZero = L.rawPF = L.rawP; L.bState = 0; } note('ровно — как держишь сейчас', 1.4); }
+  function rezero() { if (L.rawF !== null) { L.zero = L.rawF = L.raw; L.state = 0; L.pend = 0; if (q) axRef = axisWorld(q); } if (L.rawPF !== null) { L.pZero = L.rawPF = L.rawP; L.bState = 0; } note(G.tr('ровно — как держишь сейчас'), 1.4); }
   status('включится на старте (айфон спросит доступ)');
   Object.assign(L, { request, update, setMode, setInv, setDeg, reset, note, showBar, rezero });
 })();
@@ -8857,8 +9059,8 @@ const GAME = {};
       v => v + ' см', v => { S.POLE_Z = v / 100; }, []],
     ['assist', 'у красных ворот', 'помощь головой', 'в слоумо голова сама тянется в ворота, если чуть не дотягиваешь (сантиметры). 0 — выкл', 0, 50, 25,
       v => (v < 1 ? 'выкл' : 'до ' + v + ' см'), v => { G.focusCfg.assist = v / 100; }, []],
-    ['upRec', 'у красных ворот', 'запись своей линии', 'вкл — автовзятие выключено: сам берёшь обратные от точки (от кормы в точке). Чистое взятие (голова в воротах, без касаний, нос довёрнут до +20° за верх) запоминается как твоя линия этих ворот, дальше автовзятие идёт по ней. «копировать» в редакторе ворот отдаёт и точки, и линии', 0, 1, 0,
-      v => (v ? 'вкл' : 'выкл'), v => { S.upRec = !!v; }, []],
+    ...(S.UPAUTO ? [['upRec', 'у красных ворот', 'запись своей линии', 'вкл — автовзятие выключено: сам берёшь обратные от точки (от кормы в точке). Чистое взятие (голова в воротах, без касаний, нос довёрнут до +20° за верх) запоминается как твоя линия этих ворот, дальше автовзятие идёт по ней. «копировать» в редакторе ворот отдаёт и точки, и линии', 0, 1, 0,
+      v => (v ? 'вкл' : 'выкл'), v => { S.upRec = !!v; }, []]] : []),
     ['jump', 'у красных ворот', 'выпрыгивание из обратных', 'первый гребок вперёд сразу после обратных (или после свечи) выкидывает лодку из суводи, гребец резко бросается вперёд. 0 — выкл', 0, 250, 207,
       v => (v < 1 ? 'выкл' : v + '%'), v => { P.JUMP = D.JUMP * v / 100; }, ['JUMP']],
     ['fwd', 'гребки', 'сила вперёд', 'разгон от гребка вперёд', 50, 150, 91, v => v + '%', v => { S.K.fwd = v / 100; }, []],
@@ -8885,10 +9087,10 @@ const GAME = {};
   const M = {};                                          // id -> { v, def, inp, out, show, apply, keys }
   let group = null;
   for (const [id, grp, name, hint, min, max, def, show, apply, keys] of MACROS) {
-    if (grp !== group) { group = grp; const h = document.createElement('div'); h.className = 'dg'; h.textContent = grp; host.appendChild(h); }
+    if (grp !== group) { group = grp; const h = document.createElement('div'); h.className = 'dg'; h.textContent = G.tr(grp); host.appendChild(h); }
     const row = document.createElement('div'); row.className = 'dr mr';
-    row.innerHTML = `<div class="mh"><b>${name}</b><output></output></div><div class="dl">${hint}</div><input type="range" min="${min}" max="${max}" step="1">`;
-    const m = M[id] = { v: def, def, inp: row.querySelector('input'), out: row.querySelector('output'), show, apply, keys, row };
+    row.innerHTML = `<div class="mh"><b>${G.tr(name)}</b><output></output></div><div class="dl">${G.tr(hint)}</div><input type="range" min="${min}" max="${max}" step="1">`;
+    const m = M[id] = { v: def, def, inp: row.querySelector('input'), out: row.querySelector('output'), show: v => G.trs(show(v)), apply, keys, row };
     const old = store.get('vel_m_' + id) || (['fwd', 'wide', 'draw', 'stern'].includes(id) ? store.get('vel_k_' + id) : null);
     m.v = old !== null && isFinite(+old) ? +old : def;
     m.inp.addEventListener('input', () => setMacro(id, +m.inp.value, 'ui'));
@@ -8942,7 +9144,7 @@ const GAME = {};
     e.preventDefault();
     const txt = 'настройка: ' + JSON.stringify(changed());
     const out = $('devOut'); out.value = txt; out.style.display = 'block'; out.select();
-    try { navigator.clipboard.writeText(txt).then(() => { $('devCopy').textContent = 'скопировано ✓'; setTimeout(() => { $('devCopy').textContent = 'скопировать для Клода'; }, 1500); }, () => {}); } catch (err) {}
+    try { navigator.clipboard.writeText(txt).then(() => { $('devCopy').textContent = G.tr('скопировано ✓'); setTimeout(() => { $('devCopy').textContent = G.tr('скопировать для Клода'); }, 1500); }, () => {}); } catch (err) {}
   };
 
   // ---------- the remote (пульт): a 3-digit code. The phone starts listening as soon as «настройка игры» is opened; the
@@ -8959,41 +9161,41 @@ const GAME = {};
     on: false,
     push(body) {                                        // a change made here goes to the other side
       if (!remote.on) return;
-      try { fetch(RELAY + TOPIC(code), { method: 'POST', body: JSON.stringify(Object.assign({ f: me }, body)) }).catch(() => say('не отправилось — нет связи?')); } catch (e) {}
+      try { fetch(RELAY + TOPIC(code), { method: 'POST', body: JSON.stringify(Object.assign({ f: me }, body)) }).catch(() => say(G.tr('не отправилось — нет связи?'))); } catch (e) {}
     },
     start() {
       if (es || typeof EventSource === 'undefined') return;
       remote.on = true;
       es = new EventSource(RELAY + TOPIC(code) + '/sse');
-      es.onopen = () => { say(isPc ? 'связь есть, ищу телефон с кодом ' + code + '…' : 'жду пульт'); if (isPc) hello(); else remote.push({ state: changed() }); };
-      es.onerror = () => say('нет связи с ретранслятором, пробую ещё…');
+      es.onopen = () => { say(isPc ? G.tr('связь есть, ищу телефон с кодом {0}…', code) : G.tr('жду пульт')); if (isPc) hello(); else remote.push({ state: changed() }); };
+      es.onerror = () => say(G.tr('нет связи с ретранслятором, пробую ещё…'));
       es.onmessage = ev => {
         let d; try { d = JSON.parse(ev.data); d = d.event === 'message' ? JSON.parse(d.message) : null; } catch (e) { return; }
         if (!d || d.f === me) return;                   // our own message, echoed back
         seen = Date.now();
         if (isPc) {
-          if (d.state) { resetAll(); applyState(d.state); say('телефон на связи ✓ — крути, на телефоне меняется сразу'); clearInterval(helloT); }
+          if (d.state) { resetAll(); applyState(d.state); say(G.tr('телефон на связи ✓ — крути, на телефоне меняется сразу')); clearInterval(helloT); }
         } else {
           if (d.hello) remote.push({ state: changed() });
           if (d.reset) resetAll();
           if (d.m || d.p) applyState(d);
-          say('пульт на связи ✓');
+          say(G.tr('пульт на связи ✓'));
         }
       };
     },
     stop() { if (es) { es.close(); es = null; } remote.on = false; clearInterval(helloT); say(''); },
   };
-  function hello() { remote.push({ hello: 1 }); clearInterval(helloT); helloT = setInterval(() => { if (Date.now() - seen > 20000) { remote.push({ hello: 1 }); say('жду телефон: открой на нём меню → «настройка игры»'); } }, 15000); }
+  function hello() { remote.push({ hello: 1 }); clearInterval(helloT); helloT = setInterval(() => { if (Date.now() - seen > 20000) { remote.push({ hello: 1 }); say(G.tr('жду телефон: открой на нём меню → «настройка игры»')); } }, 15000); }
   const info = $('pultInfo'), inp = $('pultCode'), go = $('pultGo');
   if (isPc) {
     document.body.classList.add('pult'); G.pult = true;
     $('tune').open = true;
     $('tune').querySelector('summary').after($('pultHdr'), info, $('pultPc'), st);   // the code box first, on top
-    info.textContent = 'введи код с телефона (он в меню → «настройка игры» → «пульт с компа»)';
+    info.textContent = G.tr('введи код с телефона (он в меню → «настройка игры» → «пульт с компа»)');
     const given = (q.get('pult') || store.get('vel_pult_last') || '').replace(/\D/g, '').slice(0, 3);
     inp.value = given;
     const connect = () => {
-      const c = inp.value.replace(/\D/g, '').slice(0, 3); if (c.length !== 3) { say('нужно 3 цифры'); return; }
+      const c = inp.value.replace(/\D/g, '').slice(0, 3); if (c.length !== 3) { say(G.tr('нужно 3 цифры')); return; }
       remote.stop(); code = c; store.set('vel_pult_last', c); remote.start();
     };
     go.onclick = e => { e.preventDefault(); connect(); };
@@ -9001,7 +9203,7 @@ const GAME = {};
     if (given.length === 3) connect();
   } else {
     $('pultPc').style.display = 'none';
-    info.innerHTML = `код пульта: <b class="pcode">${code}</b><br>на компе открой <b>kasatskiy.github.io/slalom/?pult</b> и введи эти 3 цифры. Связь через бесплатный ретранслятор ntfy.sh, передаются только настройки`;
+    info.innerHTML = G.tr('код пульта: <b class="pcode">{0}</b><br>на компе открой <b>kasatskiy.github.io/slalom/?pult</b> и введи эти 3 цифры. Связь через бесплатный ретранслятор ntfy.sh, передаются только настройки', code);
     $('tune').addEventListener('toggle', () => { if ($('tune').open) remote.start(); });
   }
   G.devpanel = { setMacro, applyState, changed, remote, code };
@@ -9053,8 +9255,8 @@ const GAME = {};
       const below = g.y - sp[1], out = (np - sp[0]) * sg;
       info.textContent = `точка ворот ${E.sel + 1}${g.sdx === undefined ? ' (моя)' : ''} · ${below >= 0 ? below.toFixed(2) + ' м ниже' : (-below).toFixed(2) + ' м выше'} ворот по течению · ${out >= 0 ? out.toFixed(2) + ' м снаружи от' : (-out).toFixed(2) + ' м внутри от'} ближней вешки${g.line ? ' · есть твоя запись' : ''}. «удалить» — вернуть мою точку`;
     }
-    else if (E.sel >= 0 && S.GATES[E.sel]) { const g = S.GATES[E.sel], m = toMap(g); info.textContent = `${E.sel + 1} · ${g.type === 'up' ? 'красные' : 'зелёные'} · ${m[1]} м от старта · ${m[2]} м от левой стенки`; }
-    else info.textContent = `${n} ворот, красных ${up}. Тяни ворота пальцем, тяни воду — едешь по каналу`;
+    else if (E.sel >= 0 && S.GATES[E.sel]) { const g = S.GATES[E.sel], m = toMap(g); info.textContent = G.tr(g.type === 'up' ? '{0} · красные · {1} м от старта · {2} м от левой стенки' : '{0} · зелёные · {1} м от старта · {2} м от левой стенки', E.sel + 1, m[1], m[2]); }
+    else info.textContent = G.tr('{0} ворот, красных {1}. Тяни ворота пальцем, тяни воду — едешь по каналу', n, up);
   }
   function enter() {
     E.on = true; G.editing = true; E.sel = -1; G.fit();
@@ -9090,6 +9292,7 @@ const GAME = {};
     } else ring.style.display = 'none';
   };
   const nearSpot = (sx, sy) => {                     // v25: a red gate's spot (small: picked first, within ~22 px)
+    if (!S.UPAUTO) return -1;
     let best = -1, bd = 1e9;
     S.GATES.forEach((g, i) => { if (g.type !== 'up') return; const sp = S.upAuto.spotOf(g), [px, py] = G.w2s(sp[0], sp[1]), d = Math.hypot(px - sx, py - sy); if (d < bd) { bd = d; best = i; } });
     return bd < 22 ? best : -1;
@@ -9148,14 +9351,14 @@ const GAME = {};
     if (E.spot) { const g = S.GATES[E.sel]; g.sdx = undefined; g.sdy = undefined; save(); E.own = true; show(); return; }   // the spot: back to mine
     S.GATES.splice(E.sel, 1); E.sel = -1; renumber(); save(); E.own = true; show();
   };
-  $('edReset').onclick = () => { store.del(KEY); E.own = false; apply(S.COURSE.map(c => [c[0], c[1], c[2], c[4], c[5], c[6]])); E.sel = -1; E.spot = false; G.race = S.newRace(); info.textContent = 'вернул ворота как было'; };
+  $('edReset').onclick = () => { store.del(KEY); E.own = false; apply(S.COURSE.map(c => [c[0], c[1], c[2], c[4], c[5], c[6]])); E.sel = -1; E.spot = false; G.race = S.newRace(); info.textContent = G.tr('вернул ворота как было'); };
   // v25: Denis's recorded take for a red gate (the game, main.js): kept with the gates
   E.setLine = (i, line) => { const g = S.GATES[i]; if (!g) return; g.line = line; save(); E.own = true; };
   E.clearLines = () => { let n = 0; for (const g of S.GATES) if (g.line) { g.line = null; n++; } save(); return n; };
   $('edCopy').onclick = () => {
     const t = 'ворота Велтрусы v15: ' + JSON.stringify(S.GATES.map(toMap));
-    const ok = () => { info.textContent = 'скопировано — кинь в чат'; };
-    try { navigator.clipboard.writeText(t).then(ok, () => { window.prompt('скопируй:', t); }); } catch (e) { window.prompt('скопируй:', t); }
+    const ok = () => { info.textContent = G.tr('скопировано — кинь в чат'); };
+    try { navigator.clipboard.writeText(t).then(ok, () => { window.prompt(G.tr('скопируй:'), t); }); } catch (e) { window.prompt(G.tr('скопируй:'), t); }
   };
   // the tabs: gates | canal (canaled.js)
   function setMode(m) {
@@ -9325,23 +9528,23 @@ const GAME = {};
     const sel = E.csel;
     panel.innerHTML = '';
     if (!sel) {
-      info.textContent = `тапни стену, сувадь, бочку или вал. Тяни воду — едешь по каналу${E.lastMs !== undefined ? ` · вода пересчитана за ${E.lastMs} мс` : ''}`;
+      info.textContent = G.tr('тапни стену, сувадь, бочку или вал. Тяни воду — едешь по каналу') + (E.lastMs !== undefined ? G.tr(' · вода пересчитана за {0} мс', E.lastMs) : '');
       return;
     }
     const it = sel.item;
-    info.textContent = `${it.id} · ${NAME[sel.kind]}${it.name ? ' «' + it.name + '»' : ''} · тяни кружки — форма, тяни саму — двигаешь`;
+    info.textContent = `${G.idTr(it.id)} · ${G.tr(NAME[sel.kind])}${it.name ? ' «' + it.name + '»' : ''} · ${G.tr('тяни кружки — форма, тяни саму — двигаешь')}`;
     if (sel.kind === 'hole' || sel.kind === 'wave') {   // the shape: more points — any curve; a hole's foam: its own handles
       const pts = sel.kind === 'hole' ? it.drop : it.pts, bar = document.createElement('div'); bar.className = 'ecPts';
-      bar.innerHTML = `<span>форма: ${pts.length} точ${pts.length < 5 ? 'ки' : 'ек'}${sel.kind === 'hole' ? ' · голубые кружки — где кончается пена' : ''}</span><button data-a="add">+ точка</button><button data-a="rm">− точка</button>`;
+      bar.innerHTML = `<span>${G.lang === 'fr' ? G.tr('форма: {0} точек', pts.length) : `форма: ${pts.length} точ${pts.length < 5 ? 'ки' : 'ек'}`}${sel.kind === 'hole' ? G.tr(' · голубые кружки — где кончается пена') : ''}</span><button data-a="add">${G.tr('+ точка')}</button><button data-a="rm">${G.tr('− точка')}</button>`;
       bar.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (!a) return; if (a === 'add') addPoint(sel); else rmPoint(sel); };
       panel.appendChild(bar);
     }
     for (const [name, hint, min, max, step, get, set, fmt] of rows(sel)) {
       const row = document.createElement('div'); row.className = 'dr mr';
-      row.innerHTML = `<div class="mh"><b>${name}</b><output></output></div><div class="dl">${hint}</div><input type="range" min="${min}" max="${max}" step="${step}">`;
+      row.innerHTML = `<div class="mh"><b>${G.tr(name)}</b><output></output></div><div class="dl">${G.tr(hint)}</div><input type="range" min="${min}" max="${max}" step="${step}">`;
       const inp = row.querySelector('input'), out = row.querySelector('output'), v0 = get();
-      inp.value = v0; out.textContent = fmt(+v0);
-      inp.addEventListener('input', () => { set(+inp.value); out.textContent = fmt(+inp.value); soon(sel); });
+      inp.value = v0; out.textContent = G.trs(fmt(+v0));
+      inp.addEventListener('input', () => { set(+inp.value); out.textContent = G.trs(fmt(+inp.value)); soon(sel); });
       panel.appendChild(row);
     }
   }
@@ -9382,24 +9585,24 @@ const GAME = {};
         if (pts.length > 1) line(pts, col, on ? 2.5 : 1.5, [5, 4]);
       }
       const v = f.eddy.Ue * U, c = f.eddy.round ? [f.eddy.cx, f.eddy.cy] : (() => { const y = f.eddy.yo - Math.min(4, f.eddy.Le * 0.35), w = S.eddyWidth(f.eddy, y) * 0.5; return [f.ws < 0 ? S.bankLo(y) + w : S.bankHi(y) - w, y]; })();
-      label(c[0], c[1], `${f.id} ${v >= 0 ? '↑' : '↓'}${Math.abs(v).toFixed(1)}`, '#9fe8ff');
+      label(c[0], c[1], `${G.idTr(f.id)} ${v >= 0 ? '↑' : '↓'}${Math.abs(v).toFixed(1)}`, '#9fe8ff');
     }
     for (const h of E.map.holes) {
       const P = worldPts(h); if (Math.max(...P.map(p => p[1])) < y0 || Math.min(...P.map(p => p[1])) > y1) continue;
       const on = sel && sel.item === h; line(P, on ? '#ffb347' : 'rgba(255,170,70,.75)', on ? 4 : 2.5);
       if (on) line(P.map((p, i) => [p[0], p[1] - (h.foam[i] || 1.5)]), 'rgba(127,211,255,.85)', 2, [4, 4]);   // where its foam ends
-      const m = P[Math.floor(P.length / 2)]; label(m[0], m[1] - 0.9, `${h.id} ${Math.round(S.holeDh(h) * 100)} см ${h.size}`, '#ffc27a');
+      const m = P[Math.floor(P.length / 2)]; label(m[0], m[1] - 0.9, `${G.idTr(h.id)} ${Math.round(S.holeDh(h) * 100)}${G.trs(' см')} ${h.size}`, '#ffc27a');
     }
     for (const w of E.map.waves) {
       const P = worldPts(w); if (Math.max(...P.map(p => p[1])) < y0 || Math.min(...P.map(p => p[1])) > y1) continue;
       const on = sel && sel.item === w; line(P, on ? '#ffe46b' : 'rgba(255,228,107,.6)', on ? 3.5 : 2, [7, 4]);
-      const m = P[Math.floor(P.length / 2)]; label(m[0], m[1] - 0.7, `${w.id} ${Math.round(S.waveH(w) * 100)} см`, '#ffe98f');
+      const m = P[Math.floor(P.length / 2)]; label(m[0], m[1] - 0.7, `${G.idTr(w.id)} ${Math.round(S.waveH(w) * 100)}${G.trs(' см')}`, '#ffe98f');
     }
     for (const st of E.map.structures) {
       if (!st.seen) continue;
       const P = worldPts(st); if (Math.max(...P.map(p => p[1])) < y0 || Math.min(...P.map(p => p[1])) > y1) continue;
       if (sel && sel.item === st) line(P.concat(st.kind === 'tri' ? [P[0]] : []), '#fff', 3);
-      label(P[P.length - 1][0], P[P.length - 1][1] + 0.6, st.id, '#e8d9c4');
+      label(P[P.length - 1][0], P[P.length - 1][1] + 0.6, G.idTr(st.id), '#e8d9c4');
     }
     for (const h of handles(sel)) {
       const [x, y] = G.w2s(h.w[0], h.w[1]), r = h.small ? 7.5 : 9;
@@ -9498,7 +9701,7 @@ const GAME = {};
   $('ecDel').onclick = del;
   $('ecReset').onclick = () => {
     E.map = clone(ORIG); E.csel = null; store.del(KEY); E.canalOwn = false;
-    info.textContent = 'возвращаю канал как было, пересчитываю воду…';
+    info.textContent = G.tr('возвращаю канал как было, пересчитываю воду…');
     setTimeout(() => rebuild(0, 0, true), 30);
   };
   $('ecCopy').onclick = () => {
@@ -9512,8 +9715,8 @@ const GAME = {};
       if (now.length || gone.length) diff[k] = { new_or_changed: now, removed: gone };
     }
     const t = 'канал Велтрусы v19: ' + JSON.stringify(diff);
-    const ok = () => { info.textContent = 'скопировано — кинь в чат'; };
-    try { navigator.clipboard.writeText(t).then(ok, () => { window.prompt('скопируй:', t); }); } catch (e) { window.prompt('скопируй:', t); }
+    const ok = () => { info.textContent = G.tr('скопировано — кинь в чат'); };
+    try { navigator.clipboard.writeText(t).then(ok, () => { window.prompt(G.tr('скопируй:'), t); }); } catch (e) { window.prompt(G.tr('скопируй:'), t); }
   };
 })();
 
@@ -9532,7 +9735,7 @@ const GAME = {};
   }
   function ensureGrids(then) {
     if (Math.abs(gridU - S.getCurrent()) < 0.05) return then();
-    loadMsg.style.display = 'block'; loadMsg.textContent = 'готовлю воду…';
+    loadMsg.style.display = 'block'; loadMsg.textContent = G.tr('готовлю воду…');
     setTimeout(() => { G.grids = S.buildGrids(0.3); gridU = S.getCurrent(); Render.setGrids(G.grids); loadMsg.style.display = 'none'; then(); }, 30);
   }
 
@@ -9541,13 +9744,15 @@ const GAME = {};
   // gate results in training are cleared a little later, so a gate can be tried again and again
   const retry = [], touchWhy = [];
   function ev(k, i, x, why) {
-    if (k === 'touch') { touchWhy[i] = why; flash('+2 · ' + why, 'y'); tone(980, 0.18, 0.09, 'triangle'); tone(2400, 0.05, 0.03, 'square'); const g = S.GATES[i]; if (g) { g.sw = g.sw || [0, 0]; g.swv = g.swv || [0, 0]; g.swv[x > g.x ? 1 : 0] += (G.boat.vx >= 0 ? 1 : -1) * 0.9; } }
-    if (k === 'gate') { tone(1560, 0.05, 0.07); if (!G.training && G.focus.k > 0.3) flash('ворота ' + (i + 1) + (G.race.touch[i] ? ' · +2 ' + touchWhy[i] : ' · чисто'), G.race.touch[i] ? 'y' : 'g'); if (G.training) flash('ворота ' + (i + 1) + (G.race.touch[i] ? ' · +2 ' + touchWhy[i] : ' · чисто'), G.race.touch[i] ? 'y' : 'g'); }
-    if (k === 'miss') { flash('+50 · ' + why, 'r'); tone(220, 0.12, 0.25, 'sawtooth'); }
-    if (k === 'nohull') { flash('голова прошла, лодка — нет: не засчитано', 'y'); tone(500, 0.08, 0.08, 'triangle'); }
+    if (k === 'touch') { touchWhy[i] = why; flash('+2 · ' + G.tr(why), 'y'); tone(980, 0.18, 0.09, 'triangle'); tone(2400, 0.05, 0.03, 'square'); const g = S.GATES[i]; if (g) { g.sw = g.sw || [0, 0]; g.swv = g.swv || [0, 0]; g.swv[x > g.x ? 1 : 0] += (G.boat.vx >= 0 ? 1 : -1) * 0.9; } }
+    const gateMsg = i => (G.race.touch[i] ? G.tr('ворота {0} · +2 {1}', i + 1, G.tr(touchWhy[i] || '')) : G.tr('ворота {0} · чисто', i + 1));
+    if (k === 'gate' && G.onGate) G.onGate(i);           // v26: the tutorial
+    if (k === 'gate') { tone(1560, 0.05, 0.07); if (!G.training && G.focus.k > 0.3) flash(gateMsg(i), G.race.touch[i] ? 'y' : 'g'); if (G.training) flash(gateMsg(i), G.race.touch[i] ? 'y' : 'g'); }
+    if (k === 'miss') { flash('+50 · ' + G.tr(why), 'r'); tone(220, 0.12, 0.25, 'sawtooth'); }
+    if (k === 'nohull') { flash(G.tr('голова прошла, лодка — нет: не засчитано'), 'y'); tone(500, 0.08, 0.08, 'triangle'); }
     if (G.training && (k === 'gate' || k === 'miss' || k === 'touch')) retry[i] = 2.5;
-    if (k === 'capsize') { flash('ОВЕРКИЛЬ', 'r'); noise(500, 0.7, 0.5, 0.9); }
-    if (k === 'roll') { flash('ЭСКИМОС!', 'g'); noise(900, 0.8, 0.25, 0.4); }
+    if (k === 'capsize') { flash(G.tr('ОВЕРКИЛЬ'), 'r'); noise(500, 0.7, 0.5, 0.9); }
+    if (k === 'roll') { flash(G.tr('ЭСКИМОС!'), 'g'); noise(900, 0.8, 0.25, 0.4); }
     if (k === 'bump') { G.shake = 0.25; noise(300, 1.2, 0.25, 0.18); }
     if (k === 'start') tone(880, 0.12, 0.18);
     if (k === 'finish') { tone(1320, 0.12, 0.25); setTimeout(showFinish, 900); }
@@ -9619,10 +9824,10 @@ const GAME = {};
   const startEl = $('start'), finEl = $('finish'), cur = $('cur'), curOut = $('curOut'), dbgEl = G.readout.el;
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
   { const sv = store.get('vel2_cur'); if (sv) cur.value = sv; }
-  const applyCur = () => { const v = cur.value / 10; curOut.textContent = v.toFixed(1) + ' м/с'; if (!G.training) S.setCurrent(v); store.set('vel2_cur', cur.value); };
+  const applyCur = () => { const v = cur.value / 10; curOut.textContent = v.toFixed(1) + G.trs(' м/с'); if (!G.training) S.setCurrent(v); store.set('vel2_cur', cur.value); };
   cur.addEventListener('input', applyCur); applyCur();
   const bestKey = () => 'vel3_best_' + S.getCurrent().toFixed(1) + (G.editor && G.editor.own ? '_own' : '');   // v13 (1:1 map): records start over; own gates apart
-  function showBest() { const b = parseFloat(store.get(bestKey())); $('best').textContent = b ? 'лучший: ' + G.fmt(b) : ''; }
+  function showBest() { const b = parseFloat(store.get(bestKey())); $('best').textContent = b ? G.tr('лучший: {0}', G.fmt(b)) : ''; }
   cur.addEventListener('change', showBest); showBest();
   function reset() {
     G.boat = S.newBoat(); G.race = S.newRace(); G.fx.clear(); S.vort.length = 0; S.reseed(9876);
@@ -9656,14 +9861,15 @@ const GAME = {};
     r.res.forEach((x, i) => { if (x === 2) miss.push(i + 1); });
     r.touch.forEach((x, i) => { if (x) touch.push(i + 1); });
     $('fTime').textContent = G.fmt(r.t); $('fPen').textContent = '+' + r.pen; $('fTot').textContent = G.fmt(total);
-    $('fDet').innerHTML = (touch.length ? `касания: ${touch.join(', ')}` : 'без касаний') + '<br>' + (miss.length ? `пропуски: ${miss.join(', ')}` : 'все ворота пройдены');
-    $('fBest').textContent = isBest ? 'новый рекорд' : 'лучший: ' + G.fmt(best);
+    $('fDet').innerHTML = (touch.length ? G.tr('касания: {0}', touch.join(', ')) : G.tr('без касаний')) + '<br>' + (miss.length ? G.tr('пропуски: {0}', miss.join(', ')) : G.tr('все ворота пройдены'));
+    $('fBest').textContent = isBest ? G.tr('новый рекорд') : G.tr('лучший: {0}', G.fmt(best));
     finEl.classList.add('on'); $('hud').classList.remove('on');
   }
   $('go').onclick = () => begin(false); $('train').onclick = () => begin(true); $('again').onclick = start;
   $('restart').onclick = e => { e.stopPropagation(); start(); };
-  const toMenu = () => { G.lean.showBar(false); document.body.classList.remove('run'); G.running = false; G.training = false; S.setCurrent(cur.value / 10); reset(); dbgEl.classList.remove('on'); finEl.classList.remove('on'); startEl.classList.add('on'); $('hud').classList.remove('on'); showBest(); };
+  const toMenu = () => { if (G.tutor) G.tutor.stop(); G.lean.showBar(false); document.body.classList.remove('run'); G.running = false; G.training = false; S.setCurrent(cur.value / 10); reset(); dbgEl.classList.remove('on'); finEl.classList.remove('on'); startEl.classList.add('on'); $('hud').classList.remove('on'); showBest(); };
   $('menu').onclick = toMenu;
+  G.begin = begin; G.toMenu = toMenu; G.startRun = start;   // v26: the tutorial (tutor.js) drives the runs
   $('hMenu').onclick = e => { e.stopPropagation(); toMenu(); };
   // settings: stroke strength sliders, camera turn, readouts
   // (the stroke strengths and the rest: devpanel.js)
@@ -9693,11 +9899,191 @@ const GAME = {};
   // ---------- boot ----------
   setTimeout(() => {
     setup(); reset(); loadMsg.style.display = 'none'; $('go').disabled = false; $('train').disabled = false;
+    if (G.tutor) G.tutor.boot();                        // v26: the first time — the tutorial
     requestAnimationFrame(t => { last = t; frame(t); });
   }, 30);
   // test hooks (tests/browser)
   window.__game = { S, w2s: G.w2s, lean: G.lean, hudGauge: G.hudGauge, get boat() { return G.boat; }, get race() { return G.race; }, start, begin, cam, anim, get running() { return G.running; },
     freeze: v => { G.frozen = v; }, snap: () => G.updateCam(0, true), clearFx: () => G.fx.clear(), quality: () => lvl };
+})();
+
+/* ===== game/tutor.js — the tutorial (v26, Denis: «нормальное обучение, которое все объяснит … небольшую обучалку в начале,
+   чтобы можно было посмотреть, понять, как работает игра»). On calm water, a card at the top says what to do; for every
+   gesture a ghost finger shows it first on the screen and the paddler does it (you see what it does), then it is your turn and
+   the card ticks once you have done it. The lean, the gates, the red gates and what can be changed (the gate and canal
+   editors) are short cards. It opens by itself the first time (after the language), and from the menu («обучение»).
+   The gestures are the simple controls' (input.js); the finger is real pointer events, so the demo is the game itself. ===== */
+(() => {
+  'use strict';
+  const G = GAME, S = SIM, $ = G.$;
+  const fr = G.lang === 'fr', L = (ru, f) => (fr ? f : ru);
+  const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const coach = $('coach'), finger = $('finger');
+  const h3 = coach.querySelector('h3'), cn = coach.querySelector('.cn'), cx = coach.querySelector('.cx'), cp = coach.querySelector('.cp');
+  const bSkip = coach.querySelector('[data-a=skip]'), bShow = coach.querySelector('[data-a=show]'), bNext = coach.querySelector('[data-a=next]');
+
+  // ---------- the ghost finger: a gesture is [ms, x (0..1 of the width), y (0..1 of the height), 'd' down | 'm' move | 'u' up] ----------
+  const ID = 991;
+  const tap = (t, x, y) => [[t, x, y, 'd'], [t + 90, x, y, 'u']];
+  const swipe = (t, x0, y0, x1, y1, hold) => {
+    const g = [[t, x0, y0, 'd']];
+    for (let k = 1; k <= 6; k++) g.push([t + 40 + k * 28, x0 + (x1 - x0) * k / 6, y0 + (y1 - y0) * k / 6, 'm']);
+    g.push([t + 220 + (hold || 0), x1, y1, 'u']);
+    return g;
+  };
+  const DEMOS = {
+    taps: [].concat(tap(0, 0.27, 0.72), tap(420, 0.73, 0.72), tap(840, 0.27, 0.72), tap(1260, 0.73, 0.72)),
+    wide: swipe(0, 0.64, 0.70, 0.93, 0.70),
+    draw: swipe(0, 0.92, 0.68, 0.60, 0.68, 800),
+    stern: swipe(0, 0.74, 0.80, 0.74, 0.55),
+    candle: swipe(0, 0.74, 0.80, 0.74, 0.55, 1500),
+    rudder: [[0, 0.74, 0.72, 'd'], [450, 0.74, 0.72, 'm'], [700, 0.79, 0.72, 'm'], [950, 0.84, 0.72, 'm'], [1500, 0.84, 0.72, 'u']],
+  };
+  let demoOn = false, demoTimers = [];
+  function fire(type, x, y) {
+    try { window.dispatchEvent(new PointerEvent(type, { pointerId: ID, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' })); } catch (e) {}
+  }
+  function play(name) {
+    stopDemo();
+    const g = DEMOS[name]; if (!g) return;
+    demoOn = true; cp.textContent = L('смотри…', 'regarde…'); cp.style.color = '#ffd166';
+    for (const [t, fx, fy, a] of g) demoTimers.push(setTimeout(() => {
+      const x = fx * G.W, y = fy * G.H;
+      finger.style.left = x + 'px'; finger.style.top = y + 'px';
+      if (a === 'd') { finger.classList.add('on', 'press'); fire('pointerdown', x, y); }
+      else if (a === 'm') fire('pointermove', x, y);
+      else { fire('pointerup', x, y); finger.classList.remove('press'); }
+    }, t));
+    // the demo is over once its last stroke has run (a tap can wait behind a stroke): only then do the player's strokes count
+    const end = g[g.length - 1][0] + 700, t0 = performance.now();
+    const fin = () => {
+      if (G.input && G.input.busy && G.input.busy() && performance.now() - t0 < end + 8000) { demoTimers.push(setTimeout(fin, 100)); return; }
+      finger.classList.remove('on'); demoOn = false; if (cur && cur.need && !cur.done) prog();
+    };
+    demoTimers.push(setTimeout(fin, end));
+  }
+  function stopDemo() { for (const t of demoTimers) clearTimeout(t); demoTimers = []; if (demoOn) { fire('pointerup', 0, 0); if (G.input && G.input.clearQ) G.input.clearQ(); } demoOn = false; finger.classList.remove('on', 'press'); }
+
+  // ---------- the steps ----------
+  const STEPS = [
+    { t: L('Слалом на байдарке', 'Slalom en kayak'),
+      x: L('Ты в байдарке на настоящем слаломном канале <b>Велтрусы</b> (Чехия), один в один. Задача — пройти все ворота по порядку как можно быстрее и не задеть вешки. Сначала научимся грести — вода тут стоячая.',
+        'Tu es en kayak sur le vrai bassin de slalom de <b>Veltrusy</b> (Tchéquie), à l’échelle 1:1. Le but : passer toutes les portes dans l’ordre, le plus vite possible, sans toucher les piquets. D’abord, on apprend à pagayer — ici, l’eau est calme.') },
+    { t: L('Экран — это весло', 'L’écran, c’est ta pagaie'),
+      x: L('<b>Левая половина</b> экрана — весло слева, <b>правая</b> — справа. Верх экрана — всегда нос: камера поворачивается вместе с лодкой. Дальше белый палец будет показывать жест, а ты повторяешь.',
+        'La <b>moitié gauche</b> de l’écran, c’est la pagaie à gauche ; la <b>moitié droite</b>, à droite. Le haut de l’écran, c’est toujours l’avant : la caméra tourne avec le bateau. À chaque étape, un doigt blanc te montre le geste, puis c’est à toi.') },
+    { t: L('Гребок вперёд', 'Coup d’avant'), demo: 'taps', need: 'fwd', n: 6,
+      x: L('<b>Тапай</b> по очереди слева и справа. Каждый тап — гребок вперёд; чем чаще, тем быстрее едешь. Сделай 6 гребков.',
+        '<b>Tape</b> à gauche puis à droite, en alternant. Chaque tape = un coup d’avant ; plus tu tapes vite, plus tu vas vite. Fais 6 coups.'),
+      p: n => L(`гребки: ${n} / 6`, `coups : ${n} / 6`) },
+    { t: L('Разворотный', 'Circulaire'), demo: 'wide', need: 'wide', n: 2,
+      x: L('Проведи пальцем <b>наружу</b>, к краю экрана: нос уходит от весла. Чем длиннее свайп, тем сильнее разворот. Это обычный поворот. Сделай 2.',
+        'Glisse le doigt <b>vers l’extérieur</b>, vers le bord de l’écran : l’avant s’écarte de la pagaie. Plus le geste est long, plus tu tournes. C’est le virage de base. Fais-en 2.'),
+      p: n => L(`разворотные: ${n} / 2`, `circulaires : ${n} / 2`) },
+    { t: L('Зацеп', 'Appel'), demo: 'draw', need: 'draw', n: 1,
+      x: L('Проведи пальцем <b>к центру</b> экрана и подержи: нос тянется к веслу, а скорость почти не теряется. Так заходят в суводи и в ворота.',
+        'Glisse le doigt <b>vers le centre</b> de l’écran et garde-le posé : l’avant part du côté de la pagaie, presque sans perdre de vitesse. C’est comme ça qu’on entre dans les contre-courants et dans les portes.'),
+      p: n => L(`зацеп: ${n} / 1`, `appel : ${n} / 1`) },
+    { t: L('Обратный (от кормы)', 'Circulaire arrière'), demo: 'stern', need: 'stern', n: 1,
+      x: L('Свайп <b>вверх</b> — гребок от кормы: лодка тормозит и резко разворачивается к веслу. Самый крутой разворот.',
+        'Glisse <b>vers le haut</b> : un coup depuis l’arrière, le bateau freine et pivote d’un coup du côté de la pagaie. Le virage le plus serré.'),
+      p: n => L(`обратные: ${n} / 1`, `circulaires arrière : ${n} / 1`) },
+    { t: L('Свеча', 'Chandelle'), demo: 'candle', need: 'candle',
+      x: L('Сделай обратный (или разворотный) и <b>не отпускай палец</b>: гребец кренит лодку, корма уходит под воду, нос встаёт — лодка крутится почти на месте. Отпустил — нос падает. Это главный приём у красных ворот.',
+        'Fais une circulaire arrière (ou une circulaire) et <b>ne lâche pas le doigt</b> : le kayakiste gîte, l’arrière s’enfonce, l’avant se lève — le bateau pivote presque sur place. Tu lâches : l’avant retombe. C’est LA technique des portes rouges.'),
+      p: () => L('свайп вверх и держи палец…', 'glisse vers le haut et garde le doigt…') },
+    { t: L('Руль', 'Gouvernail'), demo: 'rudder', need: 'rudder',
+      x: L('Просто <b>зажми палец</b> и держи: весло встаёт рулём у кормы, лодка держит курс. Веди палец вбок — подруливаешь. В бочке зажатый палец сам становится опорой.',
+        '<b>Pose le doigt</b> et garde-le : la pagaie devient un gouvernail à l’arrière, le bateau garde son cap. Déplace le doigt sur le côté pour corriger. Dans un rappel, le doigt posé devient un appui.'),
+      p: () => L('зажми и держи…', 'pose le doigt et garde-le…') },
+    { t: L('Крен', 'Gîte'),
+      x: L('Крен по умолчанию гребец делает <b>сам</b>: в повороте режет дугу, на линии суводи поднимает нужный борт, в бочке кренится вниз по течению. Хочешь сам — в меню «КРЕН → телефоном»: наклоняешь телефон, кренится лодка. Неправильный крен в бочке переворачивает.',
+        'Par défaut, le kayakiste gère la gîte <b>tout seul</b> : il incline le bateau en virage, lève le bon bord sur la ligne de contre-courant et penche vers l’aval dans un rappel. Pour gîter toi-même : menu « GÎTE → téléphone », tu inclines le téléphone et le bateau penche. Une mauvaise gîte dans un rappel, et tu chavires.') },
+    { t: L('Ворота', 'Les portes'), need: 'gate', reset: true,
+      x: L('<span class="g">Зелёные</span> проходишь по течению, <span class="r">красные</span> — против течения, заезжая снизу. Засчитывает <b>голова</b>: она проходит между вешками, а часть лодки — линию ворот. Касание +2 с, пропуск +50 с. Пройди ворота — первые зелёные прямо впереди.',
+        'Les <span class="g">vertes</span> se passent dans le sens du courant, les <span class="r">rouges</span> à contre-courant, en remontant par en dessous. C’est la <b>tête</b> qui compte : elle passe entre les piquets, avec une partie du bateau sur la ligne. Touche : +2 s, porte ratée : +50 s. Passe une porte — la première verte est juste devant toi.'),
+      p: () => L('проходи ворота…', 'passe la porte…') },
+    { t: L('Красные ворота', 'Les portes rouges'),
+      x: L('Самое сложное. Подходи сверху рядом с вешкой, ныряй в суводь под воротами (обратный или свеча), заводи голову между вешками и выпрыгивай гребком вперёд. Возле красных включается замедление и камера наезжает — время заезда при этом идёт честно.',
+        'Le plus dur. Arrive par le haut près d’un piquet, plonge dans le contre-courant sous la porte (circulaire arrière ou chandelle), fais passer la tête entre les piquets, puis ressors d’un coup d’avant. Près des rouges, le jeu passe au ralenti et la caméra se rapproche — le chrono, lui, reste honnête.') },
+    { t: L('Трасса — твоя', 'Le parcours est à toi'),
+      x: L('Всё можно менять. <b>Редактор ворот</b> — двигаешь ворота пальцем, добавляешь зелёные и красные, удаляешь. <b>Редактор канала</b> — стенки, суводи, бочки и валы: форма, сила, высота. Течение — в меню, остальное — в «настройке игры». Всё хранится на телефоне, «как было» возвращает исходное.',
+        'Tout se modifie. <b>Éditeur de portes</b> : déplace les portes du doigt, ajoute des vertes et des rouges, supprime-les. <b>Éditeur du canal</b> : épis, contre-courants, rappels et vagues — forme, puissance, hauteur. La force du courant est dans le menu, le reste dans « réglages du jeu ». Tout reste sur le téléphone, « origine » remet le parcours de départ.') },
+    { t: L('Готов', 'C’est parti'), last: true,
+      x: L('<b>СТАРТ</b> — заезд на время по настоящей воде. <b>Тренировка</b> — стоячая вода, ворота можно пробовать сколько хочешь. Обучение всегда есть в меню. Удачи!',
+        '<b>DÉPART</b> : course chronométrée en eau vive. <b>Entraînement</b> : eau calme, tu retentes les portes autant que tu veux. Le tutoriel reste dans le menu. Bonne chance !') },
+  ];
+  let k = -1, cur = null, cnt = 0, holdT = 0, ctlWas = null, raf = 0, nextT = null;
+  function prog() {
+    if (!cur || !cur.need) { cp.textContent = ''; return; }
+    if (cur.done) { cp.textContent = L('✓ есть!', '✓ bravo !'); cp.style.color = '#7cf0a8'; return; }
+    cp.textContent = (demoOn ? L('смотри…', 'regarde…') : (cur.demo ? L('теперь ты · ', 'à toi · ') : '')) + cur.p(cnt);
+    cp.style.color = demoOn ? '#ffd166' : '#cfe3ea';
+  }
+  function done() {
+    if (!cur || cur.done) return;
+    cur.done = true; prog();
+    G.audio && G.audio.resume && G.audio.resume();
+    clearTimeout(nextT); nextT = setTimeout(() => show(k + 1), 1100);
+  }
+  function show(i) {
+    stopDemo(); clearTimeout(nextT);
+    if (i >= STEPS.length) { finish(); return; }
+    k = i; cur = STEPS[i]; cur.done = false; cnt = 0; holdT = 0;
+    h3.textContent = cur.t; cn.textContent = `${i + 1} / ${STEPS.length}`; cx.innerHTML = cur.x;
+    bSkip.textContent = cur.last ? L('в меню', 'menu') : L('пропустить', 'passer');
+    bShow.hidden = !cur.demo; bShow.textContent = L('▶ показать', '▶ montrer');
+    bNext.textContent = cur.last ? L('СТАРТ', 'DÉPART') : L('дальше →', 'suivant →');
+    if (cur.reset && G.startRun) G.startRun();          // the gate step: back at the start, the first gate straight ahead
+    if (cur.demo) { demoOn = true; demoTimers.push(setTimeout(() => play(cur.demo), 700)); }   // watch first, then your turn
+    prog();
+  }
+  // what the player did (input.js -> hud.js strokeStart; main.js on a gate)
+  G.onStroke = kind => {
+    if (!cur || demoOn || cur.done || !G.tutorOn) return;
+    if (cur.need === kind) { cnt++; prog(); if (cnt >= cur.n) done(); }
+  };
+  G.onGate = () => { if (cur && G.tutorOn && cur.need === 'gate' && !cur.done) done(); };
+  let tLast = 0;
+  function tick(t) {
+    if (!G.tutorOn) return;
+    const b = G.boat, dt = tLast ? Math.min(0.1, (t - tLast) / 1000) : 0; tLast = t;
+    if (cur && !cur.done && !demoOn) {
+      if (cur.need === 'candle' && (b.cdl || 0) > 0.2) done();
+      if (cur.need === 'rudder') { if (b.ctrl && b.ctrl.rudder) { holdT += dt; if (holdT > 0.6) done(); } }
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function start() {
+    G.tutorOn = true; store.set('vel_tut_done', '1');
+    ctlWas = G.ctl; if (G.ctl !== 'easy') G.setCtl('easy');
+    G.begin(true);                                       // training: calm water
+    setTimeout(() => { if (G.readout && G.readout.el) G.readout.el.classList.remove('on'); }, 80);
+    coach.classList.add('on');
+    show(0);
+    tLast = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+  }
+  function stop() {
+    if (!G.tutorOn) return;
+    G.tutorOn = false; stopDemo(); clearTimeout(nextT); cancelAnimationFrame(raf);
+    coach.classList.remove('on'); cur = null;
+    if (ctlWas && ctlWas !== G.ctl) G.setCtl(ctlWas);
+  }
+  function finish() { stop(); if (G.toMenu) G.toMenu(); }
+  coach.addEventListener('click', e => {
+    const a = e.target && e.target.dataset && e.target.dataset.a; if (!a) return;
+    e.stopPropagation();
+    if (a === 'skip') finish();
+    else if (a === 'show') { if (cur && cur.demo) play(cur.demo); }
+    else if (a === 'next') { if (cur && cur.last) { stop(); G.begin(false); } else show(k + 1); }
+  });
+  coach.addEventListener('pointerdown', e => e.stopPropagation());
+  $('tutBtn').onclick = () => start();
+  G.tutor = {
+    start, stop,
+    // the first time the game opens (the language already chosen): straight into it
+    boot() { if (G.langChosen && !store.get('vel_tut_done') && !G.pult) setTimeout(start, 250); },
+  };
 })();
 
 </script>
