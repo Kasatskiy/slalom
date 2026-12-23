@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#151a17">
 <title>Слалом — Велтрусы</title>
 <style>
-  :root{--ink:#f4f2ea;--glass:rgba(14,20,18,.74);--line:rgba(255,255,255,.12);--or:#f26a1b;--gr:#26b566;--rd:#e5383b;
+  :root{--ink:#f4f2ea;--glass:rgba(14,20,18,.74);--line:rgba(255,255,255,.12);--or:#f26a1b;--orc:242,106,27;--gr:#26b566;--rd:#e5383b;
         --f:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,system-ui,sans-serif}
   html,body{margin:0;height:100%;overflow:hidden;background:#151a17;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:var(--f);color:var(--ink)}
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -63,7 +63,7 @@
   .cur input{flex:1;accent-color:var(--or)}
   .cur output{min-width:58px;text-align:right;color:#fff;font-size:14px;letter-spacing:0}
   #best{font-size:12px;color:rgba(244,242,234,.6);min-height:15px;margin-top:2px}
-  .btn{margin-top:12px;width:100%;font:800 17px var(--f);letter-spacing:1.5px;padding:15px;background:var(--or);color:#fff;border:0;border-radius:15px;box-shadow:0 6px 18px rgba(242,106,27,.35)}
+  .btn{margin-top:12px;width:100%;font:800 17px var(--f);letter-spacing:1.5px;padding:15px;background:var(--or);color:#fff;border:0;border-radius:15px;box-shadow:0 6px 18px rgba(var(--orc),.35)}
   .btn:active{transform:translateY(1px);filter:brightness(.95)}
   .btn:disabled{opacity:.5}
   .btn2{margin-top:8px;width:100%;font:700 14px var(--f);padding:11px;background:transparent;color:rgba(244,242,234,.8);border:1px solid var(--line);border-radius:13px}
@@ -84,9 +84,9 @@
   #edInfo{margin:0 2px 8px;opacity:.85;line-height:1.35}
   #ed .edb{display:flex;flex-wrap:wrap;gap:6px}
   #ed button{flex:1 1 22%;font:700 12.5px var(--f);padding:10px 4px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#f4f2ea}
-  #ed button.ok{background:rgba(242,106,27,.85);border-color:#f26a1b}
+  #ed button.ok{background:rgba(var(--orc),.85);border-color:var(--or)}
   #edTabs{display:flex;gap:6px;margin:0 0 8px}#edTabs button{flex:1;padding:8px 4px;font:800 13px var(--f);border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#f4f2ea}
-  #edTabs button.on{background:rgba(242,106,27,.85);border-color:#f26a1b}
+  #edTabs button.on{background:rgba(var(--orc),.85);border-color:var(--or)}
   #ed .edC{display:none}#ed.canal .edC{display:flex}#ed.canal .edG{display:none}
   #edParams{max-height:24vh;overflow-y:auto;margin:0 2px 4px}#edParams .ecPts{display:flex;align-items:center;gap:6px;margin:2px 0 6px}#edParams .ecPts span{flex:2 1 auto;font:600 11.5px var(--f);color:#cfe3ea}#edParams .ecPts button{flex:0 0 auto;padding:6px 10px;font-size:12px}#edParams .dr.mr{margin:4px 0}#edParams .dl{display:none}
   #ed .edb{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}#ed .edb::-webkit-scrollbar{display:none}
@@ -101,7 +101,7 @@
   .sens .ends{display:flex;justify-content:space-between;font-size:10.5px;color:rgba(244,242,234,.45)}
   .card>.chk{font-size:13px;color:rgba(244,242,234,.8)}
   .seg button{flex:1;font:700 12.5px var(--f);padding:9px 4px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:rgba(244,242,234,.7)}
-  .seg button.on{background:rgba(242,106,27,.18);border-color:var(--or);color:#fff}
+  .seg button.on{background:rgba(var(--orc),.18);border-color:var(--or);color:#fff}
   details{margin-top:10px;font-size:12px;color:rgba(244,242,234,.75)}
   summary{cursor:pointer;font-weight:700;letter-spacing:.6px;outline:none}
   .kr{display:flex;align-items:center;gap:8px;margin:7px 0}
@@ -135,7 +135,7 @@
   #leanBar.on{display:flex}
   #leanBar div{flex:1;display:flex;align-items:center;justify-content:center;font:800 13px var(--f);letter-spacing:1px;color:rgba(244,242,234,.75);background:rgba(14,20,18,.45);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
   #leanBar div+div{border-left:1px solid var(--line)}
-  #leanBar[data-s="-1"] div:first-child,#leanBar[data-s="1"] div:last-child{background:rgba(242,106,27,.35);color:#fff}
+  #leanBar[data-s="-1"] div:first-child,#leanBar[data-s="1"] div:last-child{background:rgba(var(--orc),.35);color:#fff}
   #note{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 120px);z-index:7;text-align:center;font:700 13px/1.35 var(--f);color:#fff;background:var(--glass);border:1px solid var(--line);border-radius:12px;padding:8px 10px;opacity:0;transition:opacity .25s;pointer-events:none}
   #note.on{opacity:1}
   /* v26 the tutorial: the coach's card at the top, the ghost finger that shows each gesture */
@@ -155,14 +155,18 @@
   #finger{position:fixed;left:0;top:0;z-index:9;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid #fff;box-shadow:0 0 0 6px rgba(255,255,255,.18),0 4px 14px rgba(0,0,0,.35);pointer-events:none;display:none}
   #finger.on{display:block}
   #finger.press{transform:scale(.82);background:rgba(255,210,120,.75)}
-  #tutBtn{border-color:rgba(242,106,27,.55);color:#fff}
+  #tutBtn{border-color:rgba(var(--orc),.55);color:#fff}
   #perf{display:none;position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);z-index:7;font:600 10.5px/1.3 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.55);border-radius:8px;padding:4px 7px;pointer-events:none}
+  /* the 3D beta: pink, and without everything a player needs but the developer does not */
+  html[data-beta]{--or:#ff4f9e;--orc:255,79,158;--or2:#ff86bb}
+  html[data-beta] #start .row,html[data-beta] #start .gst,html[data-beta] #tutBtn,html[data-beta] #langBtn,html[data-beta] #pultHdr,html[data-beta] #pultInfo,html[data-beta] #pultPc,html[data-beta] #pultSt,html[data-beta] #start .dn:not(#leanSt),html[data-beta] #macros .dl,html[data-beta] .sens .ends{display:none!important}
+  html[data-beta] .dr.mr{margin:8px 0}
   /* v28 the 3D canal editor: a top bar, the strip map on the left, the numbers on the right, the height profile at the bottom */
   body.ed3 #grade,body.ed3 #top,body.ed3 #hud,body.ed3 #arrow{display:none}
   #e3{display:none;position:fixed;inset:0;z-index:20;pointer-events:none;font:600 12.5px var(--f);color:#f4f2ea}#e3.on{display:block}
   #e3 .e3ui{pointer-events:auto;background:rgba(16,20,26,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   #e3 button,#e3 select{font:700 12.5px var(--f);color:#f4f2ea;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:7px 11px;white-space:nowrap}
-  #e3 button:hover{background:rgba(255,255,255,.16)}#e3 button.on{background:#f26a1b;border-color:#f26a1b}#e3 button:disabled{opacity:.35}
+  #e3 button:hover{background:rgba(255,255,255,.16)}#e3 button.on{background:var(--or);border-color:var(--or)}#e3 button:disabled{opacity:.35}
   #e3 select{width:100%;box-sizing:border-box}#e3 select option{color:#111}
   #e3Bar{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 7px) 10px 7px;display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
   #e3Bar .gap{width:10px;flex:none}#e3Bar .sp{flex:1}
@@ -177,11 +181,11 @@
   #e3.wide #e3Side{left:auto;top:52px;right:0;bottom:0;width:300px;max-height:none;padding:14px 16px 20px}
   #e3.wide #e3Prof{display:block;position:absolute;left:74px;top:auto;right:auto;bottom:0;width:calc(100% - 374px);height:128px}
   #e3.wide #e3Hint{left:86px;top:62px}
-  #e3 h4{margin:0 0 8px;font-size:16px;font-weight:800}#e3 h5{margin:16px 0 6px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#ff9a5c}
+  #e3 h4{margin:0 0 8px;font-size:16px;font-weight:800}#e3 h5{margin:16px 0 6px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--or2,#ff9a5c)}
   #e3 p{margin:8px 0;font-size:12.5px;line-height:1.4;color:rgba(244,242,234,.75);font-weight:500}
   .e3bs{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.e3bs button{flex:1 1 auto}.e3bs.grid{display:grid;grid-template-columns:1fr 1fr}
   .e3row{margin:10px 0}.e3rh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}.e3rh output{font-variant-numeric:tabular-nums}
-  .e3row input[type=range]{width:100%;margin:5px 0 0;accent-color:#f26a1b}
+  .e3row input[type=range]{width:100%;margin:5px 0 0;accent-color:var(--or)}
   .e3num i{font-style:normal;color:rgba(244,242,234,.6);margin-left:4px}.e3num input{width:62px;text-align:right;font:700 13px var(--f);color:#fff;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);border-radius:7px;padding:4px 6px;-webkit-user-select:text;user-select:text}
   .e3keys{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12px}.e3keys span{color:rgba(244,242,234,.7);font-weight:500}
 </style>
@@ -10190,6 +10194,7 @@ const GAME = {};
   const G = GAME, $ = G.$;
   let lang = null;
   try { lang = localStorage.getItem('vel_lang'); } catch (e) {}
+  if (GFX.S3D) { lang = 'ru'; document.documentElement.dataset.beta = '1'; }   // the 3D beta is for Denis: no language card, no tutorial
   if (lang !== 'ru' && lang !== 'fr') lang = null;
   G.lang = lang || 'ru';
   G.langChosen = !!lang;
@@ -10748,7 +10753,7 @@ const GAME = {};
       const b = G.boat, L = G.lean, R = 25;
       const cx = gg.x = Math.max(R + 14, G.W / 2 - Math.min(0.27 * G.W, 118)), cy = gg.y = G.H * 0.70 - 96; gg.r = R;
       const cdl = b.cdl || 0, ce = b.catchE || 0, lean = S.clamp(b.lean || 0, -1, 1), hot = cdl > 0.4;
-      const col = ce > 0.3 ? '255,90,80' : hot ? '120,230,255' : Math.abs(lean) > 0.5 ? '242,106,27' : '244,242,234';
+      const col = ce > 0.3 ? '255,90,80' : hot ? '120,230,255' : Math.abs(lean) > 0.5 ? (GFX.S3D ? '255,79,158' : '242,106,27') : '244,242,234';
       g.save();
       g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 10; g.shadowOffsetY = 2;
       g.fillStyle = 'rgba(14,20,18,.62)'; g.beginPath(); g.arc(cx, cy, R, 0, 6.2832); g.fill();
@@ -11542,11 +11547,11 @@ const Sync = (() => {
   const SK = '839c28d6b96dd2556ec3537aea7795586de4c3435833f0ee9ba73d6fb03459a5';
   const RELAYS = window.__relays || ['wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.snort.social', 'wss://nostr.mom', 'wss://offchain.pub', 'wss://nostr.bitcoiner.social'];
   const ON = !!GFX.S3D, NET = ON && typeof WebSocket !== 'undefined' && !!(window.__relays || /(^|\.)github\.io$/.test(location.hostname)) && !!(window.crypto && crypto.subtle);
-  const PRE = 'vel3.', KIND = 30078, TAG = 'vel3:', OKKEY = /^(map|gates|banks|t\d{1,2})$/;
+  const PRE = 'vel3.', LIVE = 20078, KIND = 30078, TAG = 'vel3:', OKKEY = /^(map|gates|banks|t\d{1,2})$/;
   const rec = {}, handlers = [];                          // key -> { t: seconds, d: not on any relay yet, v }
   const sec = () => Math.floor(Date.now() / 1000);
   const ls = { get(k) { try { return localStorage.getItem(PRE + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(PRE + k, v); return true; } catch (e) { return false; } } };
-  if (ON) try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PRE) && OKKEY.test(k.slice(PRE.length))) { const r = JSON.parse(localStorage.getItem(k)); if (r && typeof r.v === 'string') rec[k.slice(PRE.length)] = { t: +r.t || 0, d: r.d ? 1 : 0, v: r.v }; } } } catch (e) {}
+  if (ON) try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PRE) && OKKEY.test(k.slice(PRE.length))) { const r = JSON.parse(localStorage.getItem(k)); if (r && typeof r.v === 'string') rec[k.slice(PRE.length)] = { t: +r.t || 0, d: r.d ? 1 : 0, v: r.v, m: +r.m || 0 }; } } } catch (e) {}
 
   // ---------- text <-> a short packed string ----------
   const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
@@ -11569,10 +11574,12 @@ const Sync = (() => {
   let full = false;
   const keep = k => { wl.add(k); if (!wlT) wlT = setTimeout(flush, 200); };
   addEventListener('pagehide', flush);
-  const get = k => (rec[k] ? rec[k].v : '');
+  // while something is being dragged on the other device: its value of this very moment (kept only in memory; the record follows)
+  const now = {}, seen = {};
+  const get = k => (now[k] !== undefined ? now[k] : rec[k] ? rec[k].v : '');
   function put(k, v) {
     if (!ON || (rec[k] ? rec[k].v === v : v === '')) return;
-    rec[k] = { t: Math.max(sec(), (rec[k] ? rec[k].t : 0) + 1), d: 1, v }; keep(k); send(); tell();
+    delete now[k]; rec[k] = { t: Math.max(sec(), (rec[k] ? rec[k].t : 0) + 1), d: 1, v, m: Date.now() }; keep(k); send(); tell();
   }
   // what this device had before the 3D page kept its own copy: goes up only if nobody has anything there
   const seeds = new Set();
@@ -11602,34 +11609,58 @@ const Sync = (() => {
   const signed = {};                                      // key -> the event of its present state
   async function eventOf(k) {
     const r = rec[k], e = signed[k]; if (e && e.created_at === r.t) return e;
-    return (signed[k] = await Nostr.sign(SK, KIND, r.t, [['d', TAG + k]], await pack(r.v)));
+    return (signed[k] = await Nostr.sign(SK, KIND, r.t, [['d', TAG + k], ['ms', String(r.m || r.t * 1000)]], await pack(r.v)));
   }
+  // the drag itself, about eight times a second: only the last value matters, so one at a time
+  const hot = {}; let hotOn = false, hotAt = 0;
+  function live(k, v) { if (!NET || !socks.length) return; hot[k] = v; if (!hotOn) pump(); }
+  async function pump() {
+    hotOn = true;
+    try {
+      while (true) {
+        const L = Object.keys(hot); if (!L.length) break;
+        const w = 110 - (Date.now() - hotAt); if (w > 0) await new Promise(r => setTimeout(r, w)); hotAt = Date.now();
+        for (const k of L) { const v = hot[k]; delete hot[k]; if (signed['~' + k] === v) continue; signed['~' + k] = v;
+          const e = JSON.stringify(['EVENT', await Nostr.sign(SK, LIVE, sec(), [['d', TAG + k], ['ms', String(Date.now())], ['me', ME]], await pack(v))]);
+          for (const s of socks) if (s.ready && s.ws.readyState === 1 && s.ws.bufferedAmount < 60000) s.ws.send(e); }
+      }
+    } catch (e) {} finally { hotOn = false; }
+  }
+  const ME = Math.random().toString(36).slice(2, 10);
   async function give(s, k) { const r = rec[k], t = r.t; if (!t || (s.has[k] || 0) >= t || (s.sent[k] || 0) >= t) return; s.sent[k] = t; const e = await eventOf(k); if (s.ws && s.ws.readyState === 1) { s.wait[e.id] = [k, e.created_at]; s.ws.send(JSON.stringify(['EVENT', e])); } }
   function send() {
     if (!NET) return; clearTimeout(sendT);
-    sendT = setTimeout(async () => { if (busy) return send(); busy = true; try { for (const k in rec) if (rec[k].d) for (const s of socks) if (s.ready) await give(s, k); } finally { busy = false; } }, 900);
+    sendT = setTimeout(async () => { if (busy) return send(); busy = true; try { for (const k in rec) if (rec[k].d) for (const s of socks) if (s.ready) await give(s, k); } finally { busy = false; } }, 90);
   }
   async function took(s, ev) {
-    if (!ev || ev.pubkey !== PK || ev.kind !== KIND) return;
+    if (!ev || ev.pubkey !== PK || (ev.kind !== KIND && ev.kind !== LIVE)) return;
     const d = (ev.tags.find(t => t[0] === 'd') || [])[1] || '', k = d.slice(TAG.length);
     if (!d.startsWith(TAG) || !OKKEY.test(k) || ev.created_at > sec() + 600) return;
+    const tag = n => (ev.tags.find(t => t[0] === n) || [])[1], ms = +tag('ms') || ev.created_at * 1000;
+    if (ev.kind === LIVE) {                               // the same one comes from every relay: the first is taken
+      if (tag('me') === ME || !(ms > (seen[k] || 0)) || (rec[k] && ((rec[k].m || rec[k].t * 1000) >= ms || rec[k].d))) return;
+      seen[k] = ms; let v; try { v = await unpack(ev.content); } catch (e) { return; }
+      if (seen[k] !== ms || get(k) === v) return; now[k] = v; apply([k]); return;
+    }
     s.has[k] = Math.max(s.has[k] || 0, ev.created_at);
     const r = rec[k]; if (r && r.t >= ev.created_at) { if (r.t === ev.created_at && r.d) { r.d = 0; keep(k); tell(); } return; }
     let v; try { v = await unpack(ev.content); } catch (e) { return; }
     const q = rec[k]; if (q && q.t >= ev.created_at) return;
     if (q && q.v !== v && (q.d || !q.t) && q.v) snapshot('было на этом устройстве');
-    const same = (q ? q.v : '') === v;
-    rec[k] = { t: ev.created_at, d: 0, v }; seeds.delete(k); keep(k); lastOk = Date.now(); if (!same) apply([k]); tell();
+    if (now[k] !== undefined && seen[k] > ms) { rec[k] = { t: ev.created_at, d: 0, v, m: ms }; keep(k); return; }     // a newer drag is already on
+    const same = get(k) === v; delete now[k];
+    rec[k] = { t: ev.created_at, d: 0, v, m: ms }; seeds.delete(k); keep(k); lastOk = Date.now(); if (!same) apply([k]); tell();
   }
   const PK = NET ? Nostr.pub(SK) : '';
   function connect(s) {
     if (s.ws && s.ws.readyState < 2) return;
     clearTimeout(s.re); s.ready = false; s.has = {}; s.sent = {}; s.wait = {};
     let ws; try { ws = s.ws = new WebSocket(s.url); } catch (e) { return; }
-    ws.onopen = () => { s.tries = 0; ws.send(JSON.stringify(['REQ', 'vel3', { kinds: [KIND], authors: [PK] }])); };
+    ws.onopen = () => { s.tries = 0; ws.send(JSON.stringify(['REQ', 'vel3', { kinds: [KIND, LIVE], authors: [PK] }])); };
     let line = Promise.resolve();
-    ws.onmessage = m => { line = line.then(async () => {
+    ws.onmessage = m => { s.heard = Date.now(); line = line.then(async () => {
       let d; try { d = JSON.parse(m.data); } catch (e) { return; }
+      if (d[1] === 'beat') return;
       if (d[0] === 'EVENT') await took(s, d[2]);
       else if (d[0] === 'EOSE') { s.ready = true; if (seeds.size) setTimeout(sow, 2500); for (const k in rec) await give(s, k); tell(); }   // what this relay missed
       else if (d[0] === 'OK') { const w = s.wait[d[1]]; if (!w) return; delete s.wait[d[1]]; const [k, t] = w;
@@ -11647,14 +11678,16 @@ const Sync = (() => {
     addEventListener('online', wake); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); else flush(); });
     // a socket the phone put to sleep can look open: ask again when the page has been away for a while
     let last = Date.now(); setInterval(() => { const n = Date.now(); if (n - last > 40000) for (const s of socks) { try { s.ws && s.ws.close(); } catch (e) {} connect(s); } last = n; }, 5000);
+    // a heartbeat: a line that died quietly (the phone changed the network) is found within half a minute
+    setInterval(() => { for (const s of socks) if (s.ready && s.ws.readyState === 1) { if (Date.now() - s.heard > 28000) { try { s.ws.close(); } catch (e) {} s.ws = null; connect(s); } else s.ws.send(JSON.stringify(['REQ', 'beat', { kinds: [KIND], authors: [PK], since: sec() + 500, limit: 1 }])); } }, 12000);
   }
 
   // ---------- telling the game ----------
   let queue = new Set(), timer = 0;
-  function apply(keys) { for (const k of keys) queue.add(k); if (!timer) timer = setTimeout(run, 60); }
+  function apply(keys) { for (const k of keys) queue.add(k); if (!timer) timer = setTimeout(run, 8); }
   function run() {
     timer = 0; if (!queue.size) return;
-    if (Sync.hold && Sync.hold()) { timer = setTimeout(run, 400); return; }     // a race or a brush stroke is on: later
+    if (Sync.hold && Sync.hold()) { timer = setTimeout(run, 150); return; }     // this hand is busy too: when it lets go
     const q = [...queue]; queue = new Set(); for (const h of handlers) h(q);
   }
   let onState = null;
@@ -11663,7 +11696,7 @@ const Sync = (() => {
     return { net: NET, up, wait, full, lastOk, text: full ? 'память браузера забита!' : !NET ? 'сохранено тут' : wait ? (up ? 'отправляю…' : 'сохранено тут, нет связи') : up ? 'сохранено везде' : 'подключаюсь…' };
   };
   const tell = () => { if (onState) onState(state()); };
-  return { ON, NET, get, put, seed, snapshot, restore, hist, start, state, flush, b64, un64, onApply(f) { handlers.push(f); }, set onState(f) { onState = f; }, hold: null };
+  return { ON, NET, get, put, live, seed, snapshot, restore, hist, start, state, flush, b64, un64, onApply(f) { handlers.push(f); }, set onState(f) { onState = f; }, hold: null };
 })();
 
 /* ===== game/editor.js — the gate editor: the whole canal from above (downstream up the screen), drag a gate with a finger,
@@ -12210,7 +12243,8 @@ const Sync = (() => {
   const loadTile = n => { const v = Sync.get('t' + n), a = v ? fromB(v, R.SX * R.SR) : null; if (a) R.sculpt.tiles[n] = a; else delete R.sculpt.tiles[n]; };
   const saveTile = n => { const t = R.sculpt.tiles[n]; if (t && !some(t)) delete R.sculpt.tiles[n]; Sync.put('t' + n, R.sculpt.tiles[n] ? toB(t) : ''); };
   function loadBanks() { let o = {}; try { o = JSON.parse(Sync.get('banks') || '{}') || {}; } catch (e) {} for (const s of [-1, 1]) R.sculpt.bank[s] = typeof o[s] === 'string' ? fromB(o[s], R.KN) : null; }
-  function saveBanks() { const o = {}; for (const s of [-1, 1]) if (R.sculpt.bank[s] && some(R.sculpt.bank[s])) o[s] = toB(R.sculpt.bank[s]); Sync.put('banks', Object.keys(o).length ? JSON.stringify(o) : ''); }
+  function bankText() { const o = {}; for (const s of [-1, 1]) if (R.sculpt.bank[s] && some(R.sculpt.bank[s])) o[s] = toB(R.sculpt.bank[s]); return Object.keys(o).length ? JSON.stringify(o) : ''; }
+  const saveBanks = () => Sync.put('banks', bankText());
   for (let n = 0; n < TN; n++) loadTile(n); loadBanks();
 
   const v = { x: 0, y: -14, z: 0, yaw: 0, pitch: 0.85, dist: 24, ax: 0, ay: 0, map: false, z0: 0 };
@@ -12249,23 +12283,44 @@ const Sync = (() => {
   function later() { miniOld = true; clearTimeout(setT); setT = setTimeout(() => { if (drag) return later(); Scene3D.settle(); }, 500); }
 
   // ---------- from another device ----------
-  Sync.hold = () => G.running || !!drag;
+  Sync.hold = () => !!drag;                              // a race does not wait: the canal changes under the boat
+  // the stretch of the canal where two maps differ for the boat [s from, s to], null: nowhere
+  function changed(a, b) {
+    let lo = 1e9, hi = -1e9;
+    for (const [k, tail] of [['structures', 30], ['eddies', 3], ['holes', 12], ['waves', 5]]) {
+      const A = new Map((a[k] || []).map(o => [o.id, o])), B = new Map((b[k] || []).map(o => [o.id, o]));
+      for (const id of new Set([...A.keys(), ...B.keys()])) { const p = A.get(id), q = B.get(id); if (p && q && physOf(p) === physOf(q)) continue;
+        for (const o of [p, q]) if (o) { const ss = o.pts || o.drop ? (o.pts || o.drop).map(z => z[0]) : o.round ? [o.s - o.r, o.s + o.r] : [Math.min(o.root, o.s0), o.s0 + o.L]; lo = Math.min(lo, ...ss); hi = Math.max(hi, Math.max(...ss) + tail); } }
+    }
+    return hi < lo ? null : [lo - 4, hi];
+  }
+  // the current for the boat, in that stretch only, once the changes pause
+  let win = null, winT = 0;
+  function flowSoon(w) { win = win ? [Math.min(win[0], w[0]), Math.max(win[1], w[1])] : w; clearTimeout(winT); winT = setTimeout(() => { const q = win; win = null; if (!G.grids) return; S.buildGrids(0.3, { grids: G.grids, y0: -q[1], y1: -q[0] }); Render.setGrids(G.grids, true, true); later(); }, 220); }
+  // the gates moved under a race: what is taken stays taken
+  function gatesLive(t) { const r = G.race, was = S.GATES.map(g => g); E.gates.load(t); if (!G.running) return; const n = S.newRace(); if (S.GATES.length === was.length) { G.race = r; return; }
+    S.GATES.forEach((g, i) => { let bi = -1, bd = 2; was.forEach((o, j) => { const d = Math.hypot(o.x - g.x, o.y - g.y); if (d < bd) { bd = d; bi = j; } }); if (bi >= 0) for (const k of ['res', 'touch']) n[k][i] = r[k][bi]; else if (g.y > G.boat.y + 1) n.res[i] = 1; });
+    G.race = Object.assign({}, r, { res: n.res, touch: n.touch }); }
   Sync.onApply(keys => {
-    const phys = physOf(E.map); let shape = false;
+    const old = E.map; let shape = false;
     for (const k of keys) {
       if (k === 'map') { shape = true; C.load(Sync.get('map')); }
-      else if (k === 'gates') { shape = true; E.gates.load(Sync.get('gates')); }
+      else if (k === 'gates') { shape = true; gatesLive(Sync.get('gates')); }
       else if (k === 'banks') loadBanks();
       else loadTile(+k.slice(1));
     }
     past.length = next.length = 0; clean = new Set(); buttons();
     if (!G.grids) return;
-    if (physOf(E.map) !== phys) reflow();
-    fresh(); if (shape) { T.sel = null; if (T.on) show(); }
-    if (!T.on) { G.resetRun && G.resetRun(); note('канал обновился с другого устройства'); }
+    const w = old !== E.map ? changed(old, E.map) : null; if (w) flowSoon(w);
+    fresh(keys.every(k => k === 'gates' || k === 'banks') ? 'land' : undefined); if (shape) { T.sel = null; if (T.on) show(); }
   });
-  const note = t => { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(note.t); note.t = setTimeout(() => n.classList.remove('on'), 2200); };
-  const status = s => { stEl.textContent = s.text; stEl.className = s.full ? 'bad' : s.wait || (s.net && !s.up) ? 'wait' : 'ok'; };
+  // to the other devices while the hand is still moving
+  let liveAt = 0;
+  function beam(k) {
+    if (k === 'map') Sync.live('map', JSON.stringify(E.map)); else if (k === 'gates') Sync.live('gates', E.gates.text());
+    else if (performance.now() - liveAt > 90 && drag) { liveAt = performance.now(); if (drag.side) Sync.live('banks', bankText()); else for (const n of drag.tiles) if (R.sculpt.tiles[n]) Sync.live('t' + n, toB(R.sculpt.tiles[n])); }
+  }
+    const status = s => { stEl.textContent = s.text; stEl.className = s.full ? 'bad' : s.wait || (s.net && !s.up) ? 'wait' : 'ok'; };
   Sync.onState = status;
 
   // ---------- in and out ----------
@@ -12437,25 +12492,26 @@ const Sync = (() => {
       v.dist *= clamp(l.d / t.d, 0.7, 1.4); let r = t.a - l.a; if (r > 3.1416) r -= 6.2832; if (r < -3.1416) r += 6.2832; v.yaw -= r; return;
     }
     d.lx = mx; d.ly = my;
-    if (d.kind === 'turn') { v.yaw += dx * 0.006; v.pitch += dy * 0.006; return; }
+    if (d.kind === 'turn') { orbit(dx * 0.006, dy * 0.006); return; }
     if (d.kind === 'pan') { if (!d.moved) return; const q = Scene3D.onPlane(mx, my, d.p[2]); if (q) { const ox = d.p[0] - q[0], oy = d.p[1] - q[1], l = Math.hypot(ox, oy), k = l > 8 ? 8 / l : 1; v.x += ox * k; v.y += oy * k; } return; }
     if (d.kind === 'brush') {
       const p = Scene3D.pick(mx, my); d.t += dt; if (!p || (p[3] || 0) !== d.side) return;
       const L = Math.hypot(p[0] - d.px, p[1] - d.py), gap = Math.max(0.08, br.r * 0.25);
       if (L >= gap) { const n = Math.min(12, Math.floor(L / gap)); for (let i = 1; i <= n; i++) stamp(d, d.px + (p[0] - d.px) * i / n, d.py + (p[1] - d.py) * i / n, 0.3); d.px = p[0]; d.py = p[1]; d.t = 0.2; }
       else if (d.t > 0.45) stamp(d, p[0], p[1], dt * 4);   // held still: it keeps growing
+      beam('brush');
       return;
     }
     if (!d.moved || (!dx && !dy)) return;
     if (d.kind === 'lift') {
       const l = lifts(T.sel).find(q => q.name === d.name), c = Scene3D.cam3; if (!l) return;
       const far = Math.hypot(d.w[0] - c.eye[0], d.w[1] - c.eye[1], d.w[2] - c.eye[2]), k = far / c.f / Math.max(0.35, Math.cos(v.pitch));
-      l.set(d.v0 + (d.y0 - my) * 0.5 * k * (l.inv ? -1 : 1)); Scene3D.soft(); miniOld = true; numbers(); return;
+      l.set(d.v0 + (d.y0 - my) * 0.5 * k * (l.inv ? -1 : 1)); Scene3D.soft(); miniOld = true; numbers(); beam('map'); return;
     }
     const w = Scene3D.onPlane(mx, my, d.z); if (!w) return;
     if (d.kind === 'gate') { const g = d.g, s = Scene3D.onPlane(d.x0, d.y0, d.z) || w; if (!d.off) d.off = [g.x - s[0], g.y - s[1]];
-      const y = clamp(w[1] + d.off[1], S.FINISH_Y + 1.5, S.START_Y - 1.5); g.y = y; g.x = clamp(w[0] + d.off[0], S.bankLo(y) + g.half + 0.25, S.bankHi(y) - g.half - 0.25); numbers(); return; }
-    C.dragTo(d, w[0], w[1]); Scene3D.soft(); miniOld = true;
+      const y = clamp(w[1] + d.off[1], S.FINISH_Y + 1.5, S.START_Y - 1.5); g.y = y; g.x = clamp(w[0] + d.off[0], S.bankLo(y) + g.half + 0.25, S.bankHi(y) - g.half - 0.25); numbers(); beam('gates'); return; }
+    C.dragTo(d, w[0], w[1]); Scene3D.soft(); miniOld = true; beam('map');
   }
   function finish() {
     const d = drag; drag = null; if (!d) return;
@@ -12469,19 +12525,31 @@ const Sync = (() => {
   const up = e => { fingers.delete(e.pointerId); if (drag && (drag.id === e.pointerId || (drag.kind === 'two' && fingers.size < 2))) finish(); };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
   addEventListener('contextmenu', e => { if (T.on) e.preventDefault(); });
-  // the trackpad: two fingers slide = along the canal, a pinch = closer; a wheel too
+  // round the picked thing (or the middle of the picture): it stays where it is, the eye goes round it
+  function orbit(yaw, pitch) {
+    const s = T.sel; let p = null;
+    if (s) { const L = s.kind === 'gate' ? [[s.item.x, s.item.y]] : lifts(s).map(l => l.w); if (L.length) { p = [L.reduce((a, q) => a + q[0], 0) / L.length, L.reduce((a, q) => a + q[1], 0) / L.length]; if (Math.hypot(p[0] - v.x, p[1] - v.y) > v.dist * 0.8) p = null; } }
+    if (p) { const c = Math.cos(yaw), q = Math.sin(yaw), dx = v.x - p[0], dy = v.y - p[1]; v.x = p[0] + dx * c - dy * q; v.y = p[1] + dx * q + dy * c; }
+    v.yaw += yaw; v.pitch = clamp(v.pitch + pitch, 0.12, 1.5);
+  }
+  // a double click: go up to it
+  addEventListener('dblclick', e => { if (!T.on || inUi(e) || T.tool !== 'pick') return; const p = Scene3D.pick(e.clientX, e.clientY); if (p) look({ x: p[0], y: p[1], dist: Math.min(v.dist, 9), pitch: Math.min(v.pitch, 0.6) }); });
+  // the trackpad: two fingers slide = turn it any way, with Shift = along the canal, a pinch = closer; a mouse wheel = closer
+  let wT = 0, wheel = false;
   addEventListener('wheel', e => {
     if (!T.on || inUi(e)) return; e.preventDefault(); fly = null;
     const u = e.deltaMode === 1 ? 16 : 1, dx = e.deltaX * u, dy = e.deltaY * u;
+    if (e.timeStamp - wT > 250) wheel = !e.deltaX && (e.deltaMode === 1 || Math.abs(e.deltaY) >= 80); wT = e.timeStamp;   // a notch comes at once, fingers start slowly
+    if (wheel && !e.shiftKey) { zoomAt(Math.exp(clamp(dy, -120, 120) * 0.0016), e.clientX, e.clientY); return; }
     if (e.ctrlKey || e.metaKey) { zoomAt(Math.exp(clamp(dy, -60, 60) * 0.011), e.clientX, e.clientY); return; }
-    if (e.altKey) { v.yaw += dx * 0.004; v.pitch += dy * 0.004; return; }
+    if (!e.shiftKey) { orbit(-dx * 0.0055, -dy * 0.0045); return; }
     const k = v.dist / G.H * 0.95, ca = Math.cos(v.yaw), sa = Math.sin(v.yaw), f = -dy * k / Math.max(0.45, Math.sin(v.pitch)), r = dx * k;
     v.x += sa * f + ca * r; v.y += -ca * f + sa * r;
   }, { passive: false });
   function zoomAt(k, sx, sy) { const d0 = v.dist; v.dist = clamp(d0 * k, 2.5, 150); const p = Scene3D.onPlane(sx, sy, v.z); if (p && k < 1) { const s = 1 - v.dist / d0; v.x += (p[0] - v.x) * s; v.y += (p[1] - v.y) * s; } }
   let gs = 1, ga = 0;                                     // Safari's own pinch and twist
   addEventListener('gesturestart', e => { if (!T.on) return; e.preventDefault(); gs = 1; ga = 0; }, { passive: false });
-  addEventListener('gesturechange', e => { if (!T.on) return; e.preventDefault(); if (fingers.size) return; zoomAt(gs / e.scale, e.clientX, e.clientY); v.yaw -= (e.rotation - ga) * 0.0175; gs = e.scale; ga = e.rotation; }, { passive: false });
+  addEventListener('gesturechange', e => { if (!T.on) return; e.preventDefault(); if (fingers.size) return; zoomAt(gs / e.scale, e.clientX, e.clientY); orbit(-(e.rotation - ga) * 0.0175, 0); gs = e.scale; ga = e.rotation; }, { passive: false });
   addEventListener('gestureend', e => { if (T.on) e.preventDefault(); }, { passive: false });
   // by the key's place, so the Russian layout works too
   const MODES = [['up', 'поднять'], ['down', 'опустить'], ['smooth', 'сгладить'], ['flat', 'выровнять'], ['zero', 'стереть']];
@@ -12560,11 +12628,11 @@ const Sync = (() => {
     }
     panel.append(el('h4', '', NAMES[s.kind] + ' ' + it.id + (it.name ? ' «' + it.name + '»' : '')));
     const L = lifts(s); if (L.length) panel.append(el('h5', '', 'высота'));
-    for (const l of L) row({ name: l.name, tip: l.tip, min: l.min * 100, max: l.max * 100, step: 1, unit: 'см', get: () => l.get() * 100, set: x => { l.set(x / 100); Scene3D.soft(); miniOld = true; }, done: () => { E.canalOwn = true; C.saveMap(); fresh(); } });
+    for (const l of L) row({ name: l.name, tip: l.tip, min: l.min * 100, max: l.max * 100, step: 1, unit: 'см', get: () => l.get() * 100, set: x => { l.set(x / 100); Scene3D.soft(); miniOld = true; beam('map'); }, done: () => { E.canalOwn = true; C.saveMap(); fresh(); } });
     if (L.some(l => l.own)) btns([['вернуть высоты как было', () => { snap(); for (const l of lifts(s)) l.clear(); C.saveMap(); fresh(); show(); }]]);
     const P = C.rows(s); if (P.length) panel.append(el('h5', '', s.kind === 'hole' || s.kind === 'wave' ? 'форма и физика (чувствует лодка)' : 'форма и течение'));
     const REN = { hole: { 'перепад': 'тянет в яму' }, wave: { 'высота': 'качает лодку' } };
-    for (const [name, tip, min, max, step, get, set, fmt] of P) row({ name: (REN[s.kind] && REN[s.kind][name]) || name, tip, min, max, step, get, set: x => { set(x); C.soon(s); }, fmt });
+    for (const [name, tip, min, max, step, get, set, fmt] of P) row({ name: (REN[s.kind] && REN[s.kind][name]) || name, tip, min, max, step, get, set: x => { set(x); C.soon(s); beam('map'); }, fmt });
     if (s.kind === 'hole' || s.kind === 'wave') btns([['+ точка', () => { snap(); C.addPoint(s); later(); }], ['− точка', () => { snap(); C.rmPoint(s); later(); }]]);
     btns([['удалить', remove]]);
   }
@@ -12574,7 +12642,7 @@ const Sync = (() => {
     panel.append(el('p', '', wide ? 'кликни бочку, вал, суводь, стену или ворота. Тяни саму — двигаешь, кружки — форма, стрелки вверх — высота.' : 'тапни бочку, вал, суводь, стену или ворота.'));
     panel.append(el('h5', '', 'добавить')); btns([['бочку', () => addThing('hole')], ['вал', () => addThing('wave')], ['стену слева', () => addThing('wallL')], ['стену справа', () => addThing('wallR')], ['зелёные', () => addThing('gate')], ['красные', () => addThing('gateUp')]]).classList.add('grid');
     if (wide) { panel.append(el('h5', '', 'камера'));
-      const k = el('div', 'e3keys'); for (const [a, b] of [['два пальца', 'ехать по каналу'], ['щипок', 'ближе / дальше'], ['⌥ + тянуть', 'крутить'], ['тянуть воду', 'двигать'], ['W A S D, Q E', 'ехать, крутить'], ['⌘Z / ⇧⌘Z', 'отменить / вернуть'], ['B / V', 'кисть / выбор'], ['[ ]', 'размер кисти'], ['H', 'карта высот']]) { k.append(el('b', '', a), el('span', '', b)); } panel.append(k); }
+      const k = el('div', 'e3keys'); for (const [a, b] of [['два пальца', 'вращать'], ['⇧ + два пальца', 'ехать по каналу'], ['щипок', 'ближе / дальше'], ['двойной клик', 'подлететь'], ['тянуть воду', 'двигать'], ['W A S D, Q E', 'ехать, крутить'], ['⌘Z / ⇧⌘Z', 'отменить / вернуть'], ['B / V', 'кисть / выбор'], ['[ ]', 'размер кисти'], ['H', 'карта высот']]) { k.append(el('b', '', a), el('span', '', b)); } panel.append(k); }
     panel.append(el('h5', '', 'версии на этом устройстве'));
     const H = Sync.hist(), q = el('select'); q.append(new Option(H.length ? 'вернуть старую…' : 'пока пусто', ''));
     H.forEach((h, i) => q.append(new Option(new Date(h.t).toLocaleString('ru', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + h.label, i)));
@@ -12604,7 +12672,7 @@ const Sync = (() => {
       }
       if (sel && sel.kind === 'gate') { const g = sel.item, z = onW(g.x, g.y); line([P3(g.x - g.half, g.y, z + 0.1), P3(g.x + g.half, g.y, z + 0.1)], '#ffd24a', 4); label(P3(g.x, g.y, z - 0.1), `ворота ${S.GATES.indexOf(g) + 1}`, '#ffd24a', true); }
       if (sel && sel.kind !== 'gate') {
-        for (const h of C.handles(sel)) { const p = P3(h.w[0], h.w[1], onW(h.w[0], h.w[1]) + 0.05); if (!p) continue; const r = h.small ? 7 : 8.5; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(p[0], p[1], r + 2, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill(); ctx.fillStyle = h.small ? '#2aa7e0' : '#f26a1b'; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.5, 0, 7); ctx.fill(); }
+        for (const h of C.handles(sel)) { const p = P3(h.w[0], h.w[1], onW(h.w[0], h.w[1]) + 0.05); if (!p) continue; const r = h.small ? 7 : 8.5; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(p[0], p[1], r + 2, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill(); ctx.fillStyle = h.small ? '#2aa7e0' : '#ff4f9e'; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.5, 0, 7); ctx.fill(); }
         const L = lifts(sel), hv = drag ? drag.name : (mx >= 0 && (hit(mx, my) || {}).lift);
         for (const l of L) { const p = P3(...l.w); if (!p) continue; const on = hv === l.name, y1 = p[1] - LIFT, col = on ? '#ffd24a' : '#7df0b0';
           line([[p[0], p[1]], [p[0], y1]], 'rgba(0,0,0,.55)', 7); line([[p[0], p[1]], [p[0], y1]], col, 3.5);
@@ -13040,7 +13108,7 @@ const Sync = (() => {
   G.tutor = {
     start, stop,
     // the first time the game opens (the language already chosen): straight into it
-    boot() { if (G.langChosen && !store.get('vel_tut_done') && !G.pult) setTimeout(start, 250); },
+    boot() { if (G.langChosen && !store.get('vel_tut_done') && !G.pult && !GFX.S3D) setTimeout(start, 250); },
   };
 })();
 
