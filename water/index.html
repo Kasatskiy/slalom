@@ -6141,12 +6141,16 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   float k1 = 0.16 + 0.14 * turb + 0.08 * wave;
   float k2 = (0.14 + 0.14 * fast + 0.08 * turb) * (1.0 - 0.45 * still) * (1.0 - 0.6 * glassy) * (0.6 + 0.8 * gust);
   float k3 = (0.060 + 0.070 * fast) * (1.0 - 0.4 * still) * (1.0 - 0.5 * glassy) * (0.4 + 1.2 * gust);
+  float run = (1.0 - smoothstep(0.05, 0.40, calm)) * (1.0 - hk);   // 1 in the open current: there the water lies flat
+  k1 *= 1.0 - 0.76 * run; k2 *= 1.0 - 0.82 * run; k3 *= 1.0 - 0.72 * run;
+  slope -= slopeH * 0.68 * run;
   slope += w1.xy * k1 + w2.xy * k2 + w3.xy * k3;
   float wh = w1.z * k1 + w2.z * k2 * 0.6;
   // standing waves: they stay put while the water runs through them
   float sw = smoothstep(1.5, 3.8, spd) * (0.25 + 0.75 * clamp(turb + wave, 0.0, 1.0)) * (1.0 - still) * (1.0 - hk) * smoothstep(0.30, 0.68, nz(w * 0.097 + 0.5).g);
   float phs = w.y * 3.9 + (nz(w * 0.19).r - 0.5) * 8.0 + (nz(w * 0.57 + vec2(0.0, T * 0.05)).b - 0.5) * 3.0 + sin(T * 1.7 + w.x * 0.9) * 0.35;
   float hw = 0.5 + 0.5 * sin(phs);
+  sw *= 0.12;
   slope.y += hw * hw * cos(phs) * 0.90 * sw;
   float crest = hw * hw * hw * sw;
   float cx1 = texture2D(uAux, guv + cwu + vec2(uGTex.x, 0.0)).r, cx0 = texture2D(uAux, guv + cwu - vec2(uGTex.x, 0.0)).r;
@@ -6160,7 +6164,7 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   float tone = nz(w * 0.066 + vec2(T * 0.008, T * 0.013)).b;
   deep = mix(deep, vec3(0.235, 0.232, 0.190), smoothstep(0.35, 0.75, tone) * 0.8);   // the brownish-olive of the Vltava
   deep = mix(deep, vec3(0.250, 0.220, 0.160), glassy * 0.7);
-  float sv2 = sv + (gust - 0.5) * 0.14;
+  float sv2 = sv + (gust - 0.5) * 0.14 * (1.0 - 0.8 * run);
   vec3 col = mix(deep, mid, smoothstep(-0.34, 0.02, sv2));
   col = mix(col, pale, smoothstep(0.02, 0.42, sv2));
   col = mix(col, bright, smoothstep(0.38, 0.80, sv2) * 0.85);
@@ -6175,8 +6179,8 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   float aer = clamp(turb * 0.15 + hole * 0.5 + wave * 0.15 + boilK * 0.10 + live * 0.55, 0.0, 1.0);
   col = mix(col, vec3(0.455, 0.480, 0.405), aer * aer * 0.75);
   col += vec3(0.060, 0.080, 0.040) * clamp(wh * 1.4 + crest * 0.6, 0.0, 1.0) * (0.3 + 0.7 * aer);
-  col *= 1.0 - 0.36 * smoothstep(0.03, 0.7, -hH) + 0.10 * smoothstep(0.03, 0.2, hH);
-  col *= 1.0 + clamp(-dot(slopeH, Ld.xy) * 1.3, -0.24, 0.28);
+  col *= 1.0 - (0.36 * smoothstep(0.03, 0.7, -hH) - 0.10 * smoothstep(0.03, 0.2, hH)) * (1.0 - 0.6 * run);
+  col *= 1.0 + clamp(-dot(slopeH, Ld.xy) * 1.3, -0.24, 0.28) * (1.0 - 0.7 * run);
   float vline = smoothstep(0.90, 0.985, 1.0 - abs(2.0 * nz(vec2(pa.x * 0.45, pa.y * 0.15)).r - 1.0));
   col = mix(col, pale, vline * glassy * 0.3);
   // sun sparks
@@ -6186,15 +6190,15 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   float holeR = mix(hole, texture2D(uAux, guv + hw2 * uGrid.zw).b, 0.85);
   float lumps = nz(q * vec2(0.55, 0.85) + vec2(T * 0.09, T * 0.55)).r * 0.6 + nz(q * 1.7 + vec2(-T * 0.2, T * 0.9)).b * 0.4;
   float hr = smoothstep(0.14, 0.70, holeR + (lumps - 0.52) * 1.5 * smoothstep(0.02, 0.3, holeR));
-  float dens = max(live * (0.55 + 0.45 * smoothstep(0.2, 0.7, hole + calm)) * 0.92, foamS * 0.18) + 0.05 * boilK + 0.14 * clamp(core, 0.0, 1.0) + 1.02 * hr;
-  dens += wave * (0.10 + 0.50 * smoothstep(0.45, 0.80, nz(pa * 0.17 + 0.61).g));
+  float dens = max(live * (0.55 + 0.45 * smoothstep(0.2, 0.7, hole + calm)) * 0.92 * (1.0 - 0.38 * run), foamS * 0.18 * (1.0 - 0.5 * run)) + 0.05 * boilK + 0.14 * clamp(core, 0.0, 1.0) + 1.02 * hr;
+  dens += wave * (0.10 + 0.50 * smoothstep(0.45, 0.80, nz(pa * 0.17 + 0.61).g)) * (1.0 - 0.65 * run);
   dens += crest * 0.85 * smoothstep(0.35, 0.75, nz(pa * vec2(0.5, 0.2)).r + wave * 0.25);
   dens += 0.22 * boilRing * nz(pa * 0.7).r;
   dens += 0.30 * (1.0 - smoothstep(0.0, 0.35, dWall)) * clamp(spd / 3.5, 0.0, 1.0);
   dens += seam * 0.16 * smoothstep(0.45, 0.75, nz(w * 0.8 + vec2(0.0, -T * 0.2)).r);
   dens += texture2D(uHgt, guv).b * (0.70 + 0.6 * nz(pa * 0.6).r);
-  dens += 0.24 * fast * smoothstep(0.50, 0.78, nz(pa * vec2(0.30, 0.11)).b);   // long torn streaks in the jet
-  dens += 0.09 * turb * smoothstep(0.55, 0.85, nz(pa * vec2(0.9, 0.4) + 0.3).g);
+  dens += 0.08 * fast * smoothstep(0.50, 0.78, nz(pa * vec2(0.30, 0.11)).b);   // long torn streaks in the jet
+  dens += 0.09 * (1.0 - 0.8 * run) * turb * smoothstep(0.55, 0.85, nz(pa * vec2(0.9, 0.4) + 0.3).g);
   dens = clamp(dens * (1.0 - 0.22 * still), 0.0, 1.4);
   // ---- its shape: torn lace at two sizes, stretched along the current
   vec2 wp = (nz(q * 0.8 + vec2(T * 0.13, -T * 0.11)).rb - 0.5) * 0.45;
