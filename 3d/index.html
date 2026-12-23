@@ -157,6 +157,33 @@
   #finger.press{transform:scale(.82);background:rgba(255,210,120,.75)}
   #tutBtn{border-color:rgba(242,106,27,.55);color:#fff}
   #perf{display:none;position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);z-index:7;font:600 10.5px/1.3 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.55);border-radius:8px;padding:4px 7px;pointer-events:none}
+  /* v28 the 3D canal editor: a top bar, the strip map on the left, the numbers on the right, the height profile at the bottom */
+  body.ed3 #grade,body.ed3 #top,body.ed3 #hud,body.ed3 #arrow{display:none}
+  #e3{display:none;position:fixed;inset:0;z-index:20;pointer-events:none;font:600 12.5px var(--f);color:#f4f2ea}#e3.on{display:block}
+  #e3 .e3ui{pointer-events:auto;background:rgba(16,20,26,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  #e3 button,#e3 select{font:700 12.5px var(--f);color:#f4f2ea;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:7px 11px;white-space:nowrap}
+  #e3 button:hover{background:rgba(255,255,255,.16)}#e3 button.on{background:#f26a1b;border-color:#f26a1b}#e3 button:disabled{opacity:.35}
+  #e3 select{width:100%;box-sizing:border-box}#e3 select option{color:#111}
+  #e3Bar{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 7px) 10px 7px;display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
+  #e3Bar .gap{width:10px;flex:none}#e3Bar .sp{flex:1}
+  #e3St{white-space:nowrap;font-size:12px;padding:0 6px}#e3St::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#4ee28a}#e3St.wait::before{background:#ffd24a}#e3St.bad::before{background:#ff6b62}
+  #e3 #e3Done{position:sticky;right:0;background:#26a05a;border-color:#26a05a}
+  #e3Map{position:absolute;left:0;top:calc(env(safe-area-inset-top,0px) + 104px);width:56px;height:42vh;cursor:pointer;touch-action:none;border-radius:0 10px 10px 0}
+  #e3Prof{display:none}
+  #e3Side{position:absolute;left:0;right:0;bottom:0;max-height:38vh;overflow-y:auto;touch-action:pan-y;padding:8px 12px calc(env(safe-area-inset-bottom,0px) + 10px);box-sizing:border-box}
+  #e3Hint{position:absolute;left:10px;top:calc(env(safe-area-inset-top,0px) + 56px);padding:5px 10px;border-radius:9px;font-size:11.5px;font-variant-numeric:tabular-nums}#e3Hint:empty{display:none}
+  #e3.wide #e3Bar{height:52px;box-sizing:border-box;padding:0 12px}
+  #e3.wide #e3Map{top:52px;bottom:0;width:74px;height:calc(100% - 52px);border-radius:0}
+  #e3.wide #e3Side{left:auto;top:52px;right:0;bottom:0;width:300px;max-height:none;padding:14px 16px 20px}
+  #e3.wide #e3Prof{display:block;position:absolute;left:74px;top:auto;right:auto;bottom:0;width:calc(100% - 374px);height:128px}
+  #e3.wide #e3Hint{left:86px;top:62px}
+  #e3 h4{margin:0 0 8px;font-size:16px;font-weight:800}#e3 h5{margin:16px 0 6px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#ff9a5c}
+  #e3 p{margin:8px 0;font-size:12.5px;line-height:1.4;color:rgba(244,242,234,.75);font-weight:500}
+  .e3bs{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.e3bs button{flex:1 1 auto}.e3bs.grid{display:grid;grid-template-columns:1fr 1fr}
+  .e3row{margin:10px 0}.e3rh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}.e3rh output{font-variant-numeric:tabular-nums}
+  .e3row input[type=range]{width:100%;margin:5px 0 0;accent-color:#f26a1b}
+  .e3num i{font-style:normal;color:rgba(244,242,234,.6);margin-left:4px}.e3num input{width:62px;text-align:right;font:700 13px var(--f);color:#fff;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);border-radius:7px;padding:4px 6px;-webkit-user-select:text;user-select:text}
+  .e3keys{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12px}.e3keys span{color:rgba(244,242,234,.7);font-weight:500}
 </style>
 </head>
 <body>
@@ -183,6 +210,9 @@
   <button id="edReset">как было</button><button id="edCopy">копировать</button><button id="edDone" class="ok">готово</button></div>
   <div class="edb edC"><button id="ecWallL">+ стена ⟵</button><button id="ecWallR">+ стена ⟶</button><button id="ecHole">+ бочка</button><button id="ecWave">+ вал</button>
   <button id="ecDel">удалить</button><button id="ecReset">как было</button><button id="ecCopy">копировать</button><button id="edDone2" class="ok">готово</button></div></div>
+<div id="e3"><div id="e3Bar" class="e3ui"><button data-t="pick">выбор</button><button data-t="brush">кисть высот</button><span class="gap"></span><button id="e3Undo" title="отменить ⌘Z">↶</button><button id="e3Redo" title="вернуть ⇧⌘Z">↷</button><span class="gap"></span>
+  <button data-v="3d">3D</button><button data-v="top">сверху</button><button data-v="low" title="с воды, вверх по течению">с воды</button><button id="e3H">карта высот</button><span class="sp"></span><span id="e3St"></span><button id="e3Done">готово</button></div>
+  <canvas id="e3Map" class="e3ui"></canvas><canvas id="e3Prof" class="e3ui"></canvas><div id="e3Hint" class="e3ui"></div><div id="e3Side" class="e3ui"><div id="e3Panel"></div></div></div>
 <div id="leanBar" data-s="0"><div>◀ КРЕН</div><div>КРЕН ▶</div></div>
 <div class="scr on" id="start"><div class="card tall">
   <h1>СЛАЛОМ<span>.</span></h1>
@@ -8167,21 +8197,41 @@ const Relief = (() => {
     const P = at(y).p;
     for (let i = 0; i < P.length; i++) {
       const m = inPool(P[i], x, y); if (m <= 0) continue;
-      z = lerp(z, Math.min(z, P[i].lvl), m); if (m > em) em = m;
+      z = lerp(z, P[i].dl > 0 ? P[i].lvl : Math.min(z, P[i].lvl), m); if (m > em) em = m;
     }
-    if (out) out.eddy = em;
-    return z;
+    const sc = sculptAt(x, y);
+    if (out) { out.eddy = em; out.sc = sc; }
+    return z + sc;
   }
+
+  // ---------- what Denis sculpted by hand (the height editor, game/ed3.js): metres added to the surface, kept in mm on the
+  // water mesh's own grid (113 points across the canal, a row every 15 cm), in tiles of 80 rows; the banks: mm every half metre
+  const SX = 113, SR = 80, SY0 = 42, SS = 0.15, KS = 0.5, KN = 700;
+  const sculpt = { tiles: [], bank: { '-1': null, 1: null } };
+  function cell(i, j) { const n = Math.floor(j / SR), t = sculpt.tiles[n]; return t ? t[(j - n * SR) * SX + i] : 0; }
+  function sculptAt(x, y) {
+    const fj = (SY0 - y) / SS; if (fj < 0) return 0;
+    const j = Math.floor(fj);
+    if (!sculpt.tiles[Math.floor(j / SR)] && !sculpt.tiles[Math.floor((j + 1) / SR)]) return 0;
+    const lo = S.bankLo(y), fi = clamp((x - lo) / (S.bankHi(y) - lo), 0, 1) * (SX - 1), i = Math.min(SX - 2, fi | 0), tx = fi - i, ty = fj - j;
+    return ((cell(i, j) * (1 - tx) + cell(i + 1, j) * tx) * (1 - ty) + (cell(i, j + 1) * (1 - tx) + cell(i + 1, j + 1) * tx) * ty) / 1000;
+  }
+  function bankAt(side, y) {
+    const b = sculpt.bank[side]; if (!b) return 0;
+    const f = clamp((SY0 - y) / KS, 0, KN - 1.001), i = f | 0; return lerp(b[i], b[i + 1], f - i) / 1000;
+  }
+  const own = (v, d) => (v === undefined || v === null || !isFinite(v) ? d : +v);
 
   function build() {
     y0 = S.WORLD_TOP - 60;
     const N = Math.ceil((S.WORLD_BOT + 100 - y0) / BUCK);
     B = []; for (let n = 0; n < N; n++) B.push({ base: 0, d: [], p: [], w: [], s: [] });
     drops = S.holes.concat(S.sills).map(f => {
-      const H = f.hole, h = NAMED[f.id] !== undefined ? NAMED[f.id] : clamp(H.dh * (H.weak ? 1.0 : 1.35), 0.05, 0.32);
+      const H = f.hole, it = f.src || {}, h = own(it.vh, NAMED[f.id] !== undefined ? NAMED[f.id] : clamp(H.dh * (H.weak ? 1.0 : 1.35), 0.05, 0.32));
       const x0 = H.x0, x1 = f.id === 'Б9' ? Math.max(H.x1, 25.6) : H.x1;
-      const ys = H.pts.map(p => p[1]);
-      return { id: f.id, pts: H.pts, x0, x1, h, weak: H.weak, lo: Math.min(...ys), hi: Math.max(...ys) };
+      const ys = H.pts.map(p => p[1]), k = H.weak ? 0.65 : 1;
+      const D = own(it.vp, clamp(0.14 + 0.56 * h, 0.12, 0.56) * k), C = own(it.vc, clamp(0.14 + 0.62 * h, 0.12, 0.60) * k);   // the pit, the pile
+      return { id: f.id, src: f.src, pts: H.pts, x0, x1, h, D, C, weak: H.weak, lo: Math.min(...ys), hi: Math.max(...ys) };
     });
     for (const d of drops) add('d', d, d.lo - 7, d.hi + 3);
     for (let n = 0; n < N; n++) { const yl = y0 + n * BUCK; let s = 0; for (const d of drops) if (d.hi + 3 < yl) s += d.h; B[n].base = s; }
@@ -8199,18 +8249,19 @@ const Relief = (() => {
       const line = pts.map(p => [u(p), p[1]]).sort((a, b) => a[0] - b[0]);
       if (!line.length) line.push([0, e.yo + e.pocket], [e.P, e.yo]);
       const yTop = Math.max(e.yo, ...line.map(p => p[1]));
-      const p = { e, side, line, yTop, yo: e.yo, P: e.P, Le: e.Le, lvl: 0, id: f.id };
+      const it = f.src && f.src.s0 !== undefined ? f.src : (S.MAP.structures || []).find(o => o.id === of) || {};
+      const p = { e, side, line, yTop, yo: e.yo, P: e.P, Le: e.Le, lvl: 0, id: f.id, of, dl: own(it.vl, 0) };
       pools.push(p); add('p', p, e.yo - e.Le - 1.5, yTop + 0.5);
     }
     for (const p of pools) {
       const yr = p.yo - Math.min(p.Le * 0.7, 4.5), xw = p.side < 0 ? S.bankLo(yr) : S.bankHi(yr);
-      p.lvl = base(xw - p.side * p.P * 0.5, yr);
+      p.lvl = base(xw - p.side * p.P * 0.5, yr) + p.dl;
     }
     waves = S.waves.map(f => {
       const W = f.wave, tip = W.kind === 'tip';
-      const A = tip ? 0.16 : clamp(W.H * (WAVE_K[f.id] || 1.8), 0.16, 0.9);
+      const A = tip ? 0.16 : own(f.src && f.src.vA, clamp(W.H * (WAVE_K[f.id] || 1.8), 0.16, 0.9));
       const lam = tip ? 1.1 : (W.lam || 1.4 + 3 * W.H), ys = W.pts.map(p => p[1]);
-      return { id: f.id, pts: W.pts, x0: W.x0, x1: W.x1, A, lam, tip, lo: Math.min(...ys), hi: Math.max(...ys) };
+      return { id: f.id, src: f.src, pts: W.pts, x0: W.x0, x1: W.x1, A, lam, tip, lo: Math.min(...ys), hi: Math.max(...ys) };
     });
     for (const w of waves) add('w', w, w.lo - 2.6 * w.lam, w.hi + 1.6 * w.lam);
     for (const f of S.solids) if (f.tip && f.ws && f.P > 0.5) add('s', f, f.tip[1] - 1, f.tip[1] + 3.5);
@@ -8220,7 +8271,7 @@ const Relief = (() => {
     for (let i = 0; i < topN; i++) { const y = y0 + i; raw[i] = base((S.bankLo(y) + S.bankHi(y)) / 2, y); }
     for (let i = 0; i < topN; i++) { let s = 0, c = 0; for (let k = -9; k <= 9; k++) { const j = clamp(i + k, 0, topN - 1); s += raw[j]; c++; } tops[i] = s / c + 1.95; }
   }
-  const bankTop = y => { const f = clamp(y - y0, 0, topN - 1.001), i = f | 0; return lerp(tops[i], tops[i + 1], f - i); };
+  const bankTop = (y, side) => { const f = clamp(y - y0, 0, topN - 1.001), i = f | 0; return lerp(tops[i], tops[i + 1], f - i) + (side ? bankAt(side, y) : 0); };
   const wallLevel = (side, y) => level(side < 0 ? S.bankLo(y) + 0.15 : S.bankHi(y) - 0.15, y);
 
   // the whole static surface: out.z, out.foam (0..1), out.eddy (0..1), out.chop (how lively the little waves), out.ao (dark)
@@ -8235,7 +8286,7 @@ const Relief = (() => {
       const ex = sm((Math.min(x - d.x0, d.x1 - x) + 0.6) / 1.1) * (1 - em * 0.92);
       if (ex <= 0) continue;
       // the pit under the ledge and the pile standing over it
-      const k = d.weak ? 0.65 : 1, D = clamp(0.14 + 0.56 * d.h, 0.12, 0.56) * k, C = clamp(0.14 + 0.62 * d.h, 0.12, 0.60) * k;
+      const D = d.D, C = d.C;
       const lump = 0.9 + 0.22 * noise(x * 1.7 + 11, y * 1.7);
       let h = -D * bell((dd - 0.5) / 0.42) + C * bell((dd - 1.4) / 0.5) * lump;
       if (dd > 1.4) h += 0.35 * C * Math.sin((dd - 1.4) * 3.3) * Math.exp(-(dd - 1.4) / 1.6);
@@ -8295,7 +8346,7 @@ const Relief = (() => {
     if (eddy > 0) h += eddy * (0.07 * Math.sin(2.6 * (0.25 * x + 0.97 * y) - 2.1 * t + Math.sin(x * 1.3)) + 0.055 * Math.sin(x * 2.1 + Math.sin(t * 0.9 + y)) * Math.sin(y * 1.7 - t * 1.3));
     return h + foam * (0.11 * Math.sin(x * 7.3 + t * 9.1) * Math.sin(y * 6.1 - t * 7.7) + 0.05 * Math.sin((x + y) * 9 - t * 12));
   }
-  return { build, level, surface, anim, bankTop, wallLevel, noise, get drops() { return drops; }, get pools() { return pools; } };
+  return { build, sculpt, sculptAt, bankAt, SX, SR, SY0, SS, KS, KN, level, surface, anim, bankTop, wallLevel, noise, get drops() { return drops; }, get pools() { return pools; }, get waves() { return waves; } };
 })();
 
 /* ===== render/scene3d.js — v27: the game in real 3D (a WebGL scene with depth). The water is a surface with its drops,
@@ -8378,9 +8429,9 @@ void main(){
   const WATER_VS = `
 attribute vec3 aP; attribute vec2 aN; attribute vec4 aD; attribute vec2 aV; attribute float aR;
 uniform mat4 uVP; uniform float uTime;
-varying vec3 vP; varying vec3 vN; varying vec4 vD; varying vec2 vV; varying float vH; varying float vR;
+varying vec3 vP; varying vec3 vN; varying vec4 vD; varying vec2 vV; varying float vH; varying float vR; uniform float uEd;
 void main(){
-  vec2 p = aP.xy; float t = uTime, chop = aD.z, foam = aD.x;
+  vec2 p = aP.xy; float t = uTime, live = 1.0 - uEd, chop = aD.z * live, foam = aD.x * live;
   // the little waves (Relief.anim is the same sum)
   float m = 0.65 + 0.35 * sin(p.x * 0.9 + p.y * 0.57 + t * 0.7);
   float s1 = 3.7 * (0.83 * p.x + 0.55 * p.y) - 4.2 * t, s2 = 5.4 * (-0.35 * p.x + 0.94 * p.y) - 5.6 * t + 1.9, s3 = 7.4 * (0.98 * p.x - 0.2 * p.y) - 6.8 * t + 4.1;
@@ -8391,7 +8442,7 @@ void main(){
   float a1 = p.x * 7.3 + t * 9.1, b1 = p.y * 6.1 - t * 7.7, a2 = (p.x + p.y) * 9.0 - t * 12.0, A2 = 0.11 * foam, A3 = 0.05 * foam;
   h += A2 * sin(a1) * sin(b1) + A3 * sin(a2);
   g += A2 * vec2(7.3 * cos(a1) * sin(b1), 6.1 * sin(a1) * cos(b1)) + A3 * 9.0 * cos(a2) * vec2(1.0, 1.0);
-  float ed = aD.y, e1 = 2.6 * (0.25 * p.x + 0.97 * p.y) - 2.1 * t + sin(p.x * 1.3), e2 = p.x * 2.1 + sin(t * 0.9 + p.y), e3 = p.y * 1.7 - t * 1.3;
+  float ed = aD.y * live, e1 = 2.6 * (0.25 * p.x + 0.97 * p.y) - 2.1 * t + sin(p.x * 1.3), e2 = p.x * 2.1 + sin(t * 0.9 + p.y), e3 = p.y * 1.7 - t * 1.3;
   h += ed * (0.07 * sin(e1) + 0.055 * sin(e2) * sin(e3));
   g += ed * (0.07 * cos(e1) * vec2(2.6 * 0.25 + 1.3 * cos(p.x * 1.3), 2.6 * 0.97) + 0.055 * vec2(2.1 * cos(e2) * sin(e3), 1.7 * sin(e2) * cos(e3)));
   float nz = sqrt(max(1.0 - dot(aN, aN), 0.04));
@@ -8400,12 +8451,23 @@ void main(){
   vP = vec3(p, aP.z + h); vD = aD; vV = aV; vH = h; vR = aR;
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
-  const WATER_FS = HEAD + SKY + SHADOW + `
+  const WATER_FS = '#extension GL_OES_standard_derivatives : enable\n' + HEAD + SKY + SHADOW + `
+uniform float uEd; uniform float uZ0;
 uniform sampler2D uRip; uniform sampler2D uLace; uniform float uTime; uniform vec4 uScr;     // css W, H, dpr, -
 varying vec3 vP; varying vec3 vN; varying vec4 vD; varying vec2 vV; varying float vH; varying float vR;
 const mat2 M1 = mat2(0.7986, 0.6018, -0.6018, 0.7986);
 void main(){
   vec3 P = vP; float T = uTime;
+  if (uEd > 0.5) {                                 // the height editor's map: low blue, high red, a line every 10 cm, a bold one every 50
+    float d = P.z - uZ0, a = clamp(abs(d) / 1.8, 0.0, 1.0);
+    vec3 c = mix(vec3(0.80, 0.86, 0.86), d < 0.0 ? vec3(0.08, 0.30, 0.72) : vec3(0.86, 0.26, 0.14), pow(a, 0.7));
+    c *= 0.62 + 0.55 * clamp(dot(normalize(vN), normalize(vec3(-0.5, 0.45, 0.75))), 0.0, 1.0);
+#ifdef GL_OES_standard_derivatives
+    float w = max(fwidth(P.z), 1e-4), l1 = abs(fract(P.z * 10.0 - 0.5) - 0.5) / (w * 10.0), l5 = abs(fract(P.z * 2.0 - 0.5) - 0.5) / (w * 2.0);
+    c = mix(c, vec3(0.03, 0.06, 0.09), max((1.0 - smoothstep(0.4, 1.3, l1)) * 0.42 * (1.0 - smoothstep(0.02, 0.05, w)), (1.0 - smoothstep(0.9, 2.0, l5)) * 0.75));
+#endif
+    gl_FragColor = vec4(c, 1.0); return;
+  }
   float foam = vD.x, eddy = vD.y, chop = vD.z, ao = vD.w;
   float sx = gl_FragCoord.x / (uScr.x * uScr.z), sy = 1.0 - gl_FragCoord.y / (uScr.y * uScr.z);
   // ripples carried by the current, in two phases
@@ -8683,7 +8745,7 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
     if (!flat) {                                          // a high bank between the camera and the boat: come up over it
       const bx = -fh[0], side = bx > 0 ? 1 : -1, wall = side > 0 ? S.bankHi(b.y) : S.bankLo(b.y);
       if (Math.abs(bx) > 0.05) {
-        const dw = Math.max(0.8, (wall - b.x) / bx), rise = R3().bankTop(b.y) - zb - 0.55;
+        const dw = Math.max(0.8, (wall - b.x) / bx), rise = R3().bankTop(b.y, side) - zb - 0.55;
         if (rise > 0) el = Math.max(el, Math.min(56, Math.atan2(rise, dw) / D2R));
       }
     }
@@ -8709,6 +8771,36 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
       rF);
     return cam3;
   }
+  // the editor's camera: looks at a point from any side (yaw: 0 = down the canal, pitch, dist m)
+  function lens(eye, R, U, F, f, ax, ay, W, H) {
+    const near = 0.5, far = 900, dot = v => -(v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2]);
+    const rR = [R[0], R[1], R[2], dot(R)], rU = [U[0], U[1], U[2], dot(U)], rF = [F[0], F[1], F[2], dot(F)];
+    const mix = (a1, s1, a2, s2, w) => [0, 1, 2, 3].map(i => a1[i] * s1 + a2[i] * s2 + (i === 3 ? w || 0 : 0));
+    return fromRows(mix(rR, 2 * f / W, rF, 2 * ax / W - 1), mix(rU, 2 * f / H, rF, 1 - 2 * ay / H), mix(rF, (far + near) / (far - near), rF, 0, -2 * far * near / (far - near)), rF);
+  }
+  function setFree(e, W, H) {
+    const ca = Math.cos(e.yaw), sa = Math.sin(e.yaw), ce = Math.cos(e.pitch), se = Math.sin(e.pitch), fh = [sa, -ca, 0];
+    const F = [fh[0] * ce, fh[1] * ce, -se], U = [fh[0] * se, fh[1] * se, ce], R = [ca, sa, 0], f = (H / 2) / Math.tan(25 * D2R);
+    const eye = [e.x - F[0] * e.dist, e.y - F[1] * e.dist, e.z - F[2] * e.dist];
+    Object.assign(cam3, { eye, R, U, F, f, ax: e.ax, ay: e.ay, W, H, D: e.dist, fh, VP: lens(eye, R, U, F, f, e.ax, e.ay, W, H), init: false });
+  }
+  // the ground or the water under a point of the screen: [x, y, z, 0 water | -1 left bank | 1 right bank]
+  const groundZ = (x, y) => (x < S.bankLo(y) || x > S.bankHi(y) ? landZ(x, y) : surfZ(x, y));
+  function dirOf(sx, sy) { const c = cam3, u = (sx - c.ax) / c.f, v = (c.ay - sy) / c.f; return norm([c.F[0] + c.R[0] * u + c.U[0] * v, c.F[1] + c.R[1] * u + c.U[1] * v, c.F[2] + c.U[2] * v]); }
+  function pick(sx, sy) {
+    const d = dirOf(sx, sy), e = cam3.eye; let t = 0, was = 0;
+    for (let i = 0; i < 400; i++) {
+      const x = e[0] + d[0] * t, y = clamp(e[1] + d[1] * t, S.WORLD_TOP - 5, 40), z = e[2] + d[2] * t, h = z - groundZ(x, y);
+      if (h <= 0.002) {
+        let a = was, b = t; for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (e[2] + d[2] * m > groundZ(e[0] + d[0] * m, clamp(e[1] + d[1] * m, S.WORLD_TOP - 5, 40))) a = m; else b = m; }
+        const X = e[0] + d[0] * b, Y = e[1] + d[1] * b; return [X, Y, e[2] + d[2] * b, X < S.bankLo(Y) ? -1 : X > S.bankHi(Y) ? 1 : 0];
+      }
+      was = t; t += clamp(h * 0.6, 0.06, 6); if (t > 500) return null;
+    }
+    return null;
+  }
+  // where the ray crosses a level plane (dragging things along the water)
+  function onPlane(sx, sy, z) { const d = dirOf(sx, sy), e = cam3.eye; if (d[2] > -0.02) return null; const t = (z - e[2]) / d[2]; return t > 0 ? [e[0] + d[0] * t, e[1] + d[1] * t] : null; }
   const R3 = () => Relief;
 
   // the screen place of a point in the world (for the HUD: the arrow to the next gate, the flow arrows)
@@ -8745,7 +8837,7 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
     out[0] = (a[k] * (1 - tx) + a[k + 1] * tx) * (1 - ty) + (a[k + n] * (1 - tx) + a[k + n + 1] * tx) * ty;
     out[1] = (b[k] * (1 - tx) + b[k + 1] * tx) * (1 - ty) + (b[k + n] * (1 - tx) + b[k + n + 1] * tx) * ty;
   }
-  function buildChunk(n) {
+  function buildChunk(n, old) {
     const yTop = Y_TOP - n * CL, R = Relief, o = {}, rows = NR + 2;
     const Z = new Float32Array(rows * NX), D = new Float32Array(rows * NX * 5), X = new Float32Array(rows * NX), Yr = new Float32Array(rows);
     for (let j = 0; j < rows; j++) {
@@ -8753,20 +8845,43 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
       for (let i = 0; i < NX; i++) {
         const x = lo + (hi - lo) * i / (NX - 1), k = j * NX + i;
         X[k] = x; R.surface(clamp(x, lo + 0.02, hi - 0.02), y, o);
-        Z[k] = o.z; D[k * 5] = o.foam; D[k * 5 + 1] = o.eddy; D[k * 5 + 2] = o.chop; D[k * 5 + 3] = o.ao; D[k * 5 + 4] = o.rise;
+        Z[k] = o.z - o.sc; D[k * 5] = o.foam; D[k * 5 + 1] = o.eddy; D[k * 5 + 2] = o.chop; D[k * 5 + 3] = o.ao; D[k * 5 + 4] = o.rise;
       }
     }
     const V = new Float32Array(NR * NX * STR), v = [0, 0];
     for (let j = 1; j <= NR; j++) for (let i = 0; i < NX; i++) {
-      const k = j * NX + i, q = ((j - 1) * NX + i) * STR, i0 = Math.max(0, i - 1), i1 = Math.min(NX - 1, i + 1);
-      const gx = (Z[j * NX + i1] - Z[j * NX + i0]) / Math.max(1e-3, X[j * NX + i1] - X[j * NX + i0]);
-      const gy = (Z[k - NX] - Z[k + NX]) / (2 * RS);                     // rows go down the canal (toward -y)
-      const l = Math.hypot(gx, gy, 1);
-      V[q] = X[k]; V[q + 1] = Yr[j]; V[q + 2] = Z[k]; V[q + 3] = -gx / l; V[q + 4] = -gy / l;
+      const k = j * NX + i, q = ((j - 1) * NX + i) * STR;
+      V[q] = X[k]; V[q + 1] = Yr[j];
       V[q + 5] = D[k * 5]; V[q + 6] = D[k * 5 + 1]; V[q + 7] = D[k * 5 + 2]; V[q + 8] = D[k * 5 + 3]; V[q + 11] = D[k * 5 + 4];
       flowAt(X[k], Yr[j], v); V[q + 9] = v[0]; V[q + 10] = v[1];
     }
-    return { buf: buffer(V), V, yTop, land: buildLand(yTop) };
+    if (old) { gl.deleteBuffer(old.buf); if (old.land) gl.deleteBuffer(old.land.b); }
+    const c = { n, buf: null, V, X, Zb: Z, Z: new Float32Array(rows * NX), yTop, land: buildLand(yTop) };
+    heights(c, 0, rows - 1); c.buf = buffer(V);
+    return c;
+  }
+  // the heights and slopes of a chunk's rows: the canal's own plus what is sculpted on top (cheap: runs under the brush)
+  function heights(c, ja, jb) {
+    const R = Relief, { Zb, Z, X, V } = c, j0 = c.n * (NR - 1) - 1;                      // row 0 is one row above the chunk
+    const cell = (i, j) => { if (j < 0) return 0; const t = R.sculpt.tiles[Math.floor(j / R.SR)]; return t ? t[(j % R.SR) * NX + i] / 1000 : 0; };
+    for (let j = ja; j <= jb; j++) for (let i = 0; i < NX; i++) Z[j * NX + i] = Zb[j * NX + i] + cell(i, j0 + j);
+    for (let j = Math.max(1, ja - 1); j <= Math.min(NR, jb + 1); j++) for (let i = 0; i < NX; i++) {
+      const k = j * NX + i, q = ((j - 1) * NX + i) * STR, i0 = Math.max(0, i - 1), i1 = Math.min(NX - 1, i + 1);
+      const gx = (Z[j * NX + i1] - Z[j * NX + i0]) / Math.max(1e-3, X[j * NX + i1] - X[j * NX + i0]);
+      const gy = (Z[k - NX] - Z[k + NX]) / (2 * RS), l = Math.hypot(gx, gy, 1);             // rows go down the canal (toward -y)
+      V[q + 2] = Z[k]; V[q + 3] = -gx / l; V[q + 4] = -gy / l;
+    }
+  }
+  // the brush moved the water between the global rows ra..rb: only those rows of the built chunks
+  function sculpted(ra, rb) {
+    for (const c of chunks) {
+      if (!c || !c.V) continue;
+      const j0 = c.n * (NR - 1) - 1, a = Math.max(0, ra - j0), b = Math.min(NR + 1, rb - j0);
+      if (a > b) continue;
+      heights(c, a, b);
+      const r0 = Math.max(0, a - 2), r1 = Math.min(NR - 1, b);
+      gl.bindBuffer(gl.ARRAY_BUFFER, c.buf); gl.bufferSubData(gl.ARRAY_BUFFER, r0 * NX * STR * 4, c.V.subarray(r0 * NX * STR, (r1 + 1) * NX * STR));
+    }
   }
   function chunk(n) { return chunks[n] || (chunks[n] = buildChunk(n)); }
   // the static water height and its liveliness at a point (from the built chunk: cheap enough for every particle)
@@ -8848,7 +8963,7 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
   const STONE = [0.80, 0.76, 0.72], WET = [0.42, 0.40, 0.40], COPE = [0.66, 0.63, 0.58], GRASS = [0.50, 0.56, 0.30], DRY = [0.66, 0.60, 0.36], DIRT = [0.62, 0.52, 0.40], CONC = [0.66, 0.64, 0.60], ROAD = [0.26, 0.26, 0.28], WHITE = [1, 1, 1];
   // points [u (m out from the wall), z] and, between each pair, [kind, colour]
   function profile(side, y) {
-    const R = Relief, Lw = R.wallLevel(side, y), T = Math.max(R.bankTop(y), Lw + 1.05);
+    const R = Relief, Lw = R.wallLevel(side, y), T = Math.max(R.bankTop(y, side), Lw + 0.95);
     const P = [[-0.02, Lw - 0.8], [0.16, Lw + 0.02], [0.60, Lw + 0.72], [0.82, Lw + 0.80]];
     if (side > 0) P.push([2.3, T], [3.6, T], [5.7, T], [8.0, T], [8.0, T + 0.85], [8.36, T + 0.85], [8.36, T], [46, T], [53, T], [72, T]);
     else { const Rv = R.bankTop(y) - 3.5; P.push([2.0, T], [3.3, T], [5.6, T], [6.6, T - 0.1], [10.8, Rv + 0.25], [12, Rv - 0.2], [60, Rv - 0.2]); }
@@ -8890,7 +9005,7 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
   const holdZ = (x, y) => Math.max(Relief.level(inCanal(x, y + 0.5), y + 0.5), Relief.level(inCanal(x, y + 1.1), y + 1.1));
   const footZ = (x, y) => Math.min(Relief.level(inCanal(x, y - 0.6), y - 0.6), Relief.level(inCanal(x, y), y)) - 0.8;
   function solidMesh(M, f) {
-    const h = f.height * 0.62 + 0.08;
+    const st = S.MAP.structures.find(o => o.id === f.id), h = f.height * 0.62 + 0.08 + (st && +st.vt || 0);
     if (f.look === 'tyres' || f.look === 'beam') {
       const [p, q] = f.seg, L = Math.hypot(q[0] - p[0], q[1] - p[1]), r = f.look === 'tyres' ? clamp(f.hb * 0.8, 0.28, 0.38) : Math.max(0.2, f.hb * 0.9);
       const n = Math.max(1, Math.round(L / 0.9));
@@ -8931,13 +9046,15 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
     if (f.look === 'boxw') for (const [p0, p1] of [[a, d], [b, c]]) { const u = p => { const q = top(p); q[2] += 0.013; return q; }; const q0 = u(p0), q1 = u(p1); M.quad([q0[0], q0[1], q0[2] - 0.09], [q1[0], q1[1], q1[2] - 0.09], q1, q0, WHITEW, 0); }
   }
 
+  let solidsM = null;
+  function solidsMesh() { const M = mesh(); for (const f of S.solids) solidMesh(M, f); if (solidsM) gl.deleteBuffer(solidsM.b); return M.upload(); }
+
   // ---------- the things on the banks ----------
   const BAND = 36;
   function sceneryMesh() {
     const bands = new Map(), R = Relief, G = GFX;
     const at = y => { const n = Math.floor(y / BAND); let b = bands.get(n); if (!b) bands.set(n, b = { n, M: mesh(), LV: mesh() }); return b; };
     let M, LV; const here = y => { const b = at(y); M = b.M; LV = b.LV; };
-    for (const f of S.solids) { here(f.tip ? f.tip[1] : f.ymin); solidMesh(M, f); }
     const leaf = c => (c < 0.22 ? [0.62, 0.40, 0.12] : c < 0.45 ? [0.46, 0.50, 0.14] : c < 0.86 ? [0.22, 0.40, 0.15] : [0.66, 0.28, 0.10]);
     G.trees.forEach((t, i) => {
       if (t.y > Y_TOP + 20 || t.y < S.WORLD_TOP - 20) return;
@@ -9276,7 +9393,7 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
     gl = glc; ready = false; chunks = []; BM = null; enabled = 0;
     for (const k in bDyn) delete bDyn[k]; for (const k in bStatic) delete bStatic[k]; for (const k in bAsset) delete bAsset[k];
     try {
-      gl.getExtension('OES_element_index_uint');
+      gl.getExtension('OES_element_index_uint'); gl.getExtension('OES_standard_derivatives');
       prog = {
         sky: program(SKY_VS, SKY_FS, ['aP']), water: program(WATER_VS, WATER_FS, ['aP', 'aN', 'aD', 'aV', 'aR']),
         land: program(LAND_VS, LAND_FS, ['aP', 'aN', 'aC', 'aT']), boat: program(BOAT_VS, BOAT_FS, ['aP', 'aN', 'aC', 'aT']),
@@ -9308,10 +9425,35 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
   function rebuild() {
     if (!gl) return;
     Relief.build();
-    chunks = []; scen = null; bridge = null; tex.boards = null;
+    chunks = []; scen = null; bridge = null; tex.boards = null; solidsM = null; scenOld = false;
     BS.z = null; cam3.init = false;
   }
+  // the editor changed the canal: the old picture stays until each piece is made again (the nearest first)
+  let scenOld = false;
+  function soft(what) {
+    if (!gl || !ready) return;
+    if (what !== 'land') Relief.build();
+    for (const c of chunks) if (c) { if (what === 'land') c.landOld = true; else c.old = true; }
+    if (solidsM) gl.deleteBuffer(solidsM.b); solidsM = null; scenOld = true;
+  }
+  // when the hand is still: the trees, posts and the bridge back on their ground
+  function settle() {
+    if (!scenOld || !scen) return; scenOld = false;
+    for (const b of scen) { if (b.m) gl.deleteBuffer(b.m.b); if (b.leaves) gl.deleteBuffer(b.leaves.b); }
+    if (bridge) gl.deleteBuffer(bridge.m.b);
+    scen = null; bridge = null;
+  }
+  function refresh(y, n0, n1) {
+    const t0 = performance.now(), L = [];
+    for (let n = n0; n <= n1; n++) if (chunks[n] && (chunks[n].old || chunks[n].landOld)) L.push(chunks[n]);
+    L.sort((a, b) => Math.abs(a.yTop - CL / 2 - y) - Math.abs(b.yTop - CL / 2 - y));
+    for (const c of L) {
+      if (c.old) chunks[c.n] = buildChunk(c.n, c); else { if (c.land) gl.deleteBuffer(c.land.b); c.land = buildLand(c.yTop); c.landOld = false; }
+      if (performance.now() - t0 > 12) break;
+    }
+  }
   function statics() {
+    if (!solidsM) solidsM = solidsMesh();
     if (!scen) scen = sceneryMesh();
     if (!bridge) bridge = bridgeMesh();
     if (!tex.boards) tex.boards = makeBoards();
@@ -9325,16 +9467,19 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
     if (!ready) return;
     T3 = st.t % 1000;
     statics();
-    const n0 = clamp(chunkOf(cam.cy + 45), 0, chunkN() - 1), n1 = clamp(chunkOf(cam.cy - 100), 0, chunkN() - 1);
+    const ed = st.ed || null, far = ed ? clamp(ed.dist * 1.5 + 25, 45, 190) : 0;
+    const n0 = clamp(chunkOf(cam.cy + (ed ? far : 45)), 0, chunkN() - 1), n1 = clamp(chunkOf(cam.cy - (ed ? far : 100)), 0, chunkN() - 1);
     for (let n = chunkOf(cam.cy + 16); n <= chunkOf(cam.cy - 32); n++) if (n >= 0 && n < chunkN()) chunk(n);
-    for (let n = n0; n <= n1; n++) if (!chunks[n]) { chunk(n); break; }
+    if (ed) { const t0 = performance.now(), m = chunkOf(cam.cy); for (let k = 0; k <= n1 - n0 && performance.now() - t0 < 14; k++) for (const n of [m - k, m + k]) if (n >= n0 && n <= n1 && !chunks[n]) chunk(n); }
+    else for (let n = n0; n <= n1; n++) if (!chunks[n]) { chunk(n); break; }
+    refresh(cam.cy, n0, n1);
     cam3.cx = cam.cx; cam3.cy = cam.cy;
-    setCamera(cam, W, H, st);
-    const haveBoat = boatReady();
+    if (ed) setFree(ed, W, H); else setCamera(cam, W, H, st);
+    const haveBoat = !ed && boatReady();
     enabled = 0; for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
     let boat = null, place = null;
     if (haveBoat) { place = boatPlace(st.boat, st.anim); boat = boatParts(st.boat, st.anim); shadowMatrix([st.boat.x, st.boat.y, place.z + 0.4]); }
-    else shadowMatrix([st.boat.x, st.boat.y, cam3.z]);
+    else shadowMatrix(ed ? [0, 900, 0] : [st.boat.x, st.boat.y, cam3.z]);
     drawShadow(boat, place);
     const bw = gl.drawingBufferWidth, bh = gl.drawingBufferHeight;
     gl.viewport(0, 0, bw, bh); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE);
@@ -9354,13 +9499,14 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
     bind(2, tex.stone); gl.uniform1i(lu.uStone, 2); bind(3, tex.grass); gl.uniform1i(lu.uGrass, 3); bind(4, tex.dirt); gl.uniform1i(lu.uDirt, 4); bind(5, tex.conc); gl.uniform1i(lu.uConc, 5);
     gl.uniform1f(lu.uTime, T3); gl.uniform1f(lu.uAlpha, 1);
     for (let n = n0; n <= n1; n++) if (chunks[n]) drawMesh(chunks[n].land);
-    const seen = scen.filter(b => b.y > cam.cy - 120 && b.y < cam.cy + 70);
+    drawMesh(solidsM);
+    const seen = scen.filter(b => b.y > cam.cy - Math.max(120, far + 20) && b.y < cam.cy + Math.max(70, far + 20));
     for (const b of seen) drawMesh(b.m);
     use(prog.leaf); common(prog.leaf.u); for (const b of seen) drawMesh(b.leaves);
     // the water
     use(prog.water); const wu = prog.water.u; common(wu);
     bind(2, tex.rip); gl.uniform1i(wu.uRip, 2); bind(3, tex.lace); gl.uniform1i(wu.uLace, 3); gl.uniform1f(wu.uTime, T3);
-    gl.uniform4f(wu.uScr, W, H, bw / W, 0);
+    gl.uniform4f(wu.uScr, W, H, bw / W, 0); gl.uniform1f(wu.uEd, ed && ed.map ? 1 : 0); gl.uniform1f(wu.uZ0, ed ? ed.z0 : 0);
     for (let n = n0; n <= n1; n++) {
       const c = chunks[n]; if (!c) continue;
       const d = Math.abs(c.yTop - CL / 2 - cam.cy) - CL / 2, lod = lods[d < 14 ? 0 : d < 30 ? 1 : d < 55 ? 2 : 3];
@@ -9369,7 +9515,7 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
     }
     if (boat) drawBoatParts(boat, place);
     // the bridge (seen through when it is between the eye and the boat)
-    const overB = (bridge.y - cam3.eye[1]) * (bridge.y - st.boat.y) < 0 && Math.abs(bridge.y - st.boat.y) < 14;
+    const overB = ed || (bridge.y - cam3.eye[1]) * (bridge.y - st.boat.y) < 0 && Math.abs(bridge.y - st.boat.y) < 14;
     use(prog.land); common(prog.land.u); bind(2, tex.stone); bind(3, tex.grass); bind(4, tex.dirt); bind(5, tex.conc);
     gl.uniform1f(lu.uAlpha, overB ? 0.32 : 1);
     if (overB) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
@@ -9378,9 +9524,9 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
     // gates, lines, boards, banners, particles
     flat = []; lineV = []; txV = []; np = 0;
     gates(st);
-    if (!haveBoat) { const z = surfZ(st.boat.x, st.boat.y); pole([st.boat.x, st.boat.y, z + 0.1], [st.boat.x + Math.sin(st.boat.th), st.boat.y - Math.cos(st.boat.th), z + 0.2], 0.2, [0.05, 0.05, 0.06], [0.05, 0.05, 0.06], 1); }
-    particles(st);
-    if (st.training) { const b = st.boat, fx = Math.sin(b.th), fy = -Math.cos(b.th), hu = b.headU === undefined ? 0.1 : b.headU, hv = b.headV || 0, x = b.x + fx * hu - fy * hv, y = b.y + fy * hu + fx * hv;
+    if (!haveBoat && !ed) { const z = surfZ(st.boat.x, st.boat.y); pole([st.boat.x, st.boat.y, z + 0.1], [st.boat.x + Math.sin(st.boat.th), st.boat.y - Math.cos(st.boat.th), z + 0.2], 0.2, [0.05, 0.05, 0.06], [0.05, 0.05, 0.06], 1); }
+    if (!ed) particles(st);
+    if (st.training && !ed) { const b = st.boat, fx = Math.sin(b.th), fy = -Math.cos(b.th), hu = b.headU === undefined ? 0.1 : b.headU, hv = b.headV || 0, x = b.x + fx * hu - fy * hv, y = b.y + fy * hu + fx * hv;
       sprite(x, y, waveZ(x, y) + 0.06, 0.16, b.dodge ? [1, 0.84, 0.35] : [0.47, 0.9, 1], 1); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     use(prog.flat); common(prog.flat.u);
@@ -9410,7 +9556,7 @@ void main(){ vec4 c = texture2D(uTex, vT.xy) * vT.z; if (c.a < 0.02) discard; gl
     for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); enabled = 0;
   }
 
-  return { init, rebuild, frame, warm, project, get ready() { return ready; } };
+  return { init, rebuild, soft, settle, sculpted, frame, warm, project, projectP, pick, onPlane, surfZ: (x, y) => surfZ(x, y), landZ, get cam3() { return cam3; }, get ready() { return ready; } };
 })();
 
 /* ===== render/boat.js — the K1 and its paddler (top view, oblique heights), the paddle from the animation (game/anim.js) ===== */
@@ -9920,7 +10066,7 @@ const Render = (() => {
     stats.mode = gl ? (waterOK ? 'webgl' : 'webgl, no water') : '2d';
     return waterOK;
   }
-  const setGrids = (g, keepFoam) => { gridsNow = g; GFX.grids = g; if (waterOK) Water.setGrids(g, keepFoam); if (GFX.S3D) Scene3D.rebuild(); };
+  const setGrids = (g, keepFoam, soft) => { gridsNow = g; GFX.grids = g; if (waterOK) Water.setGrids(g, keepFoam); if (GFX.S3D) { if (soft) Scene3D.soft(); else Scene3D.rebuild(); } };
   // cam: see GFX.view; dprW: the world canvas's pixel ratio; st: { t, boat, anim, race, foam, drops, vort, splashes, noWater, foamSkip }
   function frame(cam, W, H, dprW, st) {
     const t0 = performance.now();
@@ -11346,6 +11492,180 @@ const GAME = {};
   G.devpanel = { setMacro, applyState, changed, remote, code };
 })();
 
+/* ===== game/nostr.js — a tiny client for the public Nostr relays (free, no account): small signed records that anyone can read
+   and only the holder of the key can replace. sync.js keeps the canal in them, so the Mac and the phone see the same one.
+   Nostr.pub(sk) · Nostr.sign(sk, kind, created, tags, content) -> event (BIP-340 Schnorr over secp256k1, sha256 by the browser) ===== */
+const Nostr = (() => {
+  'use strict';
+  const P = 2n ** 256n - 2n ** 32n - 977n, N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+  const G = [0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n, 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n, 1n];
+  const mod = (a, m) => { const r = a % m; return r < 0n ? r + m : r; };
+  function inv(a, m) { let [r0, r1, s0, s1] = [m, mod(a, m), 0n, 1n]; while (r1) { const q = r0 / r1;[r0, r1] = [r1, r0 - q * r1];[s0, s1] = [s1, s0 - q * s1]; } return mod(s0, m); }
+  // Jacobian points
+  function dbl([X, Y, Z]) { if (!Z) return [0n, 1n, 0n]; const A = X * X % P, B = Y * Y % P, C = B * B % P, D = mod(2n * ((X + B) * (X + B) - A - C), P), E = 3n * A % P, x = mod(E * E - 2n * D, P); return [x, mod(E * (D - x) - 8n * C, P), 2n * Y * Z % P]; }
+  function add(p, q) {
+    if (!p[2]) return q; if (!q[2]) return p;
+    const z1 = p[2] * p[2] % P, z2 = q[2] * q[2] % P, u1 = p[0] * z2 % P, u2 = q[0] * z1 % P, s1 = p[1] * z2 % P * q[2] % P, s2 = q[1] * z1 % P * p[2] % P;
+    if (u1 === u2) return s1 === s2 ? dbl(p) : [0n, 1n, 0n];
+    const h = mod(u2 - u1, P), r = mod(s2 - s1, P), h2 = h * h % P, h3 = h2 * h % P, v = u1 * h2 % P, x = mod(r * r - h3 - 2n * v, P);
+    return [x, mod(r * (v - x) - s1 * h3, P), p[2] * q[2] % P * h % P];
+  }
+  function mul(k) { let r = [0n, 1n, 0n], a = G; while (k) { if (k & 1n) r = add(r, a); a = dbl(a); k >>= 1n; } const z = inv(r[2], P), z2 = z * z % P; return [r[0] * z2 % P, r[1] * z2 % P * z % P]; }
+  const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  const bytes = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
+  const h32 = n => n.toString(16).padStart(64, '0'), num = b => BigInt('0x' + hex(b));
+  const sha = async (...bs) => { const n = bs.reduce((s, b) => s + b.length, 0), o = new Uint8Array(n); let i = 0; for (const b of bs) { o.set(b, i); i += b.length; } return new Uint8Array(await crypto.subtle.digest('SHA-256', o)); };
+  const enc = new TextEncoder();
+  const tagged = async (tag, ...bs) => { const t = await sha(enc.encode(tag)); return sha(t, t, ...bs); };
+  const pub = sk => h32(mul(BigInt('0x' + sk))[0]);
+  async function schnorr(sk, msg, aux) {
+    let d = BigInt('0x' + sk); const Q = mul(d); if (Q[1] & 1n) d = N - d;
+    const a = await tagged('BIP0340/aux', aux || crypto.getRandomValues(new Uint8Array(32))), t = bytes(h32(d ^ num(a))), px = bytes(h32(Q[0]));
+    let k = mod(num(await tagged('BIP0340/nonce', t, px, msg)), N); const R = mul(k); if (R[1] & 1n) k = N - k;
+    const rx = bytes(h32(R[0])), e = mod(num(await tagged('BIP0340/challenge', rx, px, msg)), N);
+    return hex(rx) + h32(mod(k + e * d, N));
+  }
+  async function sign(sk, kind, created_at, tags, content) {
+    const pubkey = pub(sk), id = await sha(enc.encode(JSON.stringify([0, pubkey, created_at, kind, tags, content])));
+    return { id: hex(id), pubkey, created_at, kind, tags, content, sig: await schnorr(sk, id) };
+  }
+  return { pub, sign, schnorr, bytes, hex };
+})();
+
+/* ===== game/sync.js — v28: the canal, its heights and the gates, the same on every device that opens the page. Every change is
+   written to this device at once and, a second later, to several free public relays (nostr.js); the other device listens and
+   takes whatever is newer. Records: map · gates · banks · t0..t26 (a tile of sculpted water); a record's value is a string, ''
+   = as the canal came. Whoever has the page could write there too (the key is in it): only canal numbers travel, and older
+   states stay on the device (snapshots). Only for the 3D page. ===== */
+const Sync = (() => {
+  'use strict';
+  const SK = '839c28d6b96dd2556ec3537aea7795586de4c3435833f0ee9ba73d6fb03459a5';
+  const RELAYS = window.__relays || ['wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.snort.social', 'wss://nostr.mom', 'wss://offchain.pub', 'wss://nostr.bitcoiner.social'];
+  const ON = !!GFX.S3D, NET = ON && typeof WebSocket !== 'undefined' && !!(window.__relays || /(^|\.)github\.io$/.test(location.hostname)) && !!(window.crypto && crypto.subtle);
+  const PRE = 'vel3.', KIND = 30078, TAG = 'vel3:', OKKEY = /^(map|gates|banks|t\d{1,2})$/;
+  const rec = {}, handlers = [];                          // key -> { t: seconds, d: not on any relay yet, v }
+  const sec = () => Math.floor(Date.now() / 1000);
+  const ls = { get(k) { try { return localStorage.getItem(PRE + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(PRE + k, v); return true; } catch (e) { return false; } } };
+  if (ON) try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PRE) && OKKEY.test(k.slice(PRE.length))) { const r = JSON.parse(localStorage.getItem(k)); if (r && typeof r.v === 'string') rec[k.slice(PRE.length)] = { t: +r.t || 0, d: r.d ? 1 : 0, v: r.v }; } } } catch (e) {}
+
+  // ---------- text <-> a short packed string ----------
+  const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+  const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const pipe = async (u, T) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
+  async function pack(v) {
+    if (!v) return '';
+    const u = new TextEncoder().encode(v);
+    if (typeof CompressionStream === 'undefined') return 'p' + b64(u);
+    return 'z' + b64(await pipe(u, new CompressionStream('deflate-raw')));
+  }
+  async function unpack(s) {
+    if (!s) return '';
+    const u = un64(s.slice(1)); return new TextDecoder().decode(s[0] === 'z' ? await pipe(u, new DecompressionStream('deflate-raw')) : u);
+  }
+
+  // ---------- this device ----------
+  const wl = new Set(); let wlT = 0;
+  function flush() { clearTimeout(wlT); wlT = 0; let ok = true; for (const k of wl) ok = ls.set(k, JSON.stringify(rec[k])) && ok; wl.clear(); full = !ok; }
+  let full = false;
+  const keep = k => { wl.add(k); if (!wlT) wlT = setTimeout(flush, 200); };
+  addEventListener('pagehide', flush);
+  const get = k => (rec[k] ? rec[k].v : '');
+  function put(k, v) {
+    if (!ON || (rec[k] ? rec[k].v === v : v === '')) return;
+    rec[k] = { t: Math.max(sec(), (rec[k] ? rec[k].t : 0) + 1), d: 1, v }; keep(k); send(); tell();
+  }
+  // what this device had before the 3D page kept its own copy: goes up only if nobody has anything there
+  const seeds = new Set();
+  function seed(k, v) { if (!ON || rec[k] || !v) return; rec[k] = { t: 0, d: 0, v }; seeds.add(k); }
+
+  // ---------- snapshots on this device ----------
+  const HN = 8;
+  const hist = () => { try { return JSON.parse(ls.get('hist')) || []; } catch (e) { return []; } };
+  async function snapshot(label) {
+    if (!ON) return;
+    const K = {}; for (const k in rec) if (rec[k].v) K[k] = await pack(rec[k].v);
+    const H = hist(), s = JSON.stringify(K); if (H[0] && JSON.stringify(H[0].k) === s) return;
+    H.unshift({ t: Date.now(), label, k: K }); H.length = Math.min(H.length, HN);
+    while (H.length && !ls.set('hist', JSON.stringify(H))) H.pop();
+  }
+  async function restore(i) {
+    const h = hist()[i]; if (!h) return false;
+    const V = {}; for (const k in h.k) if (OKKEY.test(k)) V[k] = await unpack(h.k[k]);
+    await snapshot('перед возвратом');
+    const keys = new Set([...Object.keys(rec), ...Object.keys(V)]);
+    for (const k of keys) put(k, V[k] || '');
+    apply([...keys]); return true;
+  }
+
+  // ---------- the relays ----------
+  const socks = []; let sendT = 0, busy = false, lastOk = 0;
+  const signed = {};                                      // key -> the event of its present state
+  async function eventOf(k) {
+    const r = rec[k], e = signed[k]; if (e && e.created_at === r.t) return e;
+    return (signed[k] = await Nostr.sign(SK, KIND, r.t, [['d', TAG + k]], await pack(r.v)));
+  }
+  async function give(s, k) { const r = rec[k], t = r.t; if (!t || (s.has[k] || 0) >= t || (s.sent[k] || 0) >= t) return; s.sent[k] = t; const e = await eventOf(k); if (s.ws && s.ws.readyState === 1) { s.wait[e.id] = [k, e.created_at]; s.ws.send(JSON.stringify(['EVENT', e])); } }
+  function send() {
+    if (!NET) return; clearTimeout(sendT);
+    sendT = setTimeout(async () => { if (busy) return send(); busy = true; try { for (const k in rec) if (rec[k].d) for (const s of socks) if (s.ready) await give(s, k); } finally { busy = false; } }, 900);
+  }
+  async function took(s, ev) {
+    if (!ev || ev.pubkey !== PK || ev.kind !== KIND) return;
+    const d = (ev.tags.find(t => t[0] === 'd') || [])[1] || '', k = d.slice(TAG.length);
+    if (!d.startsWith(TAG) || !OKKEY.test(k) || ev.created_at > sec() + 600) return;
+    s.has[k] = Math.max(s.has[k] || 0, ev.created_at);
+    const r = rec[k]; if (r && r.t >= ev.created_at) { if (r.t === ev.created_at && r.d) { r.d = 0; keep(k); tell(); } return; }
+    let v; try { v = await unpack(ev.content); } catch (e) { return; }
+    const q = rec[k]; if (q && q.t >= ev.created_at) return;
+    if (q && q.v !== v && (q.d || !q.t) && q.v) snapshot('было на этом устройстве');
+    const same = (q ? q.v : '') === v;
+    rec[k] = { t: ev.created_at, d: 0, v }; seeds.delete(k); keep(k); lastOk = Date.now(); if (!same) apply([k]); tell();
+  }
+  const PK = NET ? Nostr.pub(SK) : '';
+  function connect(s) {
+    if (s.ws && s.ws.readyState < 2) return;
+    clearTimeout(s.re); s.ready = false; s.has = {}; s.sent = {}; s.wait = {};
+    let ws; try { ws = s.ws = new WebSocket(s.url); } catch (e) { return; }
+    ws.onopen = () => { s.tries = 0; ws.send(JSON.stringify(['REQ', 'vel3', { kinds: [KIND], authors: [PK] }])); };
+    let line = Promise.resolve();
+    ws.onmessage = m => { line = line.then(async () => {
+      let d; try { d = JSON.parse(m.data); } catch (e) { return; }
+      if (d[0] === 'EVENT') await took(s, d[2]);
+      else if (d[0] === 'EOSE') { s.ready = true; if (seeds.size) setTimeout(sow, 2500); for (const k in rec) await give(s, k); tell(); }   // what this relay missed
+      else if (d[0] === 'OK') { const w = s.wait[d[1]]; if (!w) return; delete s.wait[d[1]]; const [k, t] = w;
+        if (d[2]) { s.has[k] = Math.max(s.has[k] || 0, t); const r = rec[k]; if (r && r.t === t && r.d) { r.d = 0; keep(k); } lastOk = Date.now(); tell(); }
+        else { setTimeout(() => { if (s.sent[k] === t) s.sent[k] = 0; send(); }, 6000); } }   // refused (too fast): again a little later
+    }).catch(() => {}); };
+    ws.onclose = () => { if (s.ws !== ws) return; s.ready = false; s.tries = (s.tries || 0) + 1; s.re = setTimeout(() => connect(s), Math.min(60000, 1500 * 2 ** s.tries)); tell(); };
+    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  }
+  function sow() { if (socks.filter(s => s.ready).length < Math.min(2, RELAYS.length)) return; for (const k of seeds) { const r = rec[k]; if (r && !r.t) { r.t = sec(); r.d = 1; keep(k); } } seeds.clear(); send(); }
+  function start() {
+    if (!NET) return;
+    for (const url of RELAYS) { const s = { url }; socks.push(s); connect(s); }
+    const wake = () => { for (const s of socks) { s.tries = 0; connect(s); } };
+    addEventListener('online', wake); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); else flush(); });
+    // a socket the phone put to sleep can look open: ask again when the page has been away for a while
+    let last = Date.now(); setInterval(() => { const n = Date.now(); if (n - last > 40000) for (const s of socks) { try { s.ws && s.ws.close(); } catch (e) {} connect(s); } last = n; }, 5000);
+  }
+
+  // ---------- telling the game ----------
+  let queue = new Set(), timer = 0;
+  function apply(keys) { for (const k of keys) queue.add(k); if (!timer) timer = setTimeout(run, 60); }
+  function run() {
+    timer = 0; if (!queue.size) return;
+    if (Sync.hold && Sync.hold()) { timer = setTimeout(run, 400); return; }     // a race or a brush stroke is on: later
+    const q = [...queue]; queue = new Set(); for (const h of handlers) h(q);
+  }
+  let onState = null;
+  const state = () => {
+    const wait = Object.values(rec).some(r => r.d), up = socks.filter(s => s.ready).length;
+    return { net: NET, up, wait, full, lastOk, text: full ? 'память браузера забита!' : !NET ? 'сохранено тут' : wait ? (up ? 'отправляю…' : 'сохранено тут, нет связи') : up ? 'сохранено везде' : 'подключаюсь…' };
+  };
+  const tell = () => { if (onState) onState(state()); };
+  return { ON, NET, get, put, seed, snapshot, restore, hist, start, state, flush, b64, un64, onApply(f) { handlers.push(f); }, set onState(f) { onState = f; }, hold: null };
+})();
+
 /* ===== game/editor.js — the gate editor: the whole canal from above (downstream up the screen), drag a gate with a finger,
    add green / red ones, delete, start over. The course is kept on the phone (localStorage) and used in every run; «копировать»
    puts it on the clipboard as text to send on. Gates are numbered by where they hang along the canal. ===== */
@@ -11372,15 +11692,18 @@ const GAME = {};
     S.setGates(list.map(fromMap));
     for (const g of S.GATES) { g.sw = [0, 0]; g.swv = [0, 0]; }
   }
-  function load() {
-    const t = store.get(KEY); if (!t) return false;
+  function load(text) {
+    const t = text !== undefined ? text : Sync.ON ? Sync.get('gates') || store.get(KEY) : store.get(KEY); if (!t) return false;
     try { const l = JSON.parse(t); if (Array.isArray(l) && l.length) { apply(l); return true; } } catch (e) {}
     return false;
   }
-  const save = () => store.set(KEY, JSON.stringify(S.GATES.map(toMap)));
-  const own = load();
+  const text = () => JSON.stringify(S.GATES.map(toMap));
+  const save = () => (Sync.ON ? Sync.put('gates', text()) : store.set(KEY, text()));   // the 3D page keeps its own, synced (sync.js)
+  const own = load(); if (own && Sync.ON) Sync.seed('gates', text());
+  const asCame = () => apply(S.COURSE.map(c => [c[0], c[1], c[2], c[4], c[5], c[6]]));
 
   const E = G.editor = { on: false, own, sel: -1, y: 0, sc: 20, mode: 'gates', csel: null, spot: false };
+  E.gates = { text, save, renumber: () => renumber(), load(t) { if (t) E.own = load(t); else { asCame(); E.own = false; } G.race = S.newRace(); } };
   const bar = $('ed'), info = $('edInfo'), ring = $('edRing');
   let drag = null;                                   // {id, kind: 'pan' | 'gate', i, x0, y0, cy0, gx0, gy0, moved}
   function show() {
@@ -11535,9 +11858,11 @@ const GAME = {};
   const clone = o => JSON.parse(JSON.stringify(o));
   const ORIG = clone(S.MAP);                             // the canal as it came, before any edit on this phone
   E.map = clone(S.MAP);
-  { const t = store.get(KEY), t0 = t ? null : store.get(OLDKEY);
+  { const t = Sync.ON ? Sync.get('map') || store.get(KEY) : store.get(KEY), t0 = t ? null : store.get(OLDKEY);
     if (t) try { E.map = JSON.parse(t); E.canalOwn = true; } catch (e) { E.map = clone(ORIG); }
-    else if (t0) try { E.map = widen(JSON.parse(t0)); E.canalOwn = true; store.set(KEY, JSON.stringify(E.map)); } catch (e) { E.map = clone(ORIG); } }
+    else if (t0) try { E.map = widen(JSON.parse(t0)); E.canalOwn = true; if (!Sync.ON) store.set(KEY, JSON.stringify(E.map)); } catch (e) { E.map = clone(ORIG); }
+    if (E.canalOwn && Sync.ON) Sync.seed('map', JSON.stringify(E.map)); }
+  const saveMap = () => (Sync.ON ? Sync.put('map', JSON.stringify(E.map)) : store.set(KEY, JSON.stringify(E.map)));
   S.rebuildCanal(E.map);                                 // the built canal points at these map items from now on (before the water is made)
 
   // ---------- map <-> world ----------
@@ -11604,14 +11929,15 @@ const GAME = {};
   }
   function rebuild(sA, sB, full) {
     S.rebuildCanal(E.map);
-    store.set(KEY, JSON.stringify(E.map)); E.canalOwn = true;
+    saveMap(); E.canalOwn = true;
+    if (E.on3) Scene3D.soft();
     clearTimeout(busy);
     busy = setTimeout(() => {                            // the water: after the finger lets go, in a window of the canal
       const t0 = performance.now();
       if (G.grids) {
         if (full) G.grids = S.buildGrids(0.3);
         else S.buildGrids(0.3, { grids: G.grids, y0: -sB, y1: -sA });
-        Render.setGrids(G.grids, true);
+        Render.setGrids(G.grids, true, true);
       }
       E.lastMs = Math.round(performance.now() - t0);
       show();
@@ -11663,6 +11989,7 @@ const GAME = {};
   const NAME = { st: 'стена', eddy: 'сувадь', hole: 'бочка', wave: 'вал' };
   function show() {
     const sel = E.csel;
+    if (E.on3) { G.ed3.show(); return; }
     panel.innerHTML = '';
     if (!sel) {
       info.textContent = G.tr('тапни стену, сувадь, бочку или вал. Тяни воду — едешь по каналу') + (E.lastMs !== undefined ? G.tr(' · вода пересчитана за {0} мс', E.lastMs) : '');
@@ -11770,7 +12097,12 @@ const GAME = {};
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) drag.moved = true;
     if (!drag.moved) return;
     if (drag.kind === 'pan') { E.y = drag.cy0 - (e.clientY - drag.y0) / E.sc; return; }
-    const [wx, wy] = G.s2w(e.clientX, e.clientY), it = drag.sel.item, k = drag.sel.kind, snap = drag.snap;
+    const [wx, wy] = G.s2w(e.clientX, e.clientY);
+    dragTo(drag, wx, wy);
+  });
+  // the picked item (or its handle) follows the point (wx, wy); used by the 3D editor too
+  function dragTo(drag, wx, wy) {
+    const it = drag.sel.item, k = drag.sel.kind, snap = drag.snap;
     if (drag.kind === 'handle') {
       const [s, x] = fromW(wx, wy), i = drag.h.i;
       if (k === 'hole') {
@@ -11793,7 +12125,7 @@ const GAME = {};
       else if (k === 'eddy' && it.round) { it.s = r2(snap.s + ds); it.x = r2(snap.x + dx); }
     }
     S.rebuildCanal(E.map);                                 // the outline and walls follow the finger; the water when it lets go
-  });
+  }
   const up = e => {
     if (!drag || drag.id !== e.pointerId) return;
     const was = drag; drag = null;
@@ -11836,6 +12168,8 @@ const GAME = {};
   $('ecHole').onclick = addHole;
   $('ecWave').onclick = addWave;
   $('ecDel').onclick = del;
+  E.canal = { pick, handles, worldPts, extent, rows, built, stSide, rebuild, soon, dragTo, addWall, addHole, addWave, addPoint, rmPoint, del, NAME, ORIG, clone, saveMap,
+    load(t) { try { E.map = t ? JSON.parse(t) : clone(ORIG); } catch (e) { return false; } E.csel = null; E.canalOwn = !!t; S.rebuildCanal(E.map); return true; } };
   $('ecReset').onclick = () => {
     E.map = clone(ORIG); E.csel = null; store.del(KEY); E.canalOwn = false;
     info.textContent = G.tr('возвращаю канал как было, пересчитываю воду…');
@@ -11855,6 +12189,490 @@ const GAME = {};
     const ok = () => { info.textContent = G.tr('скопировано — кинь в чат'); };
     try { navigator.clipboard.writeText(t).then(ok, () => { window.prompt(G.tr('скопируй:'), t); }); } catch (e) { window.prompt(G.tr('скопируй:'), t); }
   };
+})();
+
+/* ===== game/ed3.js — v28: the canal editor in 3D, made for a computer (works by touch too). Three tools: pick (holes, waves,
+   eddies, walls, gates: drag them, their round handles, their height arrows), brush (raise, lower, smooth, level and restore the
+   water or the banks), and the camera round it all. A side panel with the exact numbers, a strip map of the canal, a height
+   profile under the cursor, undo. Everything is saved at once and sent to the other devices (sync.js).
+   Heights are the picture only: how a hole pulls and holds stays on its own «физика» sliders. ===== */
+(() => {
+  'use strict';
+  const G = GAME, S = SIM, E = G.editor, C = E.canal, $ = G.$, R = Relief, clamp = S.clamp;
+  if (!GFX.S3D) return;
+  const root = $('e3'), side = $('e3Side'), panel = $('e3Panel'), mini = $('e3Map'), prof = $('e3Prof'), stEl = $('e3St'), hint = $('e3Hint');
+  const cm = v => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0) + ' см';
+
+  // ---------- the sculpted heights: from this device, to it ----------
+  const TN = 27, toB = a => Sync.b64(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+  const fromB = (s, n) => { try { const u = Sync.un64(s); return u.length === n * 2 ? new Int16Array(u.buffer.slice(0)) : null; } catch (e) { return null; } };
+  const some = a => { for (let i = 0; i < a.length; i++) if (a[i]) return true; return false; };
+  const loadTile = n => { const v = Sync.get('t' + n), a = v ? fromB(v, R.SX * R.SR) : null; if (a) R.sculpt.tiles[n] = a; else delete R.sculpt.tiles[n]; };
+  const saveTile = n => { const t = R.sculpt.tiles[n]; if (t && !some(t)) delete R.sculpt.tiles[n]; Sync.put('t' + n, R.sculpt.tiles[n] ? toB(t) : ''); };
+  function loadBanks() { let o = {}; try { o = JSON.parse(Sync.get('banks') || '{}') || {}; } catch (e) {} for (const s of [-1, 1]) R.sculpt.bank[s] = typeof o[s] === 'string' ? fromB(o[s], R.KN) : null; }
+  function saveBanks() { const o = {}; for (const s of [-1, 1]) if (R.sculpt.bank[s] && some(R.sculpt.bank[s])) o[s] = toB(R.sculpt.bank[s]); Sync.put('banks', Object.keys(o).length ? JSON.stringify(o) : ''); }
+  for (let n = 0; n < TN; n++) loadTile(n); loadBanks();
+
+  const v = { x: 0, y: -14, z: 0, yaw: 0, pitch: 0.85, dist: 24, ax: 0, ay: 0, map: false, z0: 0 };
+  const T = G.ed3 = { on: false, view: v, tool: 'pick', sel: null };
+  const br = { mode: 'up', r: 1.2, s: 5, hard: false };
+  try { Object.assign(br, JSON.parse(localStorage.getItem('vel3ui') || '{}')); } catch (e) {}
+  const keepUi = () => { try { localStorage.setItem('vel3ui', JSON.stringify(br)); } catch (e) {} };
+  let wide = true, PW = 300, MW = 74, PH = 128;
+
+  // ---------- water recomputed only when the shape of the canal (not the drawn heights) changed ----------
+  const VIS = ['vh', 'vp', 'vc', 'vA', 'vl', 'vt'];
+  const physOf = m => JSON.stringify(m, (k, x) => (VIS.includes(k) || k[0] === '_' ? undefined : x));
+  function reflow() { if (!G.grids) return; G.grids = S.buildGrids(0.3); Render.setGrids(G.grids, true, true); }
+
+  // ---------- undo: whole states, sharing what did not change ----------
+  const past = [], next = [];
+  const now = () => ({ map: JSON.stringify(E.map), own: E.canalOwn, gates: E.gates.text(), gown: E.own, tiles: R.sculpt.tiles.slice(), bank: Object.assign({}, R.sculpt.bank) });
+  let clean = new Set();                                 // tiles / banks already copied since the last snapshot
+  function snap() { past.push(now()); if (past.length > 80) past.shift(); next.length = 0; clean = new Set(); buttons(); }
+  function go(from, to) {
+    if (!from.length) return; const cur = now(), s = from.pop(); to.push(cur); clean = new Set();
+    const phys = physOf(E.map);
+    if (s.map !== cur.map) { C.load(s.map); E.canalOwn = s.own; if (s.own) C.saveMap(); else Sync.put('map', ''); }
+    if (s.gates !== cur.gates) { E.gates.load(s.gates); E.own = s.gown; Sync.put('gates', s.gown ? s.gates : ''); }
+    for (let n = 0; n < TN; n++) if (s.tiles[n] !== cur.tiles[n]) { if (s.tiles[n]) R.sculpt.tiles[n] = s.tiles[n]; else delete R.sculpt.tiles[n]; saveTile(n); }
+    Object.assign(R.sculpt.bank, s.bank); saveBanks();
+    T.sel = null; E.csel = null;
+    if (physOf(E.map) !== phys) reflow();
+    fresh(); show(); buttons();
+  }
+  const undo = () => { if (!drag) go(past, next); }, redo = () => { if (!drag) go(next, past); };
+  const buttons = () => { $('e3Undo').disabled = !past.length; $('e3Redo').disabled = !next.length; };
+  // the picture again after a change; the trees and posts a moment after the last one
+  let setT = 0, miniOld = true;
+  function fresh(what) { Scene3D.soft(what); later(); }
+  function later() { miniOld = true; clearTimeout(setT); setT = setTimeout(() => { if (drag) return later(); Scene3D.settle(); }, 500); }
+
+  // ---------- from another device ----------
+  Sync.hold = () => G.running || !!drag;
+  Sync.onApply(keys => {
+    const phys = physOf(E.map); let shape = false;
+    for (const k of keys) {
+      if (k === 'map') { shape = true; C.load(Sync.get('map')); }
+      else if (k === 'gates') { shape = true; E.gates.load(Sync.get('gates')); }
+      else if (k === 'banks') loadBanks();
+      else loadTile(+k.slice(1));
+    }
+    past.length = next.length = 0; clean = new Set(); buttons();
+    if (!G.grids) return;
+    if (physOf(E.map) !== phys) reflow();
+    fresh(); if (shape) { T.sel = null; if (T.on) show(); }
+    if (!T.on) { G.resetRun && G.resetRun(); note('канал обновился с другого устройства'); }
+  });
+  const note = t => { const n = $('note'); n.textContent = t; n.classList.add('on'); clearTimeout(note.t); note.t = setTimeout(() => n.classList.remove('on'), 2200); };
+  const status = s => { stEl.textContent = s.text; stEl.className = s.full ? 'bad' : s.wait || (s.net && !s.up) ? 'wait' : 'ok'; };
+  Sync.onState = status;
+
+  // ---------- in and out ----------
+  function enter() {
+    T.on = true; E.on3 = true; E.on = false; T.sel = null; E.csel = null;
+    document.body.classList.add('ed3'); $('start').classList.remove('on'); root.classList.add('on');
+    layout(); setTool(T.tool); buttons(); status(Sync.state()); v.z = Scene3D.surfZ(clamp(v.x || 0, S.bankLo(v.y) + 1, S.bankHi(v.y) - 1), v.y);
+    if (!v.x) v.x = (S.bankLo(v.y) + S.bankHi(v.y)) / 2;
+    Sync.snapshot('начало правки');
+  }
+  function leave() {
+    T.on = false; E.on3 = false; drag = null; keys.clear();
+    document.body.classList.remove('ed3'); root.classList.remove('on'); $('start').classList.add('on');
+    Scene3D.settle(); Sync.flush(); G.worldScale = 1; G.fit(); G.resetRun && G.resetRun();
+  }
+  function layout() {
+    wide = innerWidth >= 820; root.classList.toggle('wide', wide);
+    const ph = wide ? 0 : side.offsetHeight;
+    v.ax = wide ? MW + (innerWidth - PW - MW) / 2 : innerWidth / 2; v.ay = wide ? 52 + (innerHeight - PH - 52) / 2 : (innerHeight - ph) / 2 + 20;
+    const d = Math.min(2, devicePixelRatio || 1);
+    for (const c of [mini, prof]) { c.width = Math.round(c.clientWidth * d); c.height = Math.round(c.clientHeight * d); }
+    miniOld = true;
+  }
+  addEventListener('resize', () => { if (T.on) layout(); });
+
+  // ---------- the camera, once a frame: keys, the drag under way, the target on the water ----------
+  const keys = new Set(); let slow = 0, slowN = 0;
+  T.cam = dt => {
+    dt = Math.min(0.1, dt || 0.016);
+    slow += dt; if (++slowN >= 30) { const a = slow / slowN; slow = slowN = 0; if (a > 0.034 && G.worldScale > 0.55 && !drag) { G.worldScale = Math.max(0.55, G.worldScale - 0.15); G.fit(); } }
+    const sp = v.dist * 0.9 * dt, ca = Math.cos(v.yaw), sa = Math.sin(v.yaw);
+    const mv = (f, r) => { v.x += (sa * f + ca * r) * sp; v.y += (-ca * f + sa * r) * sp; };
+    if (keys.has('KeyW') || keys.has('ArrowUp')) mv(1, 0); if (keys.has('KeyS') || keys.has('ArrowDown')) mv(-1, 0);
+    if (keys.has('KeyD') || keys.has('ArrowRight')) mv(0, 1); if (keys.has('KeyA') || keys.has('ArrowLeft')) mv(0, -1);
+    if (keys.has('KeyQ')) v.yaw -= dt * 1.4; if (keys.has('KeyE')) v.yaw += dt * 1.4;
+    if (drag) dragFrame(dt);
+    if (fly) { const k = 1 - Math.exp(-dt * 9); let far = 0; for (const q in fly) { const d = fly[q] - v[q]; v[q] += d * k; far = Math.max(far, Math.abs(d)); } if (far < 0.01) fly = null; }
+    v.y = clamp(v.y, S.FINISH_Y - 16, S.START_Y + 18); v.x = clamp(v.x, S.bankLo(v.y) - 12, S.bankHi(v.y) + 12);
+    v.pitch = clamp(v.pitch, 0.12, 1.5); v.dist = clamp(v.dist, 2.5, 150);
+    const z = Scene3D.surfZ(clamp(v.x, S.bankLo(v.y) + 0.3, S.bankHi(v.y) - 0.3), v.y);
+    if (!drag || drag.kind !== 'pan') v.z += (z - v.z) * (1 - Math.exp(-dt * 6));
+    v.z0 += (z - v.z0) * (1 - Math.exp(-dt * 6));
+    // never under the ground
+    const ex = v.x - Math.sin(v.yaw) * Math.cos(v.pitch) * v.dist, ey = v.y + Math.cos(v.yaw) * Math.cos(v.pitch) * v.dist, ez = v.z + Math.sin(v.pitch) * v.dist;
+    if (ey < 40 && ey > S.WORLD_TOP - 5) { const g = (ex < S.bankLo(ey) || ex > S.bankHi(ey) ? Scene3D.landZ(ex, ey) : Scene3D.surfZ(ex, ey)) + 0.5; if (ez < g) v.pitch = Math.min(1.5, Math.asin(clamp((g - v.z) / v.dist, 0, 0.99)) + 0.01); }
+    E.y = v.y;
+    const W = G.W, H = G.H, sc = H / v.dist;
+    Object.assign(G.cam, { sc, zoom: 1, ang: 0, angV: 0, ca: 1, sa: 0, ax: W / 2, ay: H / 2, cx: v.x, cy: v.y, dpr: G.DPR, bx0: v.x - 60, bx1: v.x + 60, by0: v.y - 60, by1: v.y + 60 });
+  };
+  let fly = null;
+  const look = o => { fly = Object.assign({}, o); if (o.yaw !== undefined) { const d = ((o.yaw - v.yaw) % 6.28319 + 9.42478) % 6.28319 - 3.14159; fly.yaw = v.yaw + d; } };
+
+  // ---------- the brush ----------
+  let cur = null, mx = -1, my = -1;                       // the point under the cursor [x, y, z, side], the cursor
+  const xOf = (i, y, lo, hi) => lo + (hi - lo) * i / (R.SX - 1), O = {};
+  const sm = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const fall = d => (br.hard ? (d < 0.85 ? 1 : sm((1 - d) / 0.15)) : sm(1 - d));
+  function tileW(n) { let t = R.sculpt.tiles[n]; if (!t) { t = R.sculpt.tiles[n] = new Int16Array(R.SX * R.SR); clean.add(n); } else if (!clean.has(n)) { t = R.sculpt.tiles[n] = t.slice(); clean.add(n); } return t; }
+  function bankW(s) { const b = R.sculpt.bank[s]; if (!b) { clean.add('b' + s); return (R.sculpt.bank[s] = new Int16Array(R.KN)); } if (!clean.has('b' + s)) { clean.add('b' + s); return (R.sculpt.bank[s] = b.slice()); } return b; }
+  const at = (x, y) => { R.surface(clamp(x, S.bankLo(y) + 0.02, S.bankHi(y) - 0.02), y, O); return O.z; };
+  function stamp(d, x, y, amt) {                          // amt: the share of one click
+    const mode = d.mode, S1 = br.s / 100 * amt, k = clamp((0.12 + br.s / 45) * amt, 0, 1), r = br.r;
+    if (d.side) {
+      const b = bankW(d.side), i0 = Math.max(0, Math.ceil((R.SY0 - y - r) / R.KS)), i1 = Math.min(R.KN - 1, Math.floor((R.SY0 - y + r) / R.KS)), src = b.slice();
+      if (i1 < i0) return;
+      for (let i = i0; i <= i1; i++) {
+        const yy = R.SY0 - i * R.KS, w = fall(Math.abs(yy - y) / Math.max(r, 0.5)); let h = src[i] / 1000;
+        if (mode === 'up') h += S1 * w; else if (mode === 'down') h -= S1 * w; else if (mode === 'zero') h *= 1 - k * w;
+        else if (mode === 'flat') h += (d.z0 - (R.bankTop(yy) + h)) * k * w;
+        else { let s = 0, c = 0; for (let q = -4; q <= 4; q++) { const j = clamp(i + q, 0, R.KN - 1); s += R.bankTop(R.SY0 - j * R.KS) + src[j] / 1000; c++; } h += (s / c - (R.bankTop(yy) + h)) * k * w; }
+        b[i] = Math.round(clamp(h, -3, 6) * 1000);
+      }
+      Scene3D.soft('land'); return;
+    }
+    const j0 = Math.max(0, Math.ceil((R.SY0 - y - r) / R.SS)), j1 = Math.min(TN * R.SR - 1, Math.floor((R.SY0 - y + r) / R.SS)), out = [];
+    const step = Math.max(R.SS, r / 4);
+    for (let j = j0; j <= j1; j++) {
+      const yy = R.SY0 - j * R.SS, lo = S.bankLo(yy), hi = S.bankHi(yy), half = Math.sqrt(Math.max(0, r * r - (yy - y) ** 2)), dx = (hi - lo) / (R.SX - 1);
+      const i0 = Math.max(0, Math.ceil((x - half - lo) / dx)), i1 = Math.min(R.SX - 1, Math.floor((x + half - lo) / dx)), n = Math.floor(j / R.SR);
+      for (let i = i0; i <= i1; i++) {
+        const xx = xOf(i, yy, lo, hi), w = fall(Math.hypot(xx - x, yy - y) / r); if (w <= 0) continue;
+        const t = R.sculpt.tiles[n], h = t ? t[(j - n * R.SR) * R.SX + i] / 1000 : 0; let q = h;
+        if (mode === 'up') q += S1 * w; else if (mode === 'down') q -= S1 * w; else if (mode === 'zero') { q *= 1 - k * w; if (Math.abs(q) < 0.002) q = 0; }
+        else if (mode === 'flat') q += (d.z0 - at(xx, yy)) * k * w;
+        else q += ((at(xx - step, yy) + at(xx + step, yy) + at(xx, yy - step) + at(xx, yy + step) + at(xx, yy)) / 5 - at(xx, yy)) * k * w;
+        out.push(n, (j - n * R.SR) * R.SX + i, Math.round(clamp(q, -5, 5) * 1000));
+      }
+    }
+    for (let q = 0; q < out.length; q += 3) { tileW(out[q])[out[q + 1]] = out[q + 2]; d.tiles.add(out[q]); }
+    if (out.length) Scene3D.sculpted(j0, j1);
+  }
+  const wet = m => (br.mode === 'up' && m ? 'down' : br.mode === 'down' && m ? 'up' : br.mode);
+
+  // ---------- what can be picked: the height arrows and the gates on top of the canal editor's own ----------
+  const dropOf = it => R.drops.find(d => d.src === it || d.id === it.id), waveOf = it => R.waves.find(d => d.src === it), poolOf = it => R.pools.find(p => p.id === it.id || (p.id === '+' + it.id));
+  const midOf = pts => { const x = (pts[0][0] + pts[pts.length - 1][0]) / 2; return [x, S.lineAt(pts, x, 1)]; };
+  // [name, what it does, where it stands [x, y, z], get, set, min, max, pull down = more]
+  function lifts(sel) {
+    if (!sel || sel.kind === 'gate') return [];
+    const it = sel.item, L = [], add = (name, tip, w, get, key, min, max, inv) => L.push({ name, tip, w, get, min, max, inv, set: x => { it[key] = Math.round(clamp(x, min, max) * 1000) / 1000; }, clear: () => { delete it[key]; }, own: it[key] !== undefined });
+    if (sel.kind === 'hole') { const d = dropOf(it); if (!d) return L; const [x, y] = midOf(d.pts), w = Math.min(1.3, (d.x1 - d.x0) / 4);
+      add('перепад', 'насколько вода выше бочки стоит над водой ниже', [x - w, y + 0.5, at(x - w, y + 0.5)], () => dropOf(it).h, 'vh', 0, 2.5);
+      add('яма', 'глубина ямы сразу за сливом', [x, y - 0.5, at(x, y - 0.5)], () => dropOf(it).D, 'vp', 0, 2, true);
+      add('гребень пены', 'высота пенного вала за ямой', [x + w, y - 1.4, at(x + w, y - 1.4)], () => dropOf(it).C, 'vc', 0, 2); }
+    if (sel.kind === 'wave') { const d = waveOf(it); if (!d) return L; const [x, y] = midOf(d.pts); add('высота вала', 'гребень над водой', [x, y, at(x, y)], () => waveOf(it).A, 'vA', 0, 2); }
+    if (sel.kind === 'eddy' || sel.kind === 'st') { const p = poolOf(it); if (p && (sel.kind === 'eddy' || p.id[0] === '+')) { const y = p.yo - Math.min(2.5, p.Le * 0.35), x = p.side < 0 ? S.bankLo(y) + p.P * 0.55 : S.bankHi(y) - p.P * 0.55;
+      add(sel.kind === 'st' ? 'вода за стеной' : 'уровень суводи', 'плюс — выше, минус — ниже, чем сейчас по карте', [x, y, at(x, y)], () => +it.vl || 0, 'vl', -2, 2); } }
+    if (sel.kind === 'st') { const P = C.worldPts(it), a = P[0], b = P[P.length - 1], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, xx = clamp(x, S.bankLo(y) + 0.1, S.bankHi(y) - 0.1);
+      add('высота стены', 'плюс — выше, минус — ниже, чем сейчас', [x, y, R.level(xx, y + 1) + 0.4 + (+it.vt || 0)], () => +it.vt || 0, 'vt', -0.8, 2.5); }
+    return L;
+  }
+  const P3 = (x, y, z) => { const p = Scene3D.projectP(x, y, z); return Math.abs(p[0]) > 5000 || Math.abs(p[1]) > 5000 ? null : p; };
+  const onW = (x, y) => Scene3D.surfZ(clamp(x, S.bankLo(y), S.bankHi(y)), y);
+  const LIFT = 46;                                       // px: the arrow's length
+  function hit(sx, sy) {                                  // what of the picked thing (or which gate) is under the cursor
+    for (const l of lifts(T.sel)) { const p = P3(...l.w); if (p && Math.abs(p[0] - sx) < 15 && sy < p[1] + 8 && sy > p[1] - LIFT - 18) return { lift: l.name }; }
+    if (T.sel && T.sel.kind !== 'gate') for (const h of C.handles(T.sel)) { const p = P3(h.w[0], h.w[1], onW(h.w[0], h.w[1]) + 0.05); if (p && Math.hypot(p[0] - sx, p[1] - sy) < 15) return { handle: h }; }
+    let best = null, bd = 16;
+    for (const g of S.GATES) {
+      if (Math.abs(g.y - v.y) > 60) continue; const z = onW(g.x, g.y);
+      for (const s of [-1, 1]) { const a = P3(g.x + s * g.half, g.y, z + 0.4), b = P3(g.x + s * g.half, g.y, z + 2.8); if (!a || !b) continue;
+        const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((sx - a[0]) * dx + (sy - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(sx - a[0] - t * dx, sy - a[1] - t * dy); if (d < bd) { bd = d; best = g; } }
+      const n = P3(g.x, g.y, z + 3.3); if (n && Math.hypot(n[0] - sx, n[1] - sy) < 18) { best = g; bd = 0; }
+    }
+    return best ? { gate: best } : null;
+  }
+
+  // ---------- the mouse and the fingers ----------
+  let drag = null; const fingers = new Map();
+  const cv = $('ovl'), inUi = e => e.target && e.target.closest && e.target.closest('.e3ui');
+  function select(sel) { T.sel = sel; E.csel = sel && sel.kind !== 'gate' ? sel : null; show(); }
+  addEventListener('pointerdown', e => {
+    if (!T.on || inUi(e)) return;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    fly = null; mx = e.clientX; my = e.clientY;
+    if (e.pointerType === 'touch') { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 2) { finish(); drag = { kind: 'two', id: -1, last: two() }; return; } if (fingers.size > 2) return; }
+    if (drag) return;
+    const base = { id: e.pointerId, x0: mx, y0: my, lx: mx, ly: my, moved: false };
+    if (e.button === 2 || e.altKey || (e.ctrlKey && e.button === 0)) { drag = Object.assign(base, { kind: 'turn' }); return; }
+    const p = Scene3D.pick(mx, my);
+    if (e.button === 1 || keys.has('Space') || !p) { drag = Object.assign(base, { kind: 'pan', p: p || [v.x, v.y, v.z] }); return; }
+    if (T.tool === 'brush') {
+      snap(); drag = Object.assign(base, { kind: 'brush', mode: wet(e.shiftKey), side: p[3], tiles: new Set(), t: 0, px: p[0], py: p[1], z0: p[3] ? R.bankTop(p[1], p[3]) : at(p[0], p[1]) });
+      stamp(drag, p[0], p[1], 1); return;
+    }
+    const h = hit(mx, my);
+    if (h && h.lift) { const l = lifts(T.sel).find(q => q.name === h.lift); drag = Object.assign(base, { kind: 'lift', name: h.lift, v0: l.get(), w: l.w, phys: false }); return; }
+    if (h && h.handle) { drag = Object.assign(base, { kind: 'handle', h: h.handle, sel: T.sel, snap: C.clone(T.sel.item), z: p[2] }); return; }
+    if (h && h.gate) { select({ kind: 'gate', item: h.gate }); drag = Object.assign(base, { kind: 'gate', g: h.gate, z: onW(h.gate.x, h.gate.y), gx: h.gate.x, gy: h.gate.y }); return; }
+    const s = p[3] ? null : C.pick(p[0], p[1]);
+    if (s) { select(s); drag = Object.assign(base, { kind: 'body', sel: s, snap: C.clone(s.item), z: p[2], wx0: p[0], wy0: p[1] }); return; }
+    drag = Object.assign(base, { kind: 'pan', p });
+  });
+  const two = () => { const [a, b] = [...fingers.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+  addEventListener('pointermove', e => {
+    if (!T.on) return;
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (drag && drag.id !== e.pointerId && drag.kind !== 'two') return;
+    mx = inUi(e) && !drag ? -1 : e.clientX; my = e.clientY;
+    if (drag && Math.hypot(mx - drag.x0, my - drag.y0) > 4 && !drag.moved && drag.kind !== 'two') { drag.moved = true; if (['lift', 'handle', 'body', 'gate'].includes(drag.kind)) snap(); }
+  });
+  // the drag goes on once a frame (a trackpad sends several moves a frame)
+  function dragFrame(dt) {
+    const d = drag, dx = mx - d.lx, dy = my - d.ly;
+    if (d.kind === 'two') {
+      if (fingers.size < 2) return; const t = two(), l = d.last; d.last = t;
+      const a = Scene3D.onPlane(l.x, l.y, v.z), b = Scene3D.onPlane(t.x, t.y, v.z); if (a && b) { v.x += clamp(a[0] - b[0], -5, 5); v.y += clamp(a[1] - b[1], -5, 5); }
+      v.dist *= clamp(l.d / t.d, 0.7, 1.4); let r = t.a - l.a; if (r > 3.1416) r -= 6.2832; if (r < -3.1416) r += 6.2832; v.yaw -= r; return;
+    }
+    d.lx = mx; d.ly = my;
+    if (d.kind === 'turn') { v.yaw += dx * 0.006; v.pitch += dy * 0.006; return; }
+    if (d.kind === 'pan') { if (!d.moved) return; const q = Scene3D.onPlane(mx, my, d.p[2]); if (q) { const ox = d.p[0] - q[0], oy = d.p[1] - q[1], l = Math.hypot(ox, oy), k = l > 8 ? 8 / l : 1; v.x += ox * k; v.y += oy * k; } return; }
+    if (d.kind === 'brush') {
+      const p = Scene3D.pick(mx, my); d.t += dt; if (!p || (p[3] || 0) !== d.side) return;
+      const L = Math.hypot(p[0] - d.px, p[1] - d.py), gap = Math.max(0.08, br.r * 0.25);
+      if (L >= gap) { const n = Math.min(12, Math.floor(L / gap)); for (let i = 1; i <= n; i++) stamp(d, d.px + (p[0] - d.px) * i / n, d.py + (p[1] - d.py) * i / n, 0.3); d.px = p[0]; d.py = p[1]; d.t = 0.2; }
+      else if (d.t > 0.45) stamp(d, p[0], p[1], dt * 4);   // held still: it keeps growing
+      return;
+    }
+    if (!d.moved || (!dx && !dy)) return;
+    if (d.kind === 'lift') {
+      const l = lifts(T.sel).find(q => q.name === d.name), c = Scene3D.cam3; if (!l) return;
+      const far = Math.hypot(d.w[0] - c.eye[0], d.w[1] - c.eye[1], d.w[2] - c.eye[2]), k = far / c.f / Math.max(0.35, Math.cos(v.pitch));
+      l.set(d.v0 + (d.y0 - my) * 0.5 * k * (l.inv ? -1 : 1)); Scene3D.soft(); miniOld = true; numbers(); return;
+    }
+    const w = Scene3D.onPlane(mx, my, d.z); if (!w) return;
+    if (d.kind === 'gate') { const g = d.g, s = Scene3D.onPlane(d.x0, d.y0, d.z) || w; if (!d.off) d.off = [g.x - s[0], g.y - s[1]];
+      const y = clamp(w[1] + d.off[1], S.FINISH_Y + 1.5, S.START_Y - 1.5); g.y = y; g.x = clamp(w[0] + d.off[0], S.bankLo(y) + g.half + 0.25, S.bankHi(y) - g.half - 0.25); numbers(); return; }
+    C.dragTo(d, w[0], w[1]); Scene3D.soft(); miniOld = true;
+  }
+  function finish() {
+    const d = drag; drag = null; if (!d) return;
+    if (d.kind === 'pan' && !d.moved && T.tool === 'pick') { select(null); return; }
+    if (d.kind === 'brush') { for (const n of d.tiles) saveTile(n); if (d.side) saveBanks(); if (d.tiles.size || d.side) { fresh('land'); } else { past.pop(); buttons(); } show(); return; }
+    if (!d.moved) return;
+    if (d.kind === 'lift') { E.canalOwn = true; C.saveMap(); fresh(); show(); }
+    if (d.kind === 'gate') { S.GATES.sort((a, b) => b.y - a.y); G.race = S.newRace(); E.own = true; E.gates.save(); fresh('land'); show(); }
+    if (d.kind === 'handle' || d.kind === 'body') { const a = C.extent(d.sel), b = C.extent({ kind: d.sel.kind, item: d.snap }); C.rebuild(Math.min(a[0], b[0]), Math.max(a[1], b[1])); later(); show(); }
+  }
+  const up = e => { fingers.delete(e.pointerId); if (drag && (drag.id === e.pointerId || (drag.kind === 'two' && fingers.size < 2))) finish(); };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  addEventListener('contextmenu', e => { if (T.on) e.preventDefault(); });
+  // the trackpad: two fingers slide = along the canal, a pinch = closer; a wheel too
+  addEventListener('wheel', e => {
+    if (!T.on || inUi(e)) return; e.preventDefault(); fly = null;
+    const u = e.deltaMode === 1 ? 16 : 1, dx = e.deltaX * u, dy = e.deltaY * u;
+    if (e.ctrlKey || e.metaKey) { zoomAt(Math.exp(clamp(dy, -60, 60) * 0.011), e.clientX, e.clientY); return; }
+    if (e.altKey) { v.yaw += dx * 0.004; v.pitch += dy * 0.004; return; }
+    const k = v.dist / G.H * 0.95, ca = Math.cos(v.yaw), sa = Math.sin(v.yaw), f = -dy * k / Math.max(0.45, Math.sin(v.pitch)), r = dx * k;
+    v.x += sa * f + ca * r; v.y += -ca * f + sa * r;
+  }, { passive: false });
+  function zoomAt(k, sx, sy) { const d0 = v.dist; v.dist = clamp(d0 * k, 2.5, 150); const p = Scene3D.onPlane(sx, sy, v.z); if (p && k < 1) { const s = 1 - v.dist / d0; v.x += (p[0] - v.x) * s; v.y += (p[1] - v.y) * s; } }
+  let gs = 1, ga = 0;                                     // Safari's own pinch and twist
+  addEventListener('gesturestart', e => { if (!T.on) return; e.preventDefault(); gs = 1; ga = 0; }, { passive: false });
+  addEventListener('gesturechange', e => { if (!T.on) return; e.preventDefault(); if (fingers.size) return; zoomAt(gs / e.scale, e.clientX, e.clientY); v.yaw -= (e.rotation - ga) * 0.0175; gs = e.scale; ga = e.rotation; }, { passive: false });
+  addEventListener('gestureend', e => { if (T.on) e.preventDefault(); }, { passive: false });
+  // by the key's place, so the Russian layout works too
+  const MODES = [['up', 'поднять'], ['down', 'опустить'], ['smooth', 'сгладить'], ['flat', 'выровнять'], ['zero', 'стереть']];
+  addEventListener('keydown', e => {
+    if (!T.on) return; const c = e.code, typing = e.target && /INPUT|SELECT/.test(e.target.tagName) && e.target.type !== 'range';
+    if ((e.metaKey || e.ctrlKey) && c === 'KeyZ') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if ((e.metaKey || e.ctrlKey) && c === 'KeyY') { e.preventDefault(); redo(); return; }
+    if (typing || e.metaKey || e.ctrlKey) return;
+    if (/^(Key[WASDQE]|Arrow|Space)/.test(c)) { keys.add(c); fly = null; e.preventDefault(); return; }
+    if (c === 'KeyV') setTool('pick'); else if (c === 'KeyB') setTool('brush'); else if (c === 'KeyH') setMap(!v.map); else if (c === 'KeyT') viewTo(v.pitch > 1.4 ? '3d' : 'top');
+    else if (c === 'BracketLeft' || c === 'BracketRight') { br.r = clamp(Math.round(br.r * (c === 'BracketLeft' ? 0.85 : 1.18) * 100) / 100, 0.15, 8); keepUi(); show(); }
+    else if (/^Digit[1-5]$/.test(c)) { br.mode = MODES[+c[5] - 1][0]; keepUi(); setTool('brush'); }
+    else if (c === 'Backspace' || c === 'Delete') remove(); else if (c === 'Escape') select(null);
+    else if (c === 'Equal') v.dist *= 0.85; else if (c === 'Minus') v.dist *= 1.18; else return;
+    e.preventDefault();
+  });
+  addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (T.on) { fingers.clear(); finish(); } });
+
+  // ---------- adding, taking out ----------
+  function remove() {
+    const s = T.sel; if (!s) return; snap();
+    if (s.kind === 'gate') { const i = S.GATES.indexOf(s.item); if (i >= 0) S.GATES.splice(i, 1); G.race = S.newRace(); E.own = true; E.gates.save(); T.sel = null; fresh('land'); show(); }
+    else { T.sel = null; C.del(); later(); }
+  }
+  function addThing(k) {
+    snap(); if (T.tool !== 'pick') setTool('pick');
+    if (k === 'gate' || k === 'gateUp') { const y = clamp(v.y, S.FINISH_Y + 2, S.START_Y - 2), g = { x: clamp(v.x, S.bankLo(y) + 1.2, S.bankHi(y) - 1.2), y, type: k === 'gate' ? 'down' : 'up', half: S.GATE_HALF, eddy: null, sw: [0, 0], swv: [0, 0] };
+      S.GATES.push(g); S.GATES.sort((a, b) => b.y - a.y); G.race = S.newRace(); E.own = true; E.gates.save(); select({ kind: 'gate', item: g }); fresh('land'); return; }
+    E.y = v.y; if (k === 'wallL') C.addWall(-1); else if (k === 'wallR') C.addWall(1); else if (k === 'hole') C.addHole(); else C.addWave();
+    T.sel = E.csel; later(); show();
+  }
+
+  // ---------- the panel ----------
+  const el = (tag, cls, text) => { const o = document.createElement(tag); if (cls) o.className = cls; if (text !== undefined) o.textContent = text; return o; };
+  let live = [];                                         // rows whose numbers follow a drag
+  function numbers() { for (const f of live) f(); }
+  // a row: the name, the number (typed in cm, or shown), a slider. One undo step per touch of the slider
+  function row(o) {
+    const r = el('div', 'e3row'), h = el('div', 'e3rh'); h.append(el('b', '', o.name));
+    const s = el('input'); s.type = 'range'; s.min = o.min; s.max = o.max; s.step = o.step;
+    let n = null; if (o.unit) { n = el('input', 'num'); n.type = 'number'; n.step = o.step; const w = el('span', 'e3num'); w.append(n, el('i', '', o.unit)); h.append(w); } else { n = el('output'); h.append(n); }
+    const put = () => { const x = o.get(); s.value = x; if (o.unit) { if (document.activeElement !== n) n.value = +(+x).toFixed(o.step < 1 ? 2 : 0); } else n.textContent = o.fmt(+x); };
+    let open = false; const begin = () => { if (!open && o.undo !== false) snap(); open = true; };
+    s.addEventListener('input', () => { begin(); o.set(+s.value); put(); }); s.addEventListener('change', () => { open = false; if (o.done) o.done(); });
+    if (o.unit) n.addEventListener('change', () => { if (!isFinite(parseFloat(n.value))) return put(); begin(); open = false; o.set(parseFloat(n.value)); put(); if (o.done) o.done(); });
+    if (n.tagName === 'INPUT') n.addEventListener('keydown', e => { if (e.key === 'Enter') n.blur(); });
+    r.append(h, s); if (o.tip) r.title = o.tip; put(); live.push(put); panel.append(r); return r;
+  }
+  const btns = list => { const b = el('div', 'e3bs'); for (const [t, f, on] of list) { const q = el('button', on ? 'on' : '', t); q.onclick = f; b.append(q); } panel.append(b); return b; };
+  const NAMES = { st: 'стена', eddy: 'суводь', hole: 'бочка', wave: 'вал' };
+  function show() {
+    if (!T.on) return; if (T.sel && T.sel.kind !== 'gate' && T.sel !== E.csel) T.sel = E.csel; else if (!T.sel && E.csel) T.sel = E.csel;
+    panel.textContent = ''; live = [];
+    if (T.tool === 'brush') brushPanel(); else if (T.sel) thingPanel(); else idlePanel();
+    if (!wide) layout();
+  }
+  function brushPanel() {
+    panel.append(el('h4', '', 'кисть высот'));
+    btns(MODES.map(([m, t], i) => [(wide ? (i + 1) + ' ' : '') + t, () => { br.mode = m; keepUi(); show(); }, br.mode === m])).classList.add('grid');
+    row({ name: 'размер', min: 0.15, max: 8, step: 0.05, unit: 'м', get: () => br.r, set: x => { br.r = clamp(x, 0.15, 8); keepUi(); }, undo: false });
+    if (br.mode === 'up' || br.mode === 'down') row({ name: 'за один клик', min: 1, max: 50, step: 1, unit: 'см', get: () => br.s, set: x => { br.s = clamp(x, 0.1, 100); keepUi(); }, undo: false });
+    else row({ name: 'сила', min: 1, max: 50, step: 1, fmt: x => Math.round(x * 2) + '%', get: () => br.s, set: x => { br.s = x; keepUi(); }, undo: false });
+    btns([['мягкий край', () => { br.hard = false; keepUi(); show(); }, !br.hard], ['ровный край', () => { br.hard = true; keepUi(); show(); }, br.hard]]);
+    panel.append(el('p', '', { up: 'клик — поднял на столько, зажал — растёт дальше. С Shift — наоборот.', down: 'клик — опустил на столько, зажал — глубже. С Shift — наоборот.', smooth: 'убирает бугры и резкие ступени.', flat: 'тянет всё к высоте точки, с которой начал мазок.', zero: 'возвращает как было до кисти.' }[br.mode] + ' Работает и по воде, и по берегу.'));
+    let any = !!(R.sculpt.bank[-1] || R.sculpt.bank[1]); for (const t of R.sculpt.tiles) if (t) any = true;
+    if (any) btns([['стереть всю лепку', () => { if (!sure('стереть всё, что налеплено кистью? Отменить можно ⌘Z')) return; snap(); for (let n = 0; n < TN; n++) if (R.sculpt.tiles[n]) { delete R.sculpt.tiles[n]; saveTile(n); } R.sculpt.bank[-1] = R.sculpt.bank[1] = null; saveBanks(); fresh(); show(); }]]);
+  }
+  const sure = t => window.confirm(t);
+  function thingPanel() {
+    const s = T.sel, it = s.item;
+    if (s.kind === 'gate') {
+      const i = S.GATES.indexOf(it); panel.append(el('h4', '', 'ворота ' + (i + 1)));
+      btns([['зелёные', () => flip('down'), it.type === 'down'], ['красные', () => flip('up'), it.type === 'up']]);
+      const f = el('p'); live.push(() => { f.textContent = `${(-it.y).toFixed(1)} м от старта · ${(it.x - S.bankLo(it.y)).toFixed(2)} м от левой стенки`; }); numbers(); panel.append(f);
+      btns([['удалить', remove]]); return;
+    }
+    panel.append(el('h4', '', NAMES[s.kind] + ' ' + it.id + (it.name ? ' «' + it.name + '»' : '')));
+    const L = lifts(s); if (L.length) panel.append(el('h5', '', 'высота'));
+    for (const l of L) row({ name: l.name, tip: l.tip, min: l.min * 100, max: l.max * 100, step: 1, unit: 'см', get: () => l.get() * 100, set: x => { l.set(x / 100); Scene3D.soft(); miniOld = true; }, done: () => { E.canalOwn = true; C.saveMap(); fresh(); } });
+    if (L.some(l => l.own)) btns([['вернуть высоты как было', () => { snap(); for (const l of lifts(s)) l.clear(); C.saveMap(); fresh(); show(); }]]);
+    const P = C.rows(s); if (P.length) panel.append(el('h5', '', s.kind === 'hole' || s.kind === 'wave' ? 'форма и физика (чувствует лодка)' : 'форма и течение'));
+    const REN = { hole: { 'перепад': 'тянет в яму' }, wave: { 'высота': 'качает лодку' } };
+    for (const [name, tip, min, max, step, get, set, fmt] of P) row({ name: (REN[s.kind] && REN[s.kind][name]) || name, tip, min, max, step, get, set: x => { set(x); C.soon(s); }, fmt });
+    if (s.kind === 'hole' || s.kind === 'wave') btns([['+ точка', () => { snap(); C.addPoint(s); later(); }], ['− точка', () => { snap(); C.rmPoint(s); later(); }]]);
+    btns([['удалить', remove]]);
+  }
+  const flip = t => { const g = T.sel.item; if (g.type === t) return; snap(); g.type = t; E.own = true; E.gates.save(); show(); };
+  function idlePanel() {
+    panel.append(el('h4', '', 'что меняем'));
+    panel.append(el('p', '', wide ? 'кликни бочку, вал, суводь, стену или ворота. Тяни саму — двигаешь, кружки — форма, стрелки вверх — высота.' : 'тапни бочку, вал, суводь, стену или ворота.'));
+    panel.append(el('h5', '', 'добавить')); btns([['бочку', () => addThing('hole')], ['вал', () => addThing('wave')], ['стену слева', () => addThing('wallL')], ['стену справа', () => addThing('wallR')], ['зелёные', () => addThing('gate')], ['красные', () => addThing('gateUp')]]).classList.add('grid');
+    if (wide) { panel.append(el('h5', '', 'камера'));
+      const k = el('div', 'e3keys'); for (const [a, b] of [['два пальца', 'ехать по каналу'], ['щипок', 'ближе / дальше'], ['⌥ + тянуть', 'крутить'], ['тянуть воду', 'двигать'], ['W A S D, Q E', 'ехать, крутить'], ['⌘Z / ⇧⌘Z', 'отменить / вернуть'], ['B / V', 'кисть / выбор'], ['[ ]', 'размер кисти'], ['H', 'карта высот']]) { k.append(el('b', '', a), el('span', '', b)); } panel.append(k); }
+    panel.append(el('h5', '', 'версии на этом устройстве'));
+    const H = Sync.hist(), q = el('select'); q.append(new Option(H.length ? 'вернуть старую…' : 'пока пусто', ''));
+    H.forEach((h, i) => q.append(new Option(new Date(h.t).toLocaleString('ru', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' · ' + h.label, i)));
+    q.onchange = async () => { if (q.value !== '' && sure('вернуть эту версию? Нынешняя останется в списке')) { await Sync.restore(+q.value); setTimeout(show, 200); } else q.value = ''; }; panel.append(q);
+    btns([['канал как был вначале', () => { if (!sure('вернуть стены, бочки, валы и высоты как были? Ворота не трону. Отменить можно ⌘Z')) return; snap(); const p = physOf(E.map); C.load(''); Sync.put('map', ''); for (let n = 0; n < TN; n++) if (R.sculpt.tiles[n]) { delete R.sculpt.tiles[n]; saveTile(n); } R.sculpt.bank[-1] = R.sculpt.bank[1] = null; saveBanks(); if (physOf(E.map) !== p) reflow(); fresh(); show(); }]]);
+  }
+  T.show = show;
+  function setTool(t) { T.tool = t; for (const b of root.querySelectorAll('[data-t]')) b.classList.toggle('on', b.dataset.t === t); show(); }
+  function setMap(on) { v.map = on; $('e3H').classList.toggle('on', on); }
+  function viewTo(w) { look(w === 'top' ? { yaw: 0, pitch: 1.5 } : w === 'low' ? { yaw: Math.PI, pitch: 0.3, dist: Math.min(v.dist, 14) } : { yaw: 0, pitch: 0.85 }); }
+
+  // ---------- drawn over the picture ----------
+  T.overlay = ctx => {
+    const d = G.DPR; ctx.save(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineJoin = 'round';
+    const line = (pts, col, w, dash) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); let on = false; for (const q of pts) { if (!q) { on = false; continue; } if (on) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); on = true; } ctx.stroke(); ctx.setLineDash([]); };
+    const along = pts => { const o = []; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5)); for (let k = i ? 1 : 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n; o.push(P3(x, y, onW(x, y) + 0.06)); } } return o; };
+    const label = (p, t, col, big) => { if (!p) return; ctx.font = (big ? '800 13px' : '700 11px') + ' -apple-system,Helvetica,Arial'; const w = ctx.measureText(t).width + 12; ctx.fillStyle = 'rgba(10,14,18,.78)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p[0] - w / 2, p[1] - 10, w, 20, 6) : ctx.rect(p[0] - w / 2, p[1] - 10, w, 20); ctx.fill(); ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, p[0], p[1] + 0.5); };
+    const sel = T.sel, far = clamp(v.dist * 0.9 + 8, 16, 45), close = y => Math.abs(y - v.y) < far;
+    if (T.tool === 'pick') {
+      for (const f of S.eddies) { if (!close(f.eddy.round ? f.eddy.cy : f.eddy.yo - 2)) continue; const on = sel && sel.item === f.src; if (f.eddy.round) { const o = []; for (let a = 0; a <= 24; a++) o.push([f.eddy.cx + Math.cos(a / 3.8197) * f.eddy.R, f.eddy.cy + Math.sin(a / 3.8197) * f.eddy.R]); line(along(o), on ? '#8fe9ff' : 'rgba(143,233,255,.45)', on ? 3 : 1.5, [6, 5]); }
+        else { const o = []; for (let y = f.ymax; y >= f.ymin; y -= 0.6) { const w = S.eddyWidth(f.eddy, y); if (w > 0.05) o.push([f.ws < 0 ? S.bankLo(y) + w : S.bankHi(y) - w, y]); } if (o.length > 1) line(along(o), on ? '#8fe9ff' : 'rgba(143,233,255,.45)', on ? 3 : 1.5, [6, 5]);
+          const y = f.eddy.yo - Math.min(4, f.eddy.Le * 0.35), w = S.eddyWidth(f.eddy, y) / 2, x = f.ws < 0 ? S.bankLo(y) + w : S.bankHi(y) - w; if (!on) label(P3(x, y, onW(x, y)), f.id, '#9fe8ff'); } }
+      for (const [list, col, kind] of [[E.map.holes, '255,176,80', 'hole'], [E.map.waves, '255,232,120', 'wave'], [E.map.structures, '255,255,255', 'st']]) for (const it of list) {
+        if (kind === 'st' && !it.seen) continue; const P = C.worldPts(it), on = sel && sel.item === it, m = P[Math.floor(P.length / 2)]; if (!P.some(p => close(p[1]))) continue;
+        if (kind !== 'st' || on) line(along(kind === 'st' && it.kind === 'tri' ? P.concat([P[0]]) : P), `rgba(${col},${on ? 1 : 0.6})`, on ? 4 : 2, kind === 'wave' ? [8, 5] : null);
+        if (!on) label(P3(m[0], m[1], onW(m[0], m[1]) + 0.3), it.id, `rgb(${col})`);
+      }
+      if (sel && sel.kind === 'gate') { const g = sel.item, z = onW(g.x, g.y); line([P3(g.x - g.half, g.y, z + 0.1), P3(g.x + g.half, g.y, z + 0.1)], '#ffd24a', 4); label(P3(g.x, g.y, z - 0.1), `ворота ${S.GATES.indexOf(g) + 1}`, '#ffd24a', true); }
+      if (sel && sel.kind !== 'gate') {
+        for (const h of C.handles(sel)) { const p = P3(h.w[0], h.w[1], onW(h.w[0], h.w[1]) + 0.05); if (!p) continue; const r = h.small ? 7 : 8.5; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(p[0], p[1], r + 2, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill(); ctx.fillStyle = h.small ? '#2aa7e0' : '#f26a1b'; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.5, 0, 7); ctx.fill(); }
+        const L = lifts(sel), hv = drag ? drag.name : (mx >= 0 && (hit(mx, my) || {}).lift);
+        for (const l of L) { const p = P3(...l.w); if (!p) continue; const on = hv === l.name, y1 = p[1] - LIFT, col = on ? '#ffd24a' : '#7df0b0';
+          line([[p[0], p[1]], [p[0], y1]], 'rgba(0,0,0,.55)', 7); line([[p[0], p[1]], [p[0], y1]], col, 3.5);
+          for (const [yy, s] of [[y1, -1], [p[1], 1]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(p[0], yy + 10 * s); ctx.lineTo(p[0] - 8, yy); ctx.lineTo(p[0] + 8, yy); ctx.fill(); }
+          const x = l.get(); if (on || L.length === 1) label([p[0], y1 - 24], `${l.name} ${Math.round(x * 100)} см`, col, true); }
+      }
+    }
+    if (mx >= 0 && !(drag && drag.kind === 'turn')) cur = Scene3D.pick(mx, my);
+    if (T.tool === 'brush' && cur && mx >= 0) {
+      const o = [], n = 48, r = br.r; if (cur[3]) { const w = cur[3] < 0 ? S.bankLo : S.bankHi; for (const u of [0.9, 7]) { const q = []; for (let i = 0; i <= 12; i++) { const y = cur[1] - r + 2 * r * i / 12, x = w(y) + cur[3] * u; q.push(P3(x, y, Scene3D.landZ(x, y) + 0.05)); } line(q, '#ffd24a', 2.5); } }
+      else { for (let i = 0; i <= n; i++) { const a = i / n * 6.28319, y = cur[1] + Math.sin(a) * r, x = cur[0] + Math.cos(a) * r; o.push(x < S.bankLo(y) || x > S.bankHi(y) ? null : P3(x, y, onW(x, y) + 0.03)); } line(o, 'rgba(0,0,0,.5)', 4.5); line(o, br.mode === 'down' ? '#7fc4ff' : '#ffd24a', 2.2); }
+    }
+    ctx.restore();
+    readout(); if (wide) { drawProf(); } drawMini();
+    cv.style.cursor = '';
+    document.body.style.cursor = drag ? (drag.kind === 'pan' ? 'grabbing' : '') : T.tool === 'brush' && mx >= 0 ? 'crosshair' : '';
+  };
+  let lastT = '';
+  function readout() {
+    let t = ''; if (cur && mx >= 0) { const [x, y, , s] = cur; const z0 = R.level((S.bankLo(S.FINISH_Y) + S.bankHi(S.FINISH_Y)) / 2, S.FINISH_Y);
+      if (s) t = `${s < 0 ? 'левый' : 'правый'} берег · над водой ${Math.round((Math.max(R.bankTop(y, s), R.wallLevel(s, y) + 0.95) - R.wallLevel(s, y)) * 100)} см · кистью ${cm(R.bankAt(s, y))}`;
+      else { const z = at(x, y); t = `${(-y).toFixed(1)} м от старта · вода ${((z - z0) * 100).toFixed(0)} см над финишем · кистью ${cm(O.sc)}`; } }
+    if (t !== lastT) { lastT = t; hint.textContent = t; }
+  }
+  // the height along the canal and across it through the point under the cursor
+  function drawProf() {
+    const c = prof.getContext('2d'), d = prof.width / prof.clientWidth, W = prof.clientWidth, H = prof.clientHeight; if (!W) return;
+    c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H); const p = cur && !cur[3] ? cur : [clamp(v.x, S.bankLo(v.y) + 0.5, S.bankHi(v.y) - 0.5), v.y];
+    const g = (x0, w, name, f, n, m0, m1, mc) => {
+      const A = [], B = []; let lo = 1e9, hi = -1e9; for (let i = 0; i <= n; i++) { const [x, y] = f(i / n); const z = at(x, y); A.push(z); B.push(z - O.sc); lo = Math.min(lo, z, z - O.sc); hi = Math.max(hi, z, z - O.sc); }
+      const span = Math.max(0.6, hi - lo) * 1.2, mid = (lo + hi) / 2, Y = z => 18 + (H - 26) * (0.5 - (z - mid) / span), X = i => x0 + w * i / n;
+      c.save(); c.beginPath(); c.rect(x0, 0, w, H); c.clip(); const st = [0.05, 0.1, 0.2, 0.5, 1, 2, 5].find(q => q / span * (H - 26) >= 17) || 5; c.font = '600 9.5px -apple-system,Helvetica,Arial'; c.textAlign = 'left'; c.textBaseline = 'middle';
+      for (let z = Math.ceil((mid - span / 2) / st) * st; z < mid + span / 2; z += st) { c.fillStyle = 'rgba(255,255,255,.10)'; c.fillRect(x0, Y(z), w, 1); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillText(Math.round((z - at(p[0], p[1])) * 100), x0 + 3, Y(z) - 5); }
+      const path = Q => { c.beginPath(); Q.forEach((z, i) => (i ? c.lineTo(X(i), Y(z)) : c.moveTo(X(i), Y(z)))); };
+      path(A); c.lineTo(x0 + w, H); c.lineTo(x0, H); c.fillStyle = 'rgba(70,160,220,.28)'; c.fill(); path(B); c.setLineDash([4, 4]); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1; c.stroke(); c.setLineDash([]); path(A); c.strokeStyle = '#7fd0ff'; c.lineWidth = 2; c.stroke();
+      const xc = x0 + w * mc; c.fillStyle = '#ffd24a'; c.fillRect(xc - 0.5, 14, 1, H); c.beginPath(); c.arc(xc, Y(at(p[0], p[1])), 4, 0, 7); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '700 10.5px -apple-system,Helvetica,Arial'; c.fillText(name, x0 + 6, 9); c.textAlign = 'right'; c.fillStyle = 'rgba(255,255,255,.5)'; c.fillText(m1, x0 + w - 6, 9); c.restore();
+    };
+    const L = clamp(v.dist * 0.6, 5, 25), w1 = Math.round(W * 0.64), lo = S.bankLo(p[1]), hi = S.bankHi(p[1]);
+    g(0, w1, `вдоль течения, ${Math.round(2 * L)} м → высоты в см от точки`, t => { const y = p[1] + L - 2 * L * t; return [clamp(p[0], S.bankLo(y) + 0.1, S.bankHi(y) - 0.1), y]; }, 200, '', 'вниз по течению →', 0.5);
+    g(w1 + 10, W - w1 - 10, 'поперёк', t => [lo + (hi - lo) * t, p[1]], 113, '', 'правый берег', (p[0] - lo) / (hi - lo));
+  }
+  // the strip map: the start at the bottom, like the camera
+  const Y0 = () => S.START_Y + 14, Y1 = () => S.FINISH_Y - 12; let miniImg = null;
+  function drawMini() {
+    const c = mini.getContext('2d'), d = mini.width / Math.max(1, mini.clientWidth), W = mini.clientWidth, H = mini.clientHeight; if (!W) return;
+    const Y = y => H - 8 - (Y0() - y) / (Y0() - Y1()) * (H - 16), X = (x, y) => 18 + (x - S.bankLo(y)) / (S.bankHi(y) - S.bankLo(y)) * (W - 36);
+    if (miniOld && !(drag && miniImg)) {
+      miniOld = false; miniImg = miniImg || document.createElement('canvas'); miniImg.width = mini.width; miniImg.height = mini.height; const m = miniImg.getContext('2d'); m.setTransform(d, 0, 0, d, 0, 0); m.clearRect(0, 0, W, H);
+      m.fillStyle = '#2c5872'; m.fillRect(18, Y(Y0()), W - 36, Y(Y1()) - Y(Y0())); m.fillRect(18, Y(Y1()), W - 36, Y(Y0()) - Y(Y1()));
+      R.sculpt.tiles.forEach((t, n) => { if (!t) return; m.fillStyle = 'rgba(190,130,255,.75)'; for (let j = 0; j < R.SR; j += 4) for (let i = 0; i < R.SX; i += 5) if (Math.abs(t[j * R.SX + i]) > 4) m.fillRect(18 + i / 112 * (W - 36) - 1, Y(R.SY0 - (n * R.SR + j) * R.SS) - 1, 3, 2); });
+      for (const f of S.eddies) { if (f.eddy.round) continue; m.fillStyle = 'rgba(130,225,255,.35)'; for (let y = f.ymax; y > f.ymin; y -= 1) { const w = S.eddyWidth(f.eddy, y) / (S.bankHi(y) - S.bankLo(y)) * (W - 36); m.fillRect(f.ws < 0 ? 18 : W - 18 - w, Y(y), w, 3); } }
+      const ln = (P, col, w) => { m.strokeStyle = col; m.lineWidth = w; m.beginPath(); P.forEach((p, i) => (i ? m.lineTo(X(p[0], p[1]), Y(p[1])) : m.moveTo(X(p[0], p[1]), Y(p[1])))); m.stroke(); };
+      for (const h of E.map.holes) ln(C.worldPts(h), '#ffb050', 2.5); for (const h of E.map.waves) ln(C.worldPts(h), '#ffe878', 1.2); for (const h of E.map.structures) if (h.seen) ln(C.worldPts(h), '#e7dcc8', 3);
+      m.font = '700 8.5px -apple-system,Helvetica,Arial'; m.textBaseline = 'middle';
+      S.GATES.forEach((g, i) => { m.fillStyle = g.type === 'up' ? '#ff6b62' : '#4ee28a'; m.beginPath(); m.arc(X(g.x, g.y), Y(g.y), 2.6, 0, 7); m.fill(); const l = X(g.x, g.y) < W / 2; m.textAlign = l ? 'right' : 'left'; m.fillText(i + 1, l ? 15 : W - 15, Y(g.y)); });
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, mini.width, mini.height); if (miniImg) c.drawImage(miniImg, 0, 0); c.setTransform(d, 0, 0, d, 0, 0);
+    const h = clamp(v.dist * 0.45, 3, 40); c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(2, Y(v.y - h), W - 4, Y(v.y + h) - Y(v.y - h));
+  }
+  { let on = false; const go = e => { const r = mini.getBoundingClientRect(), t = clamp((r.bottom - 8 - e.clientY) / (r.height - 16), 0, 1); fly = null; v.y = Y0() - t * (Y0() - Y1()); v.x = (S.bankLo(v.y) + S.bankHi(v.y)) / 2; };
+    mini.addEventListener('pointerdown', e => { on = true; try { mini.setPointerCapture(e.pointerId); } catch (x) {} go(e); }); mini.addEventListener('pointermove', e => { if (on) go(e); }); for (const n of ['pointerup', 'pointercancel']) mini.addEventListener(n, () => { on = false; }); }
+
+  for (const b of root.querySelectorAll('[data-t]')) b.onclick = () => setTool(b.dataset.t);
+  for (const b of root.querySelectorAll('[data-v]')) b.onclick = () => viewTo(b.dataset.v);
+  $('e3H').onclick = () => setMap(!v.map); $('e3Undo').onclick = undo; $('e3Redo').onclick = redo; $('e3Done').onclick = leave;
+  $('editC').onclick = enter; $('editC').textContent = 'редактор канала и высот'; $('edit').style.display = 'none';
+  // test hooks
+  T.test = { enter, leave, snap, undo, redo, stamp, br, select, lifts, setTool, setMap, viewTo, now, C };
 })();
 
 /* ===== game/main.js — the frame loop (physics, effects, camera, drawing), quality that adapts to the phone, screens and settings ===== */
@@ -11949,10 +12767,11 @@ const GAME = {};
     const simMs = performance.now() - ts;
     G.fx.update(sdt); G.updateAnim(sdt); G.readout.track();
     if (G.shake > 0) G.shake -= dt;
-    if (G.editing) G.editor.cam(); else G.updateCam(dt, false);
-    Render.frame(cam, G.VW, G.VH, G.DPRG, { t: G.tGame, boat: G.boat, anim, race: G.race, training: G.training, editing: !!G.editing, focusK: G.focus.k, foam: G.foam, drops: G.drops, vort: S.vort,
+    const e3 = G.ed3 && G.ed3.on ? G.ed3 : null;
+    if (G.editing) G.editor.cam(); else if (e3) e3.cam(rawMs / 1000); else G.updateCam(dt, false);
+    Render.frame(cam, G.VW, G.VH, G.DPRG, { t: G.tGame, boat: G.boat, anim, race: G.race, training: G.training, editing: !!G.editing, ed: e3 ? e3.view : null, focusK: G.focus.k, foam: G.foam, drops: G.drops, vort: S.vort,
       splashes: G.fx.splashList(), noWater: !!window.__noWater, foamSkip: frameNo % LEVELS[lvl].foamEvery !== 0 });
-    G.gT.clearRect(0, 0, G.cvO.width, G.cvO.height); G.hud.overlay(G.gT); if (G.editing && G.editor.overlay) G.editor.overlay(G.gT); G.hud.draw(); G.hud.msgFrame(dt); G.audio.frame();
+    G.gT.clearRect(0, 0, G.cvO.width, G.cvO.height); if (e3) e3.overlay(G.gT); else G.hud.overlay(G.gT); if (G.editing && G.editor.overlay) G.editor.overlay(G.gT); G.hud.draw(); G.hud.msgFrame(dt); G.audio.frame();
     if (rawMs > 0 && rawMs < 250) G.hud.perf(rawMs, simMs);
     requestAnimationFrame(frame);
   }
@@ -12037,6 +12856,7 @@ const GAME = {};
   setTimeout(() => {
     setup(); reset(); loadMsg.style.display = 'none'; $('go').disabled = false; $('train').disabled = false;
     if (G.tutor) G.tutor.boot();                        // v26: the first time — the tutorial
+    Sync.start();
     requestAnimationFrame(t => { last = t; frame(t); });
   }, 30);
   // test hooks (tests/browser)
