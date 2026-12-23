@@ -6200,7 +6200,7 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   col = mix(col, sky, vline * glassy * 0.3);
   // the sun's road: broken gold on the ripples all the way to the boat, and the molten sun itself far off
   float dx = (sx - sunX + slope.x * 0.32) / mix(0.27, 0.12, smoothstep(0.1, 0.9, sy));
-  float road = exp(-dx * dx) * 0.90;
+  float road = exp(-dx * dx) * 0.76;
   float lean = smoothstep(-0.11, 0.24, svc);                                          // the facets that catch it
   float grain = mix(nz(pb * 2.1 + 0.31).a, nz(pa * 2.1).a, wa);
   float spark = smoothstep(0.73, 0.95, grain + svc * 0.70);
@@ -6208,7 +6208,7 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   col += vec3(1.00, 0.52, 0.10) * sunK * (0.20 + 0.80 * lean) * 0.42 + vec3(1.00, 0.87, 0.52) * sunK * spark * (0.20 + lean) * 0.95;
   vec2 dd = vec2((sx - sunX) * uRes.x / uRes.y + slope.x * 0.11, (sy - 0.80) * 0.52 + slope.y * 0.16);
   float disc = dot(dd, dd);
-  col += vec3(1.00, 0.82, 0.45) * exp(-disc * 560.0) * 0.95 + vec3(1.00, 0.50, 0.14) * exp(-disc * 46.0) * 0.20;
+  col += vec3(1.00, 0.82, 0.45) * exp(-disc * 560.0) * 0.72 + vec3(1.00, 0.50, 0.14) * exp(-disc * 46.0) * 0.20;
   // ---- foam: how much of it here. Its ridges over the holes are ragged and lumpy, never a neat bar
   vec2 hw2 = (nz(w * 0.55 + vec2(T * 0.11, T * 0.27)).rb - 0.5) * 1.5 + (nz(w * 1.6 + vec2(-T * 0.3, T * 0.9)).br - 0.5) * 0.55;
   float holeR = mix(hole, texture2D(uAux, guv + hw2 * uGrid.zw).b, 0.85);
@@ -6262,6 +6262,7 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   col *= mix(vec3(0.90, 0.93, 1.10), vec3(1.09, 1.00, 0.90), smoothstep(0.05, 0.90, sy));
   col = clamp(col, 0.0, 1.0);
   col = mix(col, col * col * (3.0 - 2.0 * col), 0.16);
+  col *= 0.89; col /= 1.0 + 0.09 * col * col;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
