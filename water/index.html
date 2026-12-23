@@ -21,6 +21,7 @@
   body{background:#4f6b38}
   /* preview fx on the photo look: a little evening light over everything */
   html[data-fx]:not([data-fx="0"]) #grade{background:radial-gradient(ellipse 90% 75% at 50% 60%,rgba(0,0,0,0) 56%,rgba(22,10,40,.34) 100%),linear-gradient(180deg,rgba(255,158,70,.09),rgba(255,140,80,.02) 42%,rgba(72,38,128,.07))}
+  html[data-fx="5"] #grade{background:radial-gradient(ellipse 90% 75% at 50% 58%,rgba(0,0,0,0) 56%,rgba(28,8,46,.36) 100%),linear-gradient(180deg,rgba(255,140,40,.20),rgba(255,100,80,.05) 40%,rgba(90,40,140,.12) 75%,rgba(36,24,100,.18))}
   /* preview looks: the HUD and the grade follow the style */
   html[data-look=neon] .cell,html[data-look=neon] #restart,html[data-look=neon] #hMenu{background:rgba(5,9,24,.82);border:1px solid rgba(70,230,255,.75);box-shadow:0 0 10px rgba(50,220,255,.45),inset 0 0 8px rgba(50,220,255,.2);color:#e8fdff}
   html[data-look=neon] #grade{background:radial-gradient(ellipse 85% 70% at 50% 62%,rgba(0,0,0,0) 55%,rgba(2,3,12,.55) 100%)}
@@ -5256,11 +5257,11 @@ void main(){
 }`;
   const FS = `
 precision mediump float;
-uniform sampler2D uTex; varying vec2 vT; varying vec4 vC;
-void main(){ gl_FragColor = texture2D(uTex, vT) * vC; }`;
+uniform sampler2D uTex; uniform vec3 uTint; uniform vec3 uLift; varying vec2 vT; varying vec4 vC;
+void main(){ vec4 c = texture2D(uTex, vT) * vC; gl_FragColor = vec4(c.rgb * uTint + uLift * c.a, c.a); }`;
   let prog = null, U = null, vbo = null, data = new Float32Array(8 * 6 * 512), n = 0;
   function batchInit() {
-    const r = program(VS, FS, ['aP', 'aT', 'aC'], ['uCamA', 'uCamB', 'uView', 'uTex']);
+    const r = program(VS, FS, ['aP', 'aT', 'aC'], ['uCamA', 'uCamB', 'uView', 'uTex', 'uTint', 'uLift']);
     if (!r) return false;
     [prog, U] = r; vbo = gl.createBuffer(); return true;
   }
@@ -5271,6 +5272,8 @@ void main(){ gl_FragColor = texture2D(uTex, vT) * vC; }`;
     gl.uniform4f(U.uCamB, cam.ax, cam.ay, cam.sc, cam.sq || 1);
     gl.uniform2f(U.uView, 2 / W, 2 / H);
     gl.uniform1i(U.uTex, 0);
+    const dusk = GFX.FX === 5;                                   // the banks and trees under a low sun
+    gl.uniform3f(U.uTint, dusk ? 0.98 : 1, dusk ? 0.75 : 1, dusk ? 0.62 : 1); gl.uniform3f(U.uLift, dusk ? 0.040 : 0, 0, dusk ? 0.070 : 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 32, 8); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
@@ -6116,7 +6119,7 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   vec2 slope = slopeH;
   float hH = (texture2D(uHgt, guv).r - 0.5) * 2.0;
   vec2 q = w; float core = 0.0; float boilK = 0.0; float boilRing = 0.0; float boilIn = 0.0;
-` + FR.slice(FR.indexOf('  for (int i = 0; i < 16; i++) {\n    vec4 v = uVort[i];'), FR.indexOf('  // the roller churns in place')).replace('v.w * prof * 2.4', 'v.w * prof * 1.0').replace('v.w * prof * 0.8', 'v.w * prof * 0.3').replace('v.w * 0.35 * (2.0', 'v.w * 0.14 * (2.0') + `
+` + FR.slice(FR.indexOf('  for (int i = 0; i < 16; i++) {\n    vec4 v = uVort[i];'), FR.indexOf('  // the roller churns in place')).replace('v.w * prof * 2.4', 'v.w * prof * 0.30').replace('v.w) * 0.22 * (2.0', 'v.w) * 0.07 * (2.0').replace('v.w * prof * 0.8', 'v.w * prof * 0.3').replace('v.w * 0.35 * (2.0', 'v.w * 0.14 * (2.0') + `
   float hk = smoothstep(0.08, 0.6, hole);
   // carried by the current in two phases. The velocity is smoothed, otherwise the shear tears everything into marble
   vec2 g2 = vec2(uGTex.x, uGTex.y) * 5.0;
@@ -6160,31 +6163,52 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   // to the eye shows the dark of the river. Soft like on an overcast day, not chrome
   vec2 toV = uView / max(length(uView), 1e-4);
   float sv = dot(slope, toV) + dot(slope, vec2(-toV.y, toV.x)) * 0.30;
-  vec3 deep = vec3(0.208, 0.226, 0.222), mid = vec3(0.305, 0.330, 0.348), pale = vec3(0.530, 0.565, 0.605), bright = vec3(0.780, 0.792, 0.795);
+  float sx = fc.x / uRes.x, sy = fc.y / uRes.y;
+  float sv2 = sv + (gust - 0.5) * 0.12 * (1.0 - 0.8 * run);
   float tone = nz(w * 0.066 + vec2(T * 0.008, T * 0.013)).b;
-  deep = mix(deep, vec3(0.235, 0.232, 0.190), smoothstep(0.35, 0.75, tone) * 0.8);   // the brownish-olive of the Vltava
-  deep = mix(deep, vec3(0.250, 0.220, 0.160), glassy * 0.7);
-  float sv2 = sv + (gust - 0.5) * 0.14 * (1.0 - 0.8 * run);
-  vec3 col = mix(deep, mid, smoothstep(-0.34, 0.02, sv2));
-  col = mix(col, pale, smoothstep(0.02, 0.42, sv2));
-  col = mix(col, bright, smoothstep(0.38, 0.80, sv2) * 0.85);
-  col = mix(col, deep * 0.72, smoothstep(0.18, 0.62, -sv2));
+  // what a facet mirrors: leaning away it takes the burning sky low over the bank, leaning to the eye the blue overhead.
+  // Long pink clouds are up there too, drawn out by the ripples
+  float svc = sv2 * (1.0 - 0.42 * run);
+  float cl = nz(vec2(w.x * 0.045 + slope.x * 0.35 + T * 0.004, w.y * 0.020 + slope.y * 0.45)).r;
+  float el = clamp(0.66 - 0.48 * sy - svc * 1.05 + (cl - 0.5) * 0.50, 0.0, 1.0);
+  // burning gold only toward the sun; away from it the evening is rose, lavender and deep blue
+  float sunX = 0.60 + 0.020 * sin(sy * 9.0 + T * 0.3);
+  float az = (sx - sunX + slope.x * 0.32) / 0.29;
+  float warm = exp(-az * az);
+  vec3 sky = mix(mix(vec3(0.86, 0.50, 0.50), vec3(1.00, 0.66, 0.26), warm), mix(vec3(0.68, 0.38, 0.55), vec3(0.95, 0.38, 0.24), warm), smoothstep(0.02, 0.28, el));
+  sky = mix(sky, mix(vec3(0.42, 0.36, 0.62), vec3(0.66, 0.26, 0.40), warm), smoothstep(0.24, 0.52, el));
+  sky = mix(sky, mix(vec3(0.24, 0.31, 0.55), vec3(0.28, 0.20, 0.45), warm), smoothstep(0.48, 0.74, el));
+  sky = mix(sky, vec3(0.11, 0.17, 0.35), smoothstep(0.70, 0.98, el));
+  sky = mix(sky, mix(vec3(0.92, 0.55, 0.62), vec3(1.00, 0.56, 0.40), warm), smoothstep(0.56, 0.80, cl) * 0.60 * (1.0 - smoothstep(0.55, 0.85, el)));
+  vec3 deep = mix(vec3(0.040, 0.070, 0.120), vec3(0.085, 0.062, 0.085), smoothstep(0.35, 0.75, tone));
+  deep = mix(deep, vec3(0.170, 0.085, 0.050), glassy * 0.6);
+  float fres = clamp(0.58 + svc * 0.95 + 0.14 * sy, 0.16, 0.90);
+  vec3 col = mix(deep, sky, fres);
   float toLd = dot(slope, normalize(Ld.xy));
-  col += vec3(0.055, 0.034, 0.014) * smoothstep(0.0, 0.5, -toLd);                   // the low sun warms the faces turned to it
+  col += vec3(0.120, 0.050, 0.005) * smoothstep(0.0, 0.5, -toLd);                   // the low sun warms the faces turned to it
   // the stone banks in the mirror
   float bankM = 1.0 - smoothstep(0.15, 1.7, dWall + (nz(w * 0.8 + slope * 0.9).r - 0.5) * 1.2);
-  col = mix(col, mix(vec3(0.120, 0.135, 0.095), vec3(0.270, 0.245, 0.195), smoothstep(0.35, 0.75, nz(w * 1.3 + slope * 1.5).b)), bankM * 0.75);
+  col = mix(col, mix(vec3(0.075, 0.045, 0.080), vec3(0.300, 0.140, 0.100), smoothstep(0.35, 0.75, nz(w * 1.3 + slope * 1.5).b)), bankM * 0.75);
   // full of air: milky olive where it churns, glowing through the thin crests
   float live = uFoamOn > 0.5 ? texture2D(uFoam, (w - uFWin.xy) / uFWin.zw).r : foamS * 0.55;
   float aer = clamp(turb * 0.15 + hole * 0.5 + wave * 0.15 + boilK * 0.10 + live * 0.55, 0.0, 1.0);
-  col = mix(col, vec3(0.455, 0.480, 0.405), aer * aer * 0.75);
-  col += vec3(0.060, 0.080, 0.040) * clamp(wh * 1.4 + crest * 0.6, 0.0, 1.0) * (0.3 + 0.7 * aer);
+  col = mix(col, mix(vec3(0.440, 0.300, 0.400), vec3(0.780, 0.450, 0.280), smoothstep(0.15, 0.90, sy) * warm), aer * aer * 0.75);
+  col += vec3(0.130, 0.060, 0.010) * clamp(wh * 1.4 + crest * 0.6, 0.0, 1.0) * (0.3 + 0.7 * aer);
   col *= 1.0 - (0.36 * smoothstep(0.03, 0.7, -hH) - 0.10 * smoothstep(0.03, 0.2, hH)) * (1.0 - 0.6 * run);
   col *= 1.0 + clamp(-dot(slopeH, Ld.xy) * 1.3, -0.24, 0.28) * (1.0 - 0.7 * run);
   float vline = smoothstep(0.90, 0.985, 1.0 - abs(2.0 * nz(vec2(pa.x * 0.45, pa.y * 0.15)).r - 1.0));
-  col = mix(col, pale, vline * glassy * 0.3);
-  // sun sparks
-  col += vec3(1.0, 0.82, 0.55) * smoothstep(0.55, 0.95, -toLd) * smoothstep(0.66, 0.80, nz(pa * 2.3).a) * 0.75 * (1.0 - still);
+  col = mix(col, sky, vline * glassy * 0.3);
+  // the sun's road: broken gold on the ripples all the way to the boat, and the molten sun itself far off
+  float dx = (sx - sunX + slope.x * 0.32) / mix(0.27, 0.12, smoothstep(0.1, 0.9, sy));
+  float road = exp(-dx * dx) * 0.90;
+  float lean = smoothstep(-0.11, 0.24, svc);                                          // the facets that catch it
+  float grain = mix(nz(pb * 2.1 + 0.31).a, nz(pa * 2.1).a, wa);
+  float spark = smoothstep(0.73, 0.95, grain + svc * 0.70);
+  float sunK = road * (0.28 + 0.72 * smoothstep(0.05, 0.85, sy));
+  col += vec3(1.00, 0.52, 0.10) * sunK * (0.20 + 0.80 * lean) * 0.42 + vec3(1.00, 0.87, 0.52) * sunK * spark * (0.20 + lean) * 0.95;
+  vec2 dd = vec2((sx - sunX) * uRes.x / uRes.y + slope.x * 0.11, (sy - 0.80) * 0.52 + slope.y * 0.16);
+  float disc = dot(dd, dd);
+  col += vec3(1.00, 0.82, 0.45) * exp(-disc * 560.0) * 0.95 + vec3(1.00, 0.50, 0.14) * exp(-disc * 46.0) * 0.20;
   // ---- foam: how much of it here. Its ridges over the holes are ragged and lumpy, never a neat bar
   vec2 hw2 = (nz(w * 0.55 + vec2(T * 0.11, T * 0.27)).rb - 0.5) * 1.5 + (nz(w * 1.6 + vec2(-T * 0.3, T * 0.9)).br - 0.5) * 0.55;
   float holeR = mix(hole, texture2D(uAux, guv + hw2 * uGrid.zw).b, 0.85);
@@ -6217,27 +6241,27 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
            + mix(texture2D(uDetail, vb2 + M1 * so / 1.7, 0.5).g, texture2D(uDetail, va2 + M1 * so / 1.7, 0.5).g, wa) * 0.35;
   float ridge = texture2D(uAux, guv + hw2 * uGrid.zw + uView * vec2(0.0) + vec2(0.0, 0.55 * uGrid.w)).b - texture2D(uAux, guv + hw2 * uGrid.zw - vec2(0.0, 0.55 * uGrid.w)).b;
   float lit = clamp(0.66 + (fH - fS) * 3.0 + (lumps - 0.5) * 0.85 - toLd * 0.40 - ridge * 0.60 * hk, 0.0, 1.0);
-  vec3 foamC = mix(vec3(0.560, 0.555, 0.485), vec3(0.975, 0.950, 0.895), lit) * (0.91 + 0.18 * mix(Eb.b, Ea.b, wa));
+  vec3 foamC = mix(vec3(0.400, 0.310, 0.500), vec3(1.000, 0.730, 0.500), smoothstep(0.12, 0.74, lit));
+  foamC = mix(foamC, vec3(1.000, 0.920, 0.730), smoothstep(0.72, 1.0, lit)) * (0.91 + 0.18 * mix(Eb.b, Ea.b, wa));
+  foamC += vec3(0.20, 0.08, -0.02) * road * smoothstep(0.1, 0.9, sy);
   foamC *= 0.84 + 0.20 * smoothstep(0.10, 0.75, mix(Eb.r, Ea.r, wa)) + 0.06 * sin(sv * 6.0);   // hollows and folds inside it
-  col = mix(col, vec3(0.455, 0.475, 0.405), clamp(dens - 0.20, 0.0, 1.0) * 0.55);   // milky water round the foam
+  col = mix(col, vec3(0.600, 0.360, 0.370), clamp(dens - 0.20, 0.0, 1.0) * 0.50);   // milky water round the foam
   float ahead = texture2D(uAux, guv + (hw2 - toV * 0.75) * uGrid.zw).b, behind = texture2D(uAux, guv + (hw2 + toV * 0.55) * uGrid.zw).b;
   float front = clamp((holeR - behind) * 1.6, 0.0, 1.0);                             // the face of the ridge turned to the eye
   col *= 1.0 - 0.42 * clamp((ahead - holeR) * 1.5, 0.0, 1.0);                        // the hollow under it
-  foamC = mix(foamC, foamC * vec3(0.74, 0.73, 0.66), front * (0.5 + 0.5 * smoothstep(0.55, 0.35, lumps)));
+  foamC = mix(foamC, foamC * vec3(0.66, 0.56, 0.76), front * (0.5 + 0.5 * smoothstep(0.55, 0.35, lumps)));
   col = mix(col, mix(col * 0.50 + foamC * 0.50, foamC, mix(0.35, 1.0, smoothstep(0.35, 1.0, dens))), cov);
   // a haze of spray boiling off the holes
-  col = mix(col, vec3(0.95, 0.93, 0.89), smoothstep(0.75, 1.25, dens) * hr * smoothstep(0.30, 0.75, nz(vec2(w.x * 0.9, w.y * 0.9 + T * 1.6)).b) * 0.45);
+  col = mix(col, vec3(1.00, 0.80, 0.62), smoothstep(0.75, 1.25, dens) * hr * smoothstep(0.30, 0.75, nz(vec2(w.x * 0.9, w.y * 0.9 + T * 1.6)).b) * 0.45);
   col *= 1.0 - 0.34 * shPile * (1.0 - 0.3 * clamp(pileH * 4.0, 0.0, 1.0));
   // the stones under the water at the wall, the wet line
   float toe = 1.0 - smoothstep(0.0, 0.7, dWall);
   if (toe > 0.0) { float jt; vec3 sc = ripRap(w + slope * 0.25, 0.0, side, Ld, jt) * (1.0 - 0.6 * jt); col = mix(col, sc * vec3(0.55, 0.53, 0.42), toe * 0.38 * (1.0 - cov)); }
   col *= 0.78 + 0.22 * smoothstep(0.0, 0.8, dWall);
   col *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.07, dWall));
-  // a little evening
-  float sy = fc.y / uRes.y;
-  col *= mix(vec3(0.975, 0.995, 1.025), vec3(1.055, 1.00, 0.935), smoothstep(0.10, 0.95, sy));
-  col += vec3(0.048, 0.018, 0.008) * smoothstep(0.40, 1.05, sy);
+  col *= mix(vec3(0.90, 0.93, 1.10), vec3(1.09, 1.00, 0.90), smoothstep(0.05, 0.90, sy));
   col = clamp(col, 0.0, 1.0);
+  col = mix(col, col * col * (3.0 - 2.0 * col), 0.16);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -7010,7 +7034,7 @@ vec3 waves(vec2 a, vec2 b, float wa, mat2 M, float tile){
   // fx 5: drops thrown up by the holes
   function drawSpray(t) {
     const Gd = GFX.grids; if (!Gd) return;
-    ctx.save(); ctx.fillStyle = '#fff6e8';
+    ctx.save(); ctx.fillStyle = '#ffd9ae';
     eachSeed(0.36, 0.25, (x, y, i, j, h) => {
       const I = Gd.hole[gridAt(Gd, x, y).k]; if (I < 0.40 || h > I) return;
       for (let d = 0; d < 3; d++) {
