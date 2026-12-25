@@ -8656,7 +8656,7 @@ vec3 holes(vec3 c, vec3 P, float T, float lit, float bob){
   vec4 N1 = texture2D(uNoise, P.xy * 0.043 + vec2(T * 0.006, T * 0.011)), N2 = texture2D(uNoise, P.xy * 0.19 + vec2(-T * 0.02, T * 0.03));
   float n1 = N1.r - 0.5, n2 = (N2.b - 0.5) * 1.3, sw = (texture2D(uNoise, vec2(P.x * 0.45, P.y * 0.06 + T * 0.12)).r - 0.5) * 2.0;
   float big = step(0.3, hole), weak = big * (1.0 - step(0.6, hole)), ok = big * step(-1.2, hd) * step(-0.8, he), along = smoothstep(-0.1, 2.5, he + 0.55 * n1 + 0.5 * n2);
-  float dep = min(hl * (0.20 + 0.56 * along), 1.0 + 2.4 * along) * (1.0 + 0.55 * n1), sd = hd / dep, roll = ok * step(-0.75, hd) * (1.0 - smoothstep(0.55, 1.05, sd)), Jp = J * (1.0 - roll);
+  float dep = min(hl * (0.16 + 0.34 * along), 0.7 + 1.3 * along) * (1.0 + 0.55 * n1), sd = hd / dep, roll = ok * step(-0.75, hd) * (1.0 - smoothstep(0.55, 1.05, sd)), Jp = J * (1.0 - roll);
   const float PE = 1.5; vec2 NET = vec2(${NETX.toFixed(1)}, ${NETY.toFixed(1)});
   float ph0 = fract(T / PE + 0.3 * sin(P.y * 0.23 + 1.7 * sin(P.x * 0.31))), ph1 = fract(ph0 + 0.5), wa = 1.0 - abs(1.0 - 2.0 * ph0), ta = (ph0 - 0.5) * PE, tb = (ph1 - 0.5) * PE;
   vec2 q = P.xy + vec2(sin(P.y * 0.83 + T * 0.55), sin(P.x * 0.71 - T * 0.47)) * 0.10 + roll * 0.05 * vec2(sin(P.y * 4.1 + T * 3.3), sin(P.x * 3.7 - T * 2.9)) - vec2(0.0, 0.9 * big * smoothstep(0.0, 0.8, hd) * (1.0 - smoothstep(0.55, 1.45, hd / hl)) * smoothstep(-0.8, 0.5, he));
@@ -8664,7 +8664,7 @@ vec3 holes(vec3 c, vec3 P, float T, float lit, float bob){
   vec4 ja = texture2D(uNet, (qj - rj * ta) / NET, -0.5), jb = texture2D(uNet, (qj - rj * tb) / NET, -0.5), ea = texture2D(uNet, (qe - ve * ta) / NET, -0.5), eb = texture2D(uNet, (qe - ve * tb) / NET, -0.5);
   float oa = 0.7 * max(0.5 - wa, 0.0), ob = 0.7 * max(wa - 0.5, 0.0);
   vec4 M = mix(mix(eb, ea, wa), mix(jb, ja, wa), smoothstep(0.30, 0.70, Jp)); float tone = M.b - 0.5 + 0.55 * (texture2D(uNet, mix(qe, qj, step(0.5, Jp)) * 2.7 / NET, -0.4).b - 0.5), lump = M.a * 1.42;
-  float A = max(B.r * 0.92, vQ.z * 0.7) - 0.07 + 0.10 * sw + 0.34 * n2 + 0.16 * n1 - 0.45 * (1.0 - smoothstep(0.12, 0.48, max(B.r, vQ.z * 0.7)));      // the lace ends with its hole
+  float A = max(B.r * 0.80, vQ.z * 0.7) - 0.07 + 0.10 * sw + 0.34 * n2 + 0.16 * n1 - 0.45 * (1.0 - smoothstep(0.12, 0.48, max(B.r, vQ.z * 0.7)));      // the lace ends with its hole
   float edge = hd + 0.22 * n1 + 0.20 * n2 + 0.30 * (lump - 0.86) - 0.36 * (1.0 - smoothstep(0.0, 2.0, he));
   float Ap = 1.32 - 0.62 * smoothstep(0.30, 1.25, sd + 0.35 * n1) - 0.45 * smoothstep(1.2, 2.4, sd) + 0.42 * n2 * smoothstep(0.1, 0.6, sd) - 0.95 * (1.0 - smoothstep(-0.25, 0.45, he + 0.5 * n2));
   A -= 1.25 * vQ.x; Ap -= 1.25 * vQ.x * smoothstep(0.3, 0.7, hd); A = mix(A, max(A, Ap), ok * step(-0.75, hd));
@@ -8673,10 +8673,10 @@ vec3 holes(vec3 c, vec3 P, float T, float lit, float bob){
   float ds = max(wis(Aj) - min(ja.g / 1.6 + oa, jb.g / 1.6 + ob), wis(Ae) - min(ea.g / 1.6 + oa, eb.g / 1.6 + ob));
   float rim = ok > 0.5 && hd > -0.8 && he > -0.36 ? cut(edge, 0.0) : 1.0, dry = smoothstep(-0.10, 0.02, wall);
   float foam = max(cut(d, 0.0), cut(ds, 0.0) * cut(A, 0.56)) * rim * dry, pile = ok * rim * (1.0 - smoothstep(0.9, 1.4, sd)), core = clamp(A * 1.1 - 0.25, 0.0, 1.0);
-  float slot = clamp(1.0 - abs(edge + 0.32 - 0.16 * weak) / (0.42 - 0.22 * weak), 0.0, 1.0) * ok * smoothstep(-0.15, 0.8, he); c = mix(c, vec3(0.070, 0.036, 0.075), cut(slot + 0.08 * sw, 0.26) * 0.92);
+  float slot = clamp(1.0 - abs(edge + 0.42 - 0.24 * weak) / (0.62 - 0.38 * weak), 0.0, 1.0) * ok * smoothstep(-0.15, 0.8, he); c = mix(c, mix(c, vec3(0.330, 0.185, 0.225), 0.72) * (0.90 + 0.5 * n2 + 0.25 * sw), smoothstep(0.02, 0.60, slot));      // the pit is the same water, only deeper: never black
 #ifdef GL_OES_standard_derivatives
   vec2 px = clamp(0.055 / vec2(fw(P.x), fw(P.y)), 1.0, 7.0); float dsh = d + dFdx(d) * px.x * 0.6 - dFdy(d) * px.y * -0.7;
-  c = mix(c, c * vec3(0.34, 0.27, 0.38), clamp(cut(dsh, 0.0) * rim * dry - foam, 0.0, 1.0) * smoothstep(0.45, 0.80, A) * 0.6 * (1.0 - smoothstep(0.02, 0.25, vQ.z)));
+  c = mix(c, c * vec3(0.56, 0.46, 0.58), clamp(cut(dsh, 0.0) * rim * dry - foam, 0.0, 1.0) * smoothstep(0.45, 0.80, A) * 0.6 * (1.0 - smoothstep(0.02, 0.25, vQ.z)));
 #endif
   // the same four flat tones, taken from the sunset: plum, lilac, rose, cream; the crest turned to the sun burns
   float b = 2.3 * tone + 0.20 * n2 + 0.10 * sw + 0.35 * (core - 0.6) + 0.4 * bob + ok * (0.52 * smoothstep(0.0, 0.30, hd) * smoothstep(0.52, 0.12, sd) - 0.14 * smoothstep(0.25, 0.8, sd)) - 0.40 * clamp(lit, 0.0, 0.6);
@@ -8714,7 +8714,7 @@ const Relief = (() => {
   }
   // the drops Denis named: gate 7 (the water upstream stands above the helmet), 19 (the hole up to the neck), 23 (half a
   // metre and a big wave); the weir under the finish stays the biggest. The rest grow out of the map's own drop
-  const KP = HOLE ? 1.35 : 1, KC = HOLE ? 1.75 : 1, KW = TOON ? 1.45 : 1;   // the drawn look: volume matters more there (what the editor sets by hand stays as set)
+  const KP = TOON ? 1.35 : HOLE ? 0.80 : 1, KC = TOON ? 1.75 : HOLE ? 0.85 : 1, KW = TOON ? 1.45 : 1;   // the drawn look: volume matters more there (what the editor sets by hand stays as set)
   const NAMED = { 'Б2': 1.25, 'Б7': 0.75, 'Б9': 0.68, 'Б19': 1.1 };
   const WAVE_K = { 'В15': 1.65 };
   const SLOPE = 0.004, BUCK = 4;
@@ -8846,7 +8846,7 @@ const Relief = (() => {
       const D = d.D, C = d.C;
       const lump = 0.9 + 0.22 * noise(x * 1.7 + 11, y * 1.7);
       let h = -D * bell((dd - 0.5) / 0.42) + C * bell((dd - 1.4) / 0.5) * lump;
-      if (HOLE) h = -D * bell((dd - 0.42) / 0.40) + C * 1.15 * lump * sm((dd - 0.50) / 0.62) * (dd < 1.15 ? 1 : bell((dd - 1.15) / 1.05));
+      if (HOLE) h = -D * bell((dd - 0.42) / 0.40) + C * (TOON ? 1.15 : 1) * lump * sm((dd - 0.50) / 0.62) * (dd < 1.15 ? 1 : bell((dd - 1.15) / 1.05));
       if (dd > 1.4) h += 0.35 * C * Math.sin((dd - 1.4) * 3.3) * Math.exp(-(dd - 1.4) / 1.6);
       z += h * ex; rise = Math.max(rise, h * ex);
       const foamK = d.weak ? 0.6 : clamp(0.55 + d.h, 0, 1);
@@ -8854,7 +8854,7 @@ const Relief = (() => {
       if (dd > 1.5) f = Math.max(f, 0.55 * foamK * Math.exp(-(dd - 1.5) / 2.2) * sm((noise(x * 2.8, y * 0.6) - 0.35) * 2.5));
       if (dd < 0.15 && dd > -0.35) f = Math.max(f, 0.22 * foamK * noise(x * 4, y * 4) * 2);   // the lip
       foam = Math.max(foam, f * ex); if (d.weak) sill = Math.max(sill, f * ex);
-      ao = Math.max(ao, ex * bell((dd - 0.45) / 0.35) * D * 1.3);
+      ao = Math.max(ao, ex * bell((dd - 0.45) / 0.35) * D * (HOLE && !TOON ? 0.35 : 1.3));
       chop = Math.max(chop, 0.75 * ex * bell((dd - 1.6) / 1.2));
     }
     const own = foam; foam = 0;                           // the holes' foam apart from the rest
