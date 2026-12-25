@@ -214,7 +214,7 @@
   <div class="row simOnly" id="rowLeanSim"><div class="ic">◢</div><div><b>крен</b> — чуть поверни телефон вокруг длинной стороны: правый край от себя — крен вправо, левый — влево. Хватает 2–3°, в любой позе. Значок крена — слева над лодкой; тап по нему — «ровно» там, как держишь сейчас.</div></div>
   <div class="row simOnly" id="rowCandleSim"><div class="ic">◤</div><div><b>свеча</b> — крен наружу разворота, туда, куда уходит корма: правый крен + правый широкий, левый зацеп или левый от кормы (и наоборот). Корма под воду, нос вверх, лодка крутится почти на месте. Выровнял — нос падает; гребок в этот момент — лодка выпрыгивает вперёд. В бочке крен вниз по течению держит, вверх — переворачивает.</div></div>
   <div class="row" id="rowGates"><div class="ic">◎</div><div><span class="g">Зелёные</span> ворота по течению, <span class="r">красные</span> — против, из суводи. Ворота берёт <b>голова</b>: вся голова между вешками и часть лодки под линией — одновременно, в нужную сторону. Вешки висят в 20 см над водой: нос и корма проходят под ними, голова — между ними, и гребец сам уводит голову от вешки в последний момент. Касание головой, телом или веслом +2; пропуск или не в ту сторону +50. У красных включается слоумо и камера наезжает на лодку — время заезда при этом идёт честно, как без слоумо.</div></div>
-  <div class="cur" id="curRow"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="45"><output id="curOut">4.5 м/с</output></div>
+  <div class="cur" id="curRow"><span>ТЕЧЕНИЕ</span><input id="cur" type="range" min="24" max="50" value="35"><output id="curOut">3.5 м/с</output></div>
   <div id="best"></div>
   <div class="cur" id="camRow"><span>КАМЕРА</span><div class="seg" id="camSeg"><button data-m="1">с наклоном</button><button data-m="0">строго сверху</button></div></div>
   <div class="cur" id="leanRow"><span>КРЕН</span><div class="seg" id="leanSeg"><button data-m="auto">сам</button><button data-m="tilt">телефоном</button><button data-m="bar">кнопками</button><button data-m="off">выкл</button></div></div>
@@ -3128,9 +3128,10 @@ SIM.VELMAP = {
   'use strict';
   const { clamp, sat, smooth, lerp, bankLo, bankHi, WORLD_TOP, WORLD_BOT, feats, near, lineAt } = SIM;
   let U = 4.5;                                            // main current, m/s
+  let EK = 1;                                             // 0 on still water (training): there an eddy is water like any other
   let FEAT = true;                                        // test hook: disable canal features
   const setFeatures = v => { FEAT = v; };
-  const setCurrent = v => { U = v; };
+  const setCurrent = v => { U = v; EK = sat((v - 0.3) / 1.2); };
   const getCurrent = () => U;
   const featOn = () => FEAT;
   const NONE = [];
@@ -3257,7 +3258,9 @@ SIM.VELMAP = {
     }
     // a tongue in a squeezed jet next to a barrier's jet must not add up past ~1.55 U (the real jets run 6-7 m/s at most)
     { const sp = Math.hypot(vx, vy), cap = 1.45 * U; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; hdx *= cap / sp; hdy *= cap / sp; } }
-    // pass 2: the eddies (override, sharp eddy line): nearly still water, a weak counter-current along the wall
+    // pass 2: the eddies (override, sharp eddy line): nearly still water, a weak counter-current along the wall. ed: how much of an
+    // eddy's water this is (0 the jet, 1 inside)
+    let ed = 0;
     for (let i = 0; i < list.length; i++) {
       const f = list[i]; if (!f.eddy) continue;
       const e = f.eddy;
@@ -3266,6 +3269,7 @@ SIM.VELMAP = {
         if (r > e.R + 0.5) continue;
         const k = 1 - smooth((r - (e.R - 0.35)) / 0.7);
         const vt = e.Ue * U * 4 * (r / e.R) * Math.max(0, 1 - r / e.R), rr = r || 1;
+        ed += (1 - ed) * k;
         vx = vx * (1 - k) + (-dy / rr) * vt * k;
         vy = vy * (1 - k) + (dx / rr) * vt * k;
         hdx *= 1 - k; hdy *= 1 - k; pit *= 1 - k; strip0 *= 1 - k;
@@ -3290,6 +3294,7 @@ SIM.VELMAP = {
       const kb = 1 - smooth((s - (w - del)) / (2 * del));
       const kq = d >= 0 ? 1 - smooth((d - e.Le * 0.82) / (e.Le * 0.18)) : smooth((d + pk + 0.6) / 0.9);
       const k = kb * kq;
+      ed += (1 - ed) * k;
       vx = vx * (1 - k) + (-f.ws * vs) * k;
       vy = vy * (1 - k) + (-vd) * k;
       hdx *= 1 - k; hdy *= 1 - k; pit *= 1 - k; strip0 *= 1 - k;
@@ -3297,7 +3302,7 @@ SIM.VELMAP = {
       if (e.gap > 0.02 && d < 4.5) {
         const kg = (1 - smooth((s - e.gap) / 0.35)) * (1 - smooth((d - 0.5) / 4)) * clamp(e.gap / 0.6, 0.3, 1);
         if (kg > 0) {
-          vy = vy * (1 - kg) - U * 0.75 * kg; vx *= 1 - kg; hdx *= 1 - kg; hdy *= 1 - kg;
+          vy = vy * (1 - kg) - U * 0.75 * kg; vx *= 1 - kg; hdx *= 1 - kg; hdy *= 1 - kg; ed *= 1 - kg;
           if (aux) { calm *= 1 - kg; turb += 0.5 * kg; foam += 0.25 * kg; }
         }
       }
@@ -3308,7 +3313,7 @@ SIM.VELMAP = {
         turb = turb * (1 - 0.8 * k) + 0.9 * seam;
       }
     }
-    o.vx = vx; o.vy = vy; o.hdx = hdx; o.hdy = hdy; o.pit = pit; o.strip = strip0; o.hs = hs;
+    o.vx = vx; o.vy = vy; o.hdx = hdx; o.hdy = hdy; o.pit = pit; o.strip = strip0; o.hs = hs; o.ed = ed * EK;
     if (aux) { o.foam = foam; o.turb = Math.min(1.5, turb); o.calm = calm; o.glassy = glassy; o.hole = hole; o.wave = wave; o.pile = pile; }
     return o;
   }
@@ -3620,6 +3625,17 @@ SIM.VELMAP = {
     ['CDLF', 0.7, 0, 3, 'свеча', 'как быстро «кончается» широкий для свечи (1/с)'],
     ['CDLR', 0.25, 0, 1, 'свеча', 'на свече лодка дольше остаётся «отпущенной» (кант держит кручение)'],
     ['EDGEST', 0.75, 0, 2, 'крен', 'кант на ходу заворачивает лодку в сторону крена (рад/с²)'],
+    ['EDV', 1.4, 0.5, 4, 'суводь', 'залетел со струи быстрее этого (м/с относительно воды суводи) — суводь хватает лодку'],
+    ['EDTURN', 3.5, 0, 8, 'суводь', 'залетел в суводь: как сильно она сама закручивает лодку носом вверх (рад/с)'],
+    ['EDL', 0.8, 0, 4, 'суводь', 'залетел в суводь: как быстро гаснет ход (1/с)'],
+    ['EDQ', 0.2, 0, 1, 'суводь', 'залетел в суводь: добавка гашения на большой скорости (1/м)'],
+    ['EDREL', 0.8, 0, 1, 'суводь', 'крен от суводи: насколько свободно лодка при этом крутится'],
+    ['EDSLIDE', 0.85, 0.2, 2, 'суводь', 'крен от суводи: как борт держит воду, пока лодка скользит (меньше — дольше несёт вниз)'],
+    ['EDFLAT', 0.24, 0.2, 5, 'суводь', 'залетел ровно: за сколько секунд вода закусывает корму и переворачивает'],
+    ['EDBAD', 0.13, 0.1, 5, 'суводь', 'залетел с креном на суводь: то же (с)'],
+    ['EDB0', 1.8, 0.5, 5, 'суводь', 'медленнее этого боком — не закусывает (м/с)'],
+    ['EDMEM', 1.2, 0.2, 5, 'суводь', 'после скольжения: как быстро пропадает запас на свечу (1/с)'],
+    ['EDSW', 0.8, 0, 1.2, 'суводь', 'после скольжения: сколько он даёт свече без гребка (как сила гребка)'],
     ['HOLEBAD', 1, 0.3, 3, 'бочка', 'крен на течение (вверх): как быстро бочка переворачивает (множитель к злости бочки)'],
     ['HOLEFLAT', 0.3, 0, 1.5, 'бочка', 'без крена: как быстро переворачивает (1/с)'],
     ['HOLEWIN', 0.4, 0.15, 1, 'бочка', 'окно, чтобы перекинуть крен на пену: столько секунд до и после захода'],
@@ -4139,6 +4155,7 @@ SIM.VELMAP = {
   const NONE = [], BK = {}, PD = [0, 0, 0, 0];
   const LATP = [[1.40, 0.07], [0.70, 0.20], [0.0, 0.46], [-0.70, 0.20], [-1.40, 0.07]];
   const HW = [0.12, 0.23, 0.30, 0.23, 0.12], STR = [0, 0, 0, 0, 0], PIT = [0, 0, 0, 0, 0];              // v32: how much each of those points counts as «in the hole»
+  const TW = [0.24, 0.32, 0.28, 0.12, 0.04];               // v34: the same points as an eddy takes hold of the hull: by its bow half
   const LATI = LATP.reduce((s, p) => s + p[1] * p[0] * p[0], 0);
 
   // ---------- a hole: how it is ridden and how it turns you over (v32) ----------
@@ -4149,7 +4166,8 @@ SIM.VELMAP = {
   }
   // b.offT: seconds since the boat was last leaned away from the pile (its upstream side down), b.holeIn: seconds in the hole,
   // b.foamIn: seconds since it came onto the foam, b.swT: seconds since the lean was thrown over onto the pile
-  function holeRide(b, h, inH, onFoam, dsS, leanS, ur, c, dt, ev) {
+  // rE: how fast an eddy turns the boat over now (1/s, 0 none), sE: onto which side (v34)
+  function holeRide(b, h, inH, onFoam, dsS, leanS, ur, c, dt, ev, rE, sE) {
     const auto = !!b.leanAuto, off = leanS === -dsS && !auto, on = leanS === dsS;
     b.offT = off ? 0 : (b.offT === undefined ? 9 : b.offT) + dt;
     if (on && !b.wasOn) { b.swT = 0; b.swOk = b.offT < P.HOLEWIN && !auto; } else b.swT = (b.swT === undefined ? 9 : b.swT) + dt;
@@ -4175,12 +4193,31 @@ SIM.VELMAP = {
       if (b.brace > 0) r = wrong ? r * 0.35 : -1; else if (b.brace < 0 && !on) r = Math.max(r, 0.55 * P.HOLEBAD);
       if (r > 0) r *= A * smooth((inH - 0.2) / 0.4);
     }
-    const t0 = b.tip || 0; b.tip = clamp(t0 + r * dt, 0, 1); b.tipS = -dsS;
+    const t0 = b.tip || 0;
+    if (rE > 0 && rE > r) { r = rE; b.tipS = sE; b.tipE = true; } else if (r > 0 || t0 <= 0 || !b.tipE) { b.tipS = -dsS; b.tipE = false; }
+    b.tip = clamp(t0 + r * dt, 0, 1);
     if (t0 < TIPJ && b.tip >= TIPJ) ev('edge');
     b.holeT = b.tip;
     if (b.tip >= 1) { b.cap = 2.5; b.capT = 0; b.tip = 0; b.holeT = 0; b.holeIn = 0; b.ctrl = null; ev('capsize'); }
   }
   const TIPJ = 0.4;
+
+  // ---------- the automatic lean (крен «сам»): what a paddler does without thinking ----------
+  // flying into an eddy: off its water (the leading edge up) until the boat has slowed down · the candle when asked (a turning
+  // stroke held: out of the spin) · in a hole: downstream, the upstream edge up (after half a second: riding the foam well is for a
+  // hand on the lean) · sliding sideways through the water (an eddy line, a skid): the leading edge up · a turn on the move: into
+  // it, the hull carves. A new lean must hold 80 ms, going level 300 ms: no flicker. m: { s, t }, kept by the caller
+  function autoLean(b, m, dt) {
+    let want = 0;
+    const w = b.w || 0, slip = b.slip || 0, ur = b.ur || 0, hole = (b.inHole || 0) > 0.3;
+    if (!hole && (b.edH || 0) > 0.03 && Math.abs(b.edS || 0) > (b.candleReq ? 2.1 : 1.2)) want = -Math.sign(b.edS);
+    else if (b.candleReq && Math.abs(w) > 0.7) want = -Math.sign(w);
+    else if (hole) want = (b.holeIn || 0) > 0.5 ? (Math.sin(b.th) < 0 ? 1 : -1) : 0;
+    else if (Math.abs(slip) > 0.7) want = -Math.sign(slip);
+    else if (Math.abs(w) > 0.6 && ur > 1.2) want = Math.sign(w);
+    if (want !== m.s) { m.t += dt; if (m.t > (want === 0 ? 0.3 : 0.08)) { m.s = want; m.t = 0; } } else m.t = 0;
+    return m.s;
+  }
 
   // ---------- physics step ----------
   const aux = {};
@@ -4221,6 +4258,9 @@ SIM.VELMAP = {
     // hop: come onto it leaned the other way, the edge that meets the pile is up, and the boat hops over the pit
     const dsS = fx < 0 ? 1 : -1, onDs = leanS === dsS, hop = b.hopT > 0;
     let sAW = 0, pitA = 0, stripA = 0, hf = aux.hs;
+    // v34 (Denis): a boat that flies into an eddy off the jet. edH: the share of the hull in its water and still carrying the jet's
+    // run, edT: the same by the bow half; edS / edU: how fast it goes sideways / along itself through that water
+    let edH = 0, edT = 0, edS = 0, edU = 0;
     const ridden = capsized ? 0 : Math.min(1, (b.strip || 0) * 1.4) * (b.acrossH || 0);
     for (let i = 0; i < LATP.length; i++) {
       const a = LATP[i][0], wgt = LATP[i][1];
@@ -4239,7 +4279,17 @@ SIM.VELMAP = {
       sAW += wgt * a * wy;   // v24: a hole's water turns the hull only HOLEYAW as hard (Denis: it threw the boat about)
       const sl = b.vx * rx + b.vy * ry - wl;
       const ke = (i === 0 || i === 4) ? kEdge : (i === 1 || i === 3) ? 0.5 + 0.5 * kEdge : 1;
-      const f = -(P.KL2 * sl * Math.abs(sl) + P.KL1 * sl) * wgt * ke * kd * kRel * (1 + 0.5 * (kCatch - 1)) * kh;
+      let kr = kRel;
+      if (w.ed > 0.01) {
+        const ex = b.vx - w.vx, ey = b.vy - w.vy, hp = w.ed * smooth((-ey - P.EDV) / 1.6);     // (downstream is -y: only the run brought in with the jet counts)
+        if (hp > 0) {
+          const v2 = ex * ex + ey * ey, q = P.MF * HW[i] * hp * (P.EDL + P.EDQ * Math.sqrt(v2)) * (0.2 + 0.8 * sl * sl / v2);
+          Fx -= q * ex; Fy -= q * ey;                      // the still water stops it, the more the further it has turned across its way ...
+          kr = lerp(kRel, leanS === -Math.sign(sl) ? P.EDSLIDE : 1, hp);   // ... leaned away from the eddy the hull skids over it, flat its side digs in
+          edH += HW[i] * hp; edT += TW[i] * hp; edS += HW[i] * hp * sl; edU += HW[i] * hp * (ex * fx + ey * fy);
+        }
+      }
+      const f = -(P.KL2 * sl * Math.abs(sl) + P.KL1 * sl) * wgt * ke * kd * kr * (1 + 0.5 * (kCatch - 1)) * kh;
       Fx += f * rx; Fy += f * ry;
     }
     b.pit = pitA; b.strip = stripA; b.inPit = hf ? pitA * hf.hole.sizeK * (hf.hole.weak ? 0.45 : 1) : 0;
@@ -4262,6 +4312,17 @@ SIM.VELMAP = {
     // the current swings the bow downstream hard (peel-out); an eddy turns the bow upstream only gently
     const kDn = 0.5 + 0.5 * Math.tanh(-wW * fx * 4);
     const wWe = wW * lerp(P.KUP, P.KDN, kDn);
+    // v34: ... but a boat flying into one is turned hard: its bow stands in the still water, the stern still runs on. Leaned away
+    // from the eddy the hull is off its edge: it skids and spins freely; flat it tracks, and the water bites the side that leads
+    if (edH > 0) { edS /= edH; edU /= edH; }
+    const edSd = Math.sign(edS), edOk = leanS !== 0 && leanS === -edSd;   // edSd: the side that leads through the eddy's water (1 right, -1 left)
+    b.edH = edH; b.edS = edS;
+    if (edH > 0.01 && !capsized) {
+      const v = Math.hypot(edS, edU) || 1, wE = -edSd * P.EDTURN * edT * 2 * Math.abs(edS) / v * Math.max(0, edU) / v;
+      if ((wE - b.w) * wE > 0) T += P.I * 6 * (wE - b.w);
+    }
+    // the skid, remembered for a moment after it: its run is what the candle's lean, thrown over then, spins on
+    b.skid = capsized ? 0 : Math.max(edOk ? smooth(edH / 0.4) : 0, (b.skid || 0) - dt * P.EDMEM);
 
     // the paddle (sim/paddle.js): strokes and holds put their forces on the hull
     const bk = BK;
@@ -4270,17 +4331,20 @@ SIM.VELMAP = {
     Fx = bk.Fx; Fy = bk.Fy; T = bk.T;
     // on the candle the bow is out of the water: the same push turns the boat more (a bow draw hangs on the bow itself: a little)
     if (b.cdl > 0.02) T *= 1 + P.CDLT * b.cdl * (b.ctrl && b.ctrl.planted && b.ctrl.draw ? P.CDLTD : 1);
-    const c = b.ctrl, relT = bk.relT;
+    const c = b.ctrl; let relT = bk.relT;
     let carve = bk.carve;
     if (!(c && c.planted)) { carve = P.WCARVE * (b.relW || 0); }       // still on edge after a sweep: the spin carves on
     // leaning into a turn on the move: the hull carves (keeps its run) instead of skidding
     if (Math.abs(b.lean || 0) > 0.5 && Math.sign(b.lean) === Math.sign(b.w) && Math.abs(ur) > 1.2 && !(b.cdl > 0.2)) carve = Math.max(carve, P.LEANCARVE * Math.abs(b.lean));
+    carve *= 1 - edH;                                      // v34: skidding into an eddy it does not carve either: the run is lost
     carve *= 1 - (b.cdl || 0);                             // on the candle the boat pivots on its tail: it does not carve, the run bleeds off
     b.relW = (b.relW || 0) * Math.max(0, 1 - dt * (c && c.planted ? 0 : 5));
     // release state: an edged hull with a planted sweep spins freely; flat and tracking otherwise
     // after a sweep the edged hull spins on (glides) until a new blade is planted, which catches the turn
     // leveled out of a candle: the hull is flat again, the bow drops and catches the spin (the release is over)
     const leveled = !b.leanIn && (b.cdl || 0) > 0.1;
+    if (edOk) relT = Math.max(relT, P.EDREL * smooth(edH / 0.3));
+    if (leanS !== 0 && leanS === -Math.sign(b.w) && b.skid > 0.1) { const k = smooth((b.skid - 0.1) / 0.4); relT = Math.max(relT, 0.9 * k); b.swE = Math.max(b.swE || 0, P.EDSW * k); }   // out of a skid onto the candle
     b.rel += (relT - b.rel) * Math.min(1, dt * (relT > b.rel ? 25 : c && c.planted ? 9 : leveled ? P.CDLX : P.RELD * (1 - P.CDLR * (b.cdl || 0))));
     // the candle (свеча): leaning OUT of the spin (toward the side the stern swings to) drops the stern's leading edge: the water
     // piles onto the tail and sinks it, the bow lifts. Lean right: a right wide, a left draw or a left stern stroke (all spin the
@@ -4351,14 +4415,21 @@ SIM.VELMAP = {
     // arc instead of pivoting; a gentle carve, slower than ~20 deg/s, is left alone)
     const against = leanSide !== 0 && leanSide === spinSide ? smooth((Math.abs(b.w) - 0.3) / 0.2) : 0;
     // rotation: follows the water's own turning along the hull (eddy lines, holes), the moving hull tracks (keel)
-    const kFree = (1 - P.REL * b.rel) * (leveled ? 1 + P.CDLC * b.cdl : 1 - P.CDLD * b.cdl) * (1 + P.AGAINST * against);
+    const kFree = (1 - P.REL * b.rel) * (leveled ? 1 + P.CDLC * b.cdl : 1 - P.CDLD * b.cdl) * (1 + P.AGAINST * against * (1 - smooth(b.skid / 0.5)));
     const cdlK = Math.max(b.cdl, 0.12 * (b.back || 0));   // lying back sinks the stern a little: a touch less keel (v19)
     T -= P.I * ((b.w - wWe) * P.TAU0 + b.w * P.TAU1 * Math.min(P.URK, Math.abs(ur)) * (1 - cdlK)) * kFree;   // no keel with the tail sunk
     // v32: riding a hole and going over in it (Denis, 2026-12-25)
     if (!capsized) {
       const inH = across * Math.min(1, (pitA + stripA) * 1.25);
       b.brace = c && c.planted && (c.brace || c.rudder || (c.stillT || 0) > 0.12) ? (c.side === dsS ? 1 : -1) : 0;
-      holeRide(b, hf && hf.hole, inH, stripA * across, dsS, leanS, ur, c, dt, ev);
+      // v34: flown into an eddy without a lean away from it: its water bites the edge that leads and rolls the boat over it. Not
+      // for a bow that only brushes the line, a stern still in it on the way out (edT), nor for a boat that has slowed down
+      let rE = 0;
+      if (edT > 0.2 && !edOk && Math.abs(edS) > P.EDB0 && !b.leanOff) {   // (leanOff: the player has switched the lean off, he has nothing to save himself with)
+        const prop = c && c.planted && c.side === -edSd && (c.brace || c.draw || c.rudder) ? 0.4 : 1;   // (a blade to lean on, on the side away from the eddy's water)
+        rE = smooth((edT - 0.2) / 0.5) * smooth((Math.abs(edS) - P.EDB0) / 1.4) * prop / (leanS === edSd ? P.EDBAD : P.EDFLAT) * (1 - Math.min(1, (pitA + stripA) * 1.5));   // (where a hole reaches into the line, the hole's own rules)
+      }
+      holeRide(b, hf && hf.hole, inH, stripA * across, dsS, leanS, ur, c, dt, ev, rE, edSd);
     } else {
       b.capT += dt; b.cap -= dt;
       const flush = b.inHole > 0.2 ? 160 : 0;              // the paddler's body hangs in the deep current: flushed out
@@ -4568,7 +4639,7 @@ SIM.VELMAP = {
     if (hit > 0.6) ev('bump', hit);
   }
 
-  Object.assign(SIM, { step, judge, collide, LATP, LATI });
+  Object.assign(SIM, { step, judge, collide, autoLean, LATP, LATI });
 })();
 
 /* ===== render/core.js — the GFX namespace: small helpers of the drawing modules. GFX.grids: the water grid now in use ===== */
@@ -8119,7 +8190,7 @@ if (typeof module !== 'undefined') module.exports = Synth;
    the page frame) the lean moves to two buttons at the bottom of the screen. Keys: ← → or A D. ===== */
 (() => {
   'use strict';
-  const G = GAME, $ = G.$;
+  const G = GAME, S = SIM, $ = G.$;
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
   const L = G.lean = {
     mode: store.get('vel_lean2') || 'auto',    // 'auto' (the paddler leans by himself) | 'tilt' | 'bar' | 'off'
@@ -8259,28 +8330,15 @@ if (typeof module !== 'undefined') module.exports = Synth;
       if (L.state === 0 && a < off) L.zero += (L.rawF - L.zero) * Math.min(1, dt * 0.25);
       tilt = L.state;
     }
-    if (L.mode === 'auto') tilt = autoLean(G.boat, dt);
+    if (L.mode === 'auto') tilt = S.autoLean(G.boat, auto, dt);
     L.out = L.key || L.bar || tilt;
     G.boat.leanAuto = L.mode === 'auto' && !L.key && !L.bar;
+    G.boat.leanOff = L.mode === 'off' && !L.key && !L.bar;
     G.boat.leanIn = G.running && !G.boat.cap ? L.out : 0;
     L.back = L.keyB || L.bState;
     G.boat.backIn = G.running && !G.boat.cap ? L.back : 0;
   }
-  // ---------- the automatic lean: what a paddler does without thinking ----------
-  // the candle when asked (a turning stroke held: out of the spin) · in a hole: downstream, the upstream edge up (after half a second) · sliding
-  // sideways through the water (an eddy line, a skid): the leading edge up · a turn on the move: into it, the hull carves.
-  // A new lean must hold 80 ms, going level 300 ms: no flicker.
-  let aState = 0, aT = 0;
-  function autoLean(b, dt) {
-    let want = 0;
-    const w = b.w || 0, slip = b.slip || 0, ur = b.ur || 0;
-    if (b.candleReq && Math.abs(w) > 0.7) want = -Math.sign(w);
-    else if ((b.inHole || 0) > 0.3) want = (b.holeIn || 0) > 0.5 ? (Math.sin(b.th) < 0 ? 1 : -1) : 0;   // v32: it saves you, but half a second late; riding the foam well is for a hand on the lean
-    else if (Math.abs(slip) > 0.7) want = -Math.sign(slip);
-    else if (Math.abs(w) > 0.6 && ur > 1.2) want = Math.sign(w);
-    if (want !== aState) { aT += dt; if (aT > (want === 0 ? 0.3 : 0.08)) { aState = want; aT = 0; } } else aT = 0;
-    return aState;
-  }
+  const auto = { s: 0, t: 0 };                       // the automatic lean's memory (SIM.autoLean)
   function setMode(m) { L.mode = m; store.set('vel_lean2', m); if (m !== 'tilt') L.state = 0; status(L.got ? 'работает' : L.fallback ? (L.st || '') : 'включится на старте (айфон спросит доступ)'); }
   function setInv(v) { L.inv = v; store.set('vel_lean_inv', v ? '1' : '0'); }
   function setDeg(v) { L.deg = v; store.set('vel_tilt_deg5', String(v)); }
@@ -8357,7 +8415,7 @@ if (typeof module !== 'undefined') module.exports = Synth;
   const each = (list, f) => { for (const ft of list || []) f(ft); };
   // [id, group, name, what it does, min, max, default, how to show it, apply, raw keys it moves]
   const MACROS = [
-    ['view', 'картинка', 'обзор', 'сколько видно в обычном режиме (вне слоумо): больше — камера выше, видно больше реки; меньше — ближе к лодке', 60, 200, 100,
+    ['view', 'картинка', 'обзор', 'сколько видно в обычном режиме (вне слоумо): больше — камера выше, видно больше реки; меньше — ближе к лодке', 60, 200, 78,
       v => v + '%', v => { G.viewK = 100 / v; }, []],
     ['slow', 'у красных ворот', 'слоумо', 'когда подъезжаешь к красным, время замедляется. 0 — выкл', 0, 75, 60,
       v => (v < 1 ? 'выкл' : (100 / (100 - v)).toFixed(1) + '× медленнее'), v => { G.focusCfg.slow = 1 - v / 100; }, []],
@@ -9584,8 +9642,8 @@ const Sync = (() => {
   // ---------- screens ----------
   const startEl = $('start'), finEl = $('finish'), cur = $('cur'), curOut = $('curOut'), dbgEl = G.readout.el;
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
-  { const sv = store.get('vel2_cur'); if (sv) cur.value = sv; }
-  const applyCur = () => { const v = cur.value / 10; curOut.textContent = v.toFixed(1) + G.trs(' м/с'); if (!G.training) S.setCurrent(v); store.set('vel2_cur', cur.value); };
+  { const sv = store.get('vel3_cur'); if (sv) cur.value = sv; }   // (v34: 3.5 m/s to start with, a new key)
+  const applyCur = () => { const v = cur.value / 10; curOut.textContent = v.toFixed(1) + G.trs(' м/с'); if (!G.training) S.setCurrent(v); store.set('vel3_cur', cur.value); };
   cur.addEventListener('input', applyCur); applyCur();
   const bestKey = () => 'vel3_best_' + S.getCurrent().toFixed(1) + (G.editor && G.editor.own ? '_own' : '');   // v13 (1:1 map): records start over; own gates apart
   function showBest() { const b = parseFloat(store.get(bestKey())); $('best').textContent = b ? G.tr('лучший: {0}', G.fmt(b)) : ''; }
