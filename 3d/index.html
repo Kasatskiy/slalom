@@ -192,7 +192,7 @@
 <div id="leanBar" data-s="0"><div>◀ КРЕН</div><div>КРЕН ▶</div></div>
 <div class="scr on" id="start"><div class="card tall">
   <h1>СЛАЛОМ<span>.</span></h1>
-  <div class="sub">Велтрусы · 247 м · 36 ворот · 1:1</div>
+  <div class="sub">Велтрусы</div>
   <div class="cur" id="ctlRow"><span>УПРАВЛЕНИЕ</span><div class="seg" id="ctlSeg"><button data-m="easy">просто</button><button data-m="sim">симулятор</button></div></div>
   <div class="row" id="rowHalves"><div class="ic">⛵</div><div>левая половина экрана — весло слева, правая — справа. Верх экрана — всегда нос.</div></div>
   <div class="gst ezOnly">
@@ -5267,7 +5267,7 @@ const GAME = {};
     'ворота {0} · чисто': 'porte {0} · propre', 'ворота {0} · +2 {1}': 'porte {0} · +2 {1}',
     'голова прошла, лодка — нет: не засчитано': 'la tête est passée, pas le bateau : non comptée',
     'ОВЕРКИЛЬ': 'CHAVIRÉ', 'ЭСКИМОС!': 'ESQUIMAUTAGE !',
-    'лучший: {0}': 'record : {0}', 'новый рекорд': 'nouveau record',
+    'Велтрусы · {0} м · {1} ворот · 1:1': 'Veltrusy · {0} m · {1} portes · 1:1', 'лучший: {0}': 'record : {0}', 'новый рекорд': 'nouveau record',
     'касания: {0}': 'touches : {0}', 'без касаний': 'aucune touche', 'пропуски: {0}': 'portes ratées : {0}', 'все ворота пройдены': 'toutes les portes passées',
     // HUD, readout
     'трен.': 'entr.', 'СВЕЧА': 'CHANDELLE', 'КРЕН': 'GÎTE',
@@ -5351,7 +5351,7 @@ const GAME = {};
     ['#tCell small', 'TEMPS'], ['#hud .cell:nth-child(3) small', 'PORTES'], ['#hud .cell:nth-child(4) small', 'PÉNALITÉS'],
     ['#dbgStroke', 'coup : —'],
     ['#leanBar div:first-child', '◀ GÎTE'], ['#leanBar div:last-child', 'GÎTE ▶'],
-    ['#start h1', 'SLALOM<span>.</span>'], ['#start .sub', 'Veltrusy · 247 m · 36 portes · 1:1'],
+    ['#start h1', 'SLALOM<span>.</span>'],
     ['#ctlRow > span', 'COMMANDES'], ['#ctlSeg [data-m=easy]', 'simple'], ['#ctlSeg [data-m=sim]', 'simulateur'],
     ['#rowHalves > div:last-child', 'moitié gauche de l’écran = pagaie à gauche, moitié droite = à droite. Le haut de l’écran, c’est toujours l’avant du bateau.'],
     ['.gst.ezOnly', `<i>•</i><div><b>tape</b> : coup d’avant à pleine force. Alterne gauche-droite pour accélérer ; une tape pendant un coup se met en attente</div>
@@ -7774,7 +7774,7 @@ const Sync = (() => {
   const applyCur = () => { const v = cur.value / 10; curOut.textContent = v.toFixed(1) + G.trs(' м/с'); if (!G.training) S.setCurrent(v); store.set('vel3_cur', cur.value); };
   cur.addEventListener('input', applyCur); applyCur();
   const bestKey = () => 'vel5_best_' + S.getCurrent().toFixed(1) + (G.editor && G.editor.own ? '_own' : '');   // v13 (1:1 map): records start over; own gates apart
-  function showBest() { const b = parseFloat(store.get(bestKey())); $('best').textContent = b ? G.tr('лучший: {0}', G.fmt(b)) : ''; }
+  function showBest() { const b = parseFloat(store.get(bestKey())); $('best').textContent = b ? G.tr('лучший: {0}', G.fmt(b)) : ''; startEl.querySelector('.sub').textContent = G.tr('Велтрусы · {0} м · {1} ворот · 1:1', Math.round(S.START_Y - S.FINISH_Y), S.GATES.length); }
   cur.addEventListener('change', showBest); showBest();
   function reset() {
     if (River.live && River.load()) River.all = true;      // every run starts on the same water
