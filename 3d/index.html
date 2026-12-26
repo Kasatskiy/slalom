@@ -510,7 +510,7 @@ SIM.VELMAP = {
   const wallX = (ws, y) => (ws < 0 ? bankLo(y) : bankHi(y));
   const START_Y = -MAP.start, FINISH_Y = -MAP.finish;
   const WORLD_TOP = FINISH_Y - 26, WORLD_BOT = 32;
-  const BRIDGE = [-MAP.bridge[0], -MAP.bridge[1]];
+  const BRIDGE = [-MAP.bridge[0], -MAP.bridge[1]];         // (the editor can move it: build)
   const bankPts = side => { const out = []; for (let s = -WORLD_BOT - 4; s <= -WORLD_TOP + 8; s += 4) { const y = -s; out.push([y, side < 0 ? bankLo(y) : bankHi(y)]); } return out; };
   // map (s, x | 'W' | 'W-2') -> world [x, y]
   const W2 = (s, x) => { const y = -s; if (typeof x === 'string') return [bankHi(y) - (x.length > 1 ? parseFloat(x.slice(2)) : 0), y]; return [bankLo(y) + x, y]; };
@@ -553,6 +553,7 @@ SIM.VELMAP = {
   const BUCK = 4, BY0 = WORLD_TOP - 40, buckets = [], NONE = [];
   function build(map) {
     for (const A of [feats, solids, holes, sills, eddies, waves]) A.length = 0;
+    { const g = map.bridge || MAP.bridge; BRIDGE[0] = -g[0]; BRIDGE[1] = -g[1]; }
     // ---------- П: solid structures (wooden boxes, rows of tyres, beams, the concrete triangle); sills lie under the water ----------
     for (const st of map.structures) {
       if (!st.seen) continue;                                // only on the old plan, nobody has seen it: not in the water
@@ -690,7 +691,107 @@ SIM.VELMAP = {
   // o: {vx, vy, foam, turb, calm, glassy, hole, wave}
   const { eddyW, eddyWidth } = SIM;
   const PIT1 = 0.66;                                      // where a hole's pit ends and its foam strip begins, m below the ledge (the drawn foam starts here too)
-  function field(x, y, o, aux) {
+  const Q0 = { vx: 0, vy: 0, hdx: 0, hdy: 0, pit: 0, strip0: 0, hs: null, foam: 0, turb: 0, calm: 0, glassy: 0, hole: 0, wave: 0, pile: 0 }, E0 = { k: 0, kg: 0, vx: 0, vy: 0, r: 0, s: 0, w: 0, del: 0, kq: 0, qe: 0, eta: 0, d: 0 };
+  // the water of one eddy at a point: k — how much of the water there is its own, vx, vy — how that moves (u: the main current), kg — the
+  // water shooting through a gap between its wall and the bank. False: outside it
+  function eddyFlow(f, x, y, o, u) {
+    const e = f.eddy;
+    o.kg = 0;
+    if (e.round) {                                         // a round one behind a block: turns slowly on the spot
+      const dx = x - e.cx, dy = y - e.cy, r = Math.hypot(dx, dy);
+      if (r > e.R + 0.5) return false;
+      const vt = e.Ue * u * 4 * (r / e.R) * Math.max(0, 1 - r / e.R), rr = r || 1;
+      o.k = 1 - smooth((r - (e.R - 0.35)) / 0.7); o.vx = (-dy / rr) * vt; o.vy = (dx / rr) * vt; o.r = r;
+      return true;
+    }
+    const d = e.yo - y, pk = e.pocket;
+    if (d < -(pk + 0.6) || d > e.Le) return false;
+    const s = f.ws < 0 ? x - bankLo(y) : bankHi(y) - x;
+    const w = eddyWidth(e, y);
+    if (w < 0.05) return false;
+    const del = 0.12 + 0.006 * Math.max(0, d);
+    if (s > w + 2.5 * del) return false;
+    const qe = sat(d / e.Le), eta = Math.min(1.25, s / w);
+    // a hard eddy: a real counter-current (~a third of the jet) back up along the wall over almost all its length, right up
+    // to a sharp eddy line; only in its last fifth does it drift downstream to join the current at the next barrier (Denis)
+    const env = d < 0 ? 0.15 : smooth(qe / 0.1) * (1 - smooth((qe - 0.72) / 0.28));
+    const drift = d < 0 ? 0 : 0.5 * smooth((qe - 0.78) / 0.22) * (0.6 + 0.4 * Math.min(1, eta));
+    // (Denis: lower down an eddy runs weaker — at its end the current back up is a quarter less than at the top)
+    const vd = -e.Ue * u * (1 - 0.25 * qe) * (1 - 1.3 * eta * eta * eta) * env + drift * u;       // downstream-positive
+    const vs = e.Ue * u * (w / e.Le) * Math.sin(Math.PI * Math.min(1, eta)) * Math.cos(Math.PI * qe) * 1.3 * (d < 0 ? 0.3 : 1);
+    const kb = 1 - smooth((s - (w - del)) / (2 * del));
+    const kq = d >= 0 ? 1 - smooth((d - e.Le * 0.82) / (e.Le * 0.18)) : smooth((d + pk + 0.6) / 0.9);
+    o.k = kb * kq; o.vx = -f.ws * vs; o.vy = -vd;
+    o.s = s; o.w = w; o.del = del; o.kq = kq; o.qe = qe; o.eta = eta; o.d = d;
+    if (e.gap > 0.02 && d < 4.5) o.kg = (1 - smooth((s - e.gap) / 0.35)) * (1 - smooth((d - 0.5) / 4)) * clamp(e.gap / 0.6, 0.3, 1);
+    return true;
+  }
+  // what a hole and a wave do to the water of a point q
+  function holeFlow(f, x, y, q, aux) {
+    const h = f.hole;
+    if (x < h.x0 - 1.4 || x > h.x1 + 1.4) return;
+    const yl = lineAt(h.pts, x, 1), Lh = Math.max(PIT1 + h.fw + 0.4, lineAt(h.pts, x, 2)), Lf = Math.max(Lh, lineAt(h.pts, x, 3));
+    const d = yl - y;                                  // downstream distance from the drop line
+    if (d < -2.4 || d > Lf + 12) return;
+    const eL = h.openL ? x - h.x0 : 9, eR = h.openR ? h.x1 - x : 9;
+    const ke = smooth(Math.min(eL, eR) / 1.1);
+    const inX = x >= h.x0 && x <= h.x1 ? 1 : 0;
+    if (d < 0) {                                       // tongue: smooth green water accelerating over the obstacle
+      const kt = smooth((d + 2.4) / 2.4) * ke * inX;
+      q.vy *= 1 + 0.20 * kt; if (aux) q.glassy = Math.max(q.glassy, kt * (h.weak ? 0.6 : 1));
+    } else if (d < Lh) {
+      // v32 (Denis): three strips. The pit, PIT0..PIT1 behind the ledge: the water runs back upstream, sucks the boat in and
+      // stops it. The foam strip, h.fw wide: near the pit it still draws you in a little, at its far edge it lets you go, so
+      // a boat balances on it. Behind it the slow aerated water runs off downstream, faster and faster
+      const F1 = PIT1 + h.fw, kb = smooth(d / 0.22), kk = kb * ke * inX, vx0 = q.vx, vy0 = q.vy;
+      const kP = 1 - smooth((d - PIT1 + 0.12) / 0.24), kOut = smooth((d - F1) / Math.max(1, 0.75 * (Lh - F1)));
+      const kF = (1 - kP) * (1 - smooth((d - F1 + 0.1) / 0.3)), qf = (d - PIT1) / h.fw;
+      const suck = h.Uh * U, strip = lerp(0.045 * h.Uh / 0.41 * U + 0.05 * U, -0.17 * U, clamp(qf, 0, 1));   // + upstream
+      const back = suck * kP + (1 - kP) * lerp(strip, q.vy, kOut);
+      q.vy = q.vy * (1 - kk) + back * kk;
+      q.vy -= 0.28 * U * kb * (1 - ke) * (kP + 0.6 * kF) * (inX || smooth(1 - Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1)) / 1.4));
+      const mid = kk * (kP + 0.25 * kF);
+      if (f.ws) q.vx += f.ws * 0.10 * U * mid; else q.vx += -Math.sign(x - h.mid) * smooth(Math.abs(x - h.mid) / 0.5) * smooth(Math.min(x - h.x0, h.x1 - x) / 1.8) * 0.08 * U * mid;
+      q.hdx += q.vx - vx0; q.hdy += q.vy - vy0;
+      if (kk * kP > q.pit) { q.pit = kk * kP; q.hs = f; } if (kk * kF > q.strip0) { q.strip0 = kk * kF; q.hs = f; }
+      if (aux) {
+        const Lc = Math.min(Lh, 1.6 + 0.8 * h.sizeK), core = 1 - smooth((d - 0.55 * Lc) / (0.45 * Lc + 0.01)), kv = kb * smooth((Lh - d) / 0.45);
+        const outD = inX ? 0 : Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1));
+        q.hole = Math.max(q.hole, kk * Math.max(kP, kF) * h.sizeK * (h.weak ? 0.45 : 1));
+        q.foam += (h.weak ? 0.55 : 1.15) * kv * (0.3 + 0.7 * ke) * Math.exp(-outD / 0.5) * (0.8 + 0.25 * h.sizeK) * (0.55 + 0.45 * core);
+        q.turb += 0.9 * kv * (0.7 + 0.3 * h.sizeK) * (0.5 + 0.5 * core);
+      }
+    } else {                                           // outflow, boils, the foam carried on, the wave train
+      const dd = d - Lh;
+      const ko = Math.exp(-dd / 2.2) * ke * inX;
+      q.vx += (x - h.mid) * 0.05 * U * ko;
+      const wv = Math.cos(2 * Math.PI * (dd - 0.4) / 2.2) * Math.exp(-dd / (h.weak ? 6 : 4.5)) * smooth(dd / 0.6) * ke * inX;
+      q.vy *= 1 + h.waveAmp * wv;
+      if (aux) {
+        const kf = d < Lf ? 1 - smooth((d - Lh) / Math.max(0.5, Lf - Lh)) * 0.6 : 0.4 * Math.exp(-(d - Lf) / 2.5);
+        q.foam += (h.weak ? 0.2 : 0.55) * ko + 0.22 * Math.max(0, wv) + 0.45 * kf * ke * inX * (0.6 + 0.4 * h.sizeK);
+        q.turb += 0.6 * ko + 0.3 * Math.abs(wv); q.wave = Math.max(q.wave, Math.max(0, wv));
+      }
+    }
+  }
+  function waveFlow(f, x, y, q, aux) {
+    const wv = f.wave;
+    if (x < wv.x0 - 1.2 || x > wv.x1 + 1.2) return;
+    const yc = lineAt(wv.pts, x, 1), d = yc - y;
+    if (d < -2.5 || d > 3.5) return;
+    const ex = smooth((Math.min(x - wv.x0, wv.x1 - x) + 1.2) / 1.8);
+    const g = Math.exp(-(d - 0.15) * (d - 0.15) / 0.7) * ex * wv.amp;
+    // the water slows a little as it climbs a crest (v37: only as much as its height takes; what holds a boat there is boat.js, waveRide)
+    const Hw = wv.H !== undefined ? wv.H : 0.12 * wv.amp, lam = wv.lam || 1.4 + 3 * Hw, dc = d + 0.2 * lam;
+    q.vy *= 1 - 0.07 * Math.min(g, 2.5) - Math.min(0.2, 0.5 * Hw) * Math.exp(-dc * dc / (0.18 * lam * lam)) * ex;
+    if (wv.kind === 'diag' || wv.kind === 'tip') {
+      const P = wv.pts, sl = (P[P.length - 1][1] - P[0][1]) / Math.max(0.5, P[P.length - 1][0] - P[0][0]);
+      q.vx += -Math.sign(sl) * (wv.kind === 'tip' ? 0.05 : 0.07) * U * Math.min(g, 2.5);
+    }
+    if (aux) { q.wave = Math.max(q.wave, g); q.turb += 0.35 * g; q.foam += 0.14 * g; }
+  }
+  // the formula: the whole canal by hand-made rules (v10–v36). The still picture is made from it, and all of the canal the river below does not reach
+  function formula(x, y, o, aux) {
     const lo = bankLo(y), hi = bankHi(y), W = hi - lo;
     const list = FEAT ? near(y) : NONE;
     // the eddies take part of the width: the current squeezes between them and runs faster (the jet keeps off their lines)
@@ -712,10 +813,10 @@ SIM.VELMAP = {
     const calmStart = smooth((y - 6) / 30);              // calmer above the start
     vm *= 1 - 0.25 * calmStart;
     const slope = ((bankLo(y - 1) + bankHi(y - 1)) - (bankLo(y + 1) + bankHi(y + 1))) / 4;
-    let vx = vm * slope, vy = -vm;
-    let foam = (0.10 + 0.05 * smooth(1 - sw / 1.5)) * (1 - calmStart * 0.8), turb = 0.25 * (1 - calmStart), calm = 0, glassy = 0, hole = 0, wave = 0, pile = 0;
-    let pit = 0, strip0 = 0, hs = null;                    // v32: how far this point is in a hole's pit / on its foam strip (0..1), and whose
-    let hdx = 0, hdy = 0;                                  // v24: what the holes' suction changed here (the hull's turning sees only part of it)
+    const q = Q0; q.vx = vm * slope; q.vy = -vm;
+    q.foam = (0.10 + 0.05 * smooth(1 - sw / 1.5)) * (1 - calmStart * 0.8); q.turb = 0.25 * (1 - calmStart); q.calm = q.glassy = q.hole = q.wave = q.pile = 0;
+    q.pit = q.strip0 = 0; q.hs = null;                     // v32: how far this point is in a hole's pit / on its foam strip (0..1), and whose
+    q.hdx = q.hdy = 0;                                     // v24: what the holes' suction changed here (the hull's turning sees only part of it)
     // pass 1: jets and pillows around the structures, holes, waves
     for (let i = 0; i < list.length; i++) {
       const f = list[i];
@@ -724,148 +825,114 @@ SIM.VELMAP = {
         const t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / L2, 0, 1), dist = Math.hypot(a[0] + ex * t - x, a[1] + ey * t - y) - f.hb;
         if (dist > -0.05 && dist < 0.75) {
           const L = Math.sqrt(L2); let nx = -ey / L, ny = ex / L; if (ny < 0) { nx = -nx; ny = -ny; }
-          if ((x - a[0]) * nx + (y - a[1]) * ny > 0 && ny > 0.2) { const k = (1 - dist / 0.75) * Math.min(1, (ny - 0.2) * 1.6); pile = Math.max(pile, k); foam += 0.3 * k; turb += 0.35 * k; }
+          if ((x - a[0]) * nx + (y - a[1]) * ny > 0 && ny > 0.2) { const k = (1 - dist / 0.75) * Math.min(1, (ny - 0.2) * 1.6); q.pile = Math.max(q.pile, k); q.foam += 0.3 * k; q.turb += 0.35 * k; }
         }
       }
       if (f.solid && f.ws && f.P > 0.5 && f.piece === (f.pieces || 1) - 1 || (f.solid && f.type === 'tri')) {
         const ws = f.ws, s = ws < 0 ? x - lo : hi - x, T = f.tip, d = T[1] - y, P = f.P;
         if (d > -3.5 && d < 5 && s > P - 0.3 && s < P + 5) {
           const k = Math.exp(-((d - 0.6) * (d - 0.6)) / 6) * (1 - (s - P) / 5);
-          vy *= 1 + 0.20 * k; turb += 0.25 * k;
+          q.vy *= 1 + 0.20 * k; q.turb += 0.25 * k;
         }
         if (d > -3.2 && d < 0.3 && s < P + 1.6) {
           const kp = smooth((d + 3.2) / 3) * (1 - smooth((s - P) / 1.6));
-          vy *= 1 - 0.45 * kp * (s < P ? 1 : 0.4);
-          vx += -ws * 0.32 * U * kp;
+          q.vy *= 1 - 0.45 * kp * (s < P ? 1 : 0.4);
+          q.vx += -ws * 0.32 * U * kp;
           if (aux) {                                       // foam only on the face that meets the current, not in the pocket behind a leaning wing
             let up = 1;
             if (f.seg) { const a = f.seg[0], b = f.seg[1], ex = b[0] - a[0], ey = b[1] - a[1], sg = ex >= 0 ? 1 : -1; up = ((x - a[0]) * -ey * sg + (y - a[1]) * ex * sg) > 0 ? 1 : 0; }
-            foam += 0.55 * kp * smooth((d + 1.2) / 1.2) * up; turb += 0.5 * kp; pile = Math.max(pile, 0.8 * kp * smooth((d + 1.2) / 1.2) * up);
+            q.foam += 0.55 * kp * smooth((d + 1.2) / 1.2) * up; q.turb += 0.5 * kp; q.pile = Math.max(q.pile, 0.8 * kp * smooth((d + 1.2) / 1.2) * up);
           }
         }
-      } else if (f.hole) {
-        const h = f.hole;
-        if (x < h.x0 - 1.4 || x > h.x1 + 1.4) continue;
-        const yl = lineAt(h.pts, x, 1), Lh = Math.max(PIT1 + h.fw + 0.4, lineAt(h.pts, x, 2)), Lf = Math.max(Lh, lineAt(h.pts, x, 3));
-        const d = yl - y;                                  // downstream distance from the drop line
-        if (d < -2.4 || d > Lf + 12) continue;
-        const eL = h.openL ? x - h.x0 : 9, eR = h.openR ? h.x1 - x : 9;
-        const ke = smooth(Math.min(eL, eR) / 1.1);
-        const inX = x >= h.x0 && x <= h.x1 ? 1 : 0;
-        if (d < 0) {                                       // tongue: smooth green water accelerating over the obstacle
-          const kt = smooth((d + 2.4) / 2.4) * ke * inX;
-          vy *= 1 + 0.20 * kt; if (aux) glassy = Math.max(glassy, kt * (h.weak ? 0.6 : 1));
-        } else if (d < Lh) {
-          // v32 (Denis): three strips. The pit, PIT0..PIT1 behind the ledge: the water runs back upstream, sucks the boat in and
-          // stops it. The foam strip, h.fw wide: near the pit it still draws you in a little, at its far edge it lets you go, so
-          // a boat balances on it. Behind it the slow aerated water runs off downstream, faster and faster
-          const F1 = PIT1 + h.fw, kb = smooth(d / 0.22), kk = kb * ke * inX, vx0 = vx, vy0 = vy;
-          const kP = 1 - smooth((d - PIT1 + 0.12) / 0.24), kOut = smooth((d - F1) / Math.max(1, 0.75 * (Lh - F1)));
-          const kF = (1 - kP) * (1 - smooth((d - F1 + 0.1) / 0.3)), q = (d - PIT1) / h.fw;
-          const suck = h.Uh * U, strip = lerp(0.045 * h.Uh / 0.41 * U + 0.05 * U, -0.17 * U, clamp(q, 0, 1));   // + upstream
-          const back = suck * kP + (1 - kP) * lerp(strip, vy, kOut);
-          vy = vy * (1 - kk) + back * kk;
-          vy -= 0.28 * U * kb * (1 - ke) * (kP + 0.6 * kF) * (inX || smooth(1 - Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1)) / 1.4));
-          const mid = kk * (kP + 0.25 * kF);
-          if (f.ws) vx += f.ws * 0.10 * U * mid; else vx += -Math.sign(x - h.mid) * smooth(Math.abs(x - h.mid) / 0.5) * smooth(Math.min(x - h.x0, h.x1 - x) / 1.8) * 0.08 * U * mid;
-          hdx += vx - vx0; hdy += vy - vy0;
-          if (kk * kP > pit) { pit = kk * kP; hs = f; } if (kk * kF > strip0) { strip0 = kk * kF; hs = f; }
-          if (aux) {
-            const Lc = Math.min(Lh, 1.6 + 0.8 * h.sizeK), core = 1 - smooth((d - 0.55 * Lc) / (0.45 * Lc + 0.01)), kv = kb * smooth((Lh - d) / 0.45);
-            const outD = inX ? 0 : Math.min(Math.abs(x - h.x0), Math.abs(x - h.x1));
-            hole = Math.max(hole, kk * Math.max(kP, kF) * h.sizeK * (h.weak ? 0.45 : 1));
-            foam += (h.weak ? 0.55 : 1.15) * kv * (0.3 + 0.7 * ke) * Math.exp(-outD / 0.5) * (0.8 + 0.25 * h.sizeK) * (0.55 + 0.45 * core);
-            turb += 0.9 * kv * (0.7 + 0.3 * h.sizeK) * (0.5 + 0.5 * core);
-          }
-        } else {                                           // outflow, boils, the foam carried on, the wave train
-          const dd = d - Lh;
-          const ko = Math.exp(-dd / 2.2) * ke * inX;
-          vx += (x - h.mid) * 0.05 * U * ko;
-          const wv = Math.cos(2 * Math.PI * (dd - 0.4) / 2.2) * Math.exp(-dd / (h.weak ? 6 : 4.5)) * smooth(dd / 0.6) * ke * inX;
-          vy *= 1 + h.waveAmp * wv;
-          if (aux) {
-            const kf = d < Lf ? 1 - smooth((d - Lh) / Math.max(0.5, Lf - Lh)) * 0.6 : 0.4 * Math.exp(-(d - Lf) / 2.5);
-            foam += (h.weak ? 0.2 : 0.55) * ko + 0.22 * Math.max(0, wv) + 0.45 * kf * ke * inX * (0.6 + 0.4 * h.sizeK);
-            turb += 0.6 * ko + 0.3 * Math.abs(wv); wave = Math.max(wave, Math.max(0, wv));
-          }
-        }
-      } else if (f.wave) {                                 // a crest that does not hold: the water climbs it, a diagonal one steers it
-        const wv = f.wave;
-        if (x < wv.x0 - 1.2 || x > wv.x1 + 1.2) continue;
-        const yc = lineAt(wv.pts, x, 1), d = yc - y;
-        if (d < -2.5 || d > 3.5) continue;
-        const ex = smooth((Math.min(x - wv.x0, wv.x1 - x) + 1.2) / 1.8);
-        const g = Math.exp(-(d - 0.15) * (d - 0.15) / 0.7) * ex * wv.amp;
-        // the water slows as it climbs a crest; a real one (В15 ~20 cm) slows it enough on its face for a boat to surf there
-        const Hw = wv.H !== undefined ? wv.H : 0.12 * wv.amp, lam = wv.lam || 1.4 + 3 * Hw, dc = d + 0.2 * lam;
-        vy *= 1 - 0.07 * g - 3.0 * Math.max(0, Hw - 0.1) * Math.exp(-dc * dc / (0.18 * lam * lam)) * ex;
-        if (wv.kind === 'diag' || wv.kind === 'tip') {
-          const P = wv.pts, sl = (P[P.length - 1][1] - P[0][1]) / Math.max(0.5, P[P.length - 1][0] - P[0][0]);
-          vx += -Math.sign(sl) * (wv.kind === 'tip' ? 0.05 : 0.07) * U * g;
-        }
-        if (aux) { wave = Math.max(wave, g); turb += 0.35 * g; foam += 0.14 * g; }
-      }
+      } else if (f.hole) holeFlow(f, x, y, q, aux);
+      else if (f.wave) waveFlow(f, x, y, q, aux);
     }
     // a tongue in a squeezed jet next to a barrier's jet must not add up past ~1.55 U (the real jets run 6-7 m/s at most)
-    { const sp = Math.hypot(vx, vy), cap = 1.45 * U; if (sp > cap) { vx *= cap / sp; vy *= cap / sp; hdx *= cap / sp; hdy *= cap / sp; } }
+    { const sp = Math.hypot(q.vx, q.vy), cap = 1.45 * U; if (sp > cap) { q.vx *= cap / sp; q.vy *= cap / sp; q.hdx *= cap / sp; q.hdy *= cap / sp; } }
     // pass 2: the eddies (override, sharp eddy line): nearly still water, a weak counter-current along the wall. ed: how much of an
     // eddy's water this is (0 the jet, 1 inside)
     let ed = 0;
     for (let i = 0; i < list.length; i++) {
       const f = list[i]; if (!f.eddy) continue;
-      const e = f.eddy;
-      if (e.round) {                                       // a round one behind a block: turns slowly on the spot
-        const dx = x - e.cx, dy = y - e.cy, r = Math.hypot(dx, dy);
-        if (r > e.R + 0.5) continue;
-        const k = 1 - smooth((r - (e.R - 0.35)) / 0.7);
-        const vt = e.Ue * U * 4 * (r / e.R) * Math.max(0, 1 - r / e.R), rr = r || 1;
-        ed += (1 - ed) * k;
-        vx = vx * (1 - k) + (-dy / rr) * vt * k;
-        vy = vy * (1 - k) + (dx / rr) * vt * k;
-        hdx *= 1 - k; hdy *= 1 - k; pit *= 1 - k; strip0 *= 1 - k;
-        if (aux) { const seam = Math.exp(-((r - e.R) * (r - e.R)) / 0.12); calm = Math.max(calm, k * 0.8); foam = foam * (1 - 0.7 * k) + 0.55 * seam; turb = turb * (1 - 0.8 * k) + 0.8 * seam; }
+      if (!eddyFlow(f, x, y, E0, U)) continue;
+      const e = f.eddy, k = E0.k;
+      ed += (1 - ed) * k;
+      q.vx = q.vx * (1 - k) + E0.vx * k;
+      q.vy = q.vy * (1 - k) + E0.vy * k;
+      q.hdx *= 1 - k; q.hdy *= 1 - k; q.pit *= 1 - k; q.strip0 *= 1 - k;
+      if (e.round) {
+        if (aux) { const seam = Math.exp(-((E0.r - e.R) * (E0.r - e.R)) / 0.12); q.calm = Math.max(q.calm, k * 0.8); q.foam = q.foam * (1 - 0.7 * k) + 0.55 * seam; q.turb = q.turb * (1 - 0.8 * k) + 0.8 * seam; }
         continue;
       }
-      const d = e.yo - y, pk = e.pocket;
-      if (d < -(pk + 0.6) || d > e.Le) continue;
-      const s = f.ws < 0 ? x - lo : hi - x;
-      const w = eddyWidth(e, y);
-      if (w < 0.05) continue;
-      const del = 0.12 + 0.006 * Math.max(0, d);
-      if (s > w + 2.5 * del) continue;
-      const q = sat(d / e.Le), eta = Math.min(1.25, s / w);
-      // a hard eddy: a real counter-current (~a third of the jet) back up along the wall over almost all its length, right up
-      // to a sharp eddy line; only in its last fifth does it drift downstream to join the current at the next barrier (Denis)
-      const env = d < 0 ? 0.15 : smooth(q / 0.1) * (1 - smooth((q - 0.72) / 0.28));
-      const drift = d < 0 ? 0 : 0.5 * smooth((q - 0.78) / 0.22) * (0.6 + 0.4 * Math.min(1, eta));
-      // (Denis: lower down an eddy runs weaker — at its end the current back up is a quarter less than at the top)
-      const vd = -e.Ue * U * (1 - 0.25 * q) * (1 - 1.3 * eta * eta * eta) * env + drift * U;       // downstream-positive
-      const vs = e.Ue * U * (w / e.Le) * Math.sin(Math.PI * Math.min(1, eta)) * Math.cos(Math.PI * q) * 1.3 * (d < 0 ? 0.3 : 1);
-      const kb = 1 - smooth((s - (w - del)) / (2 * del));
-      const kq = d >= 0 ? 1 - smooth((d - e.Le * 0.82) / (e.Le * 0.18)) : smooth((d + pk + 0.6) / 0.9);
-      const k = kb * kq;
-      ed += (1 - ed) * k;
-      vx = vx * (1 - k) + (-f.ws * vs) * k;
-      vy = vy * (1 - k) + (-vd) * k;
-      hdx *= 1 - k; hdy *= 1 - k; pit *= 1 - k; strip0 *= 1 - k;
       // v18: a wall standing off its bank: the water shoots through the gap behind it, down along the bank, for a few metres
-      if (e.gap > 0.02 && d < 4.5) {
-        const kg = (1 - smooth((s - e.gap) / 0.35)) * (1 - smooth((d - 0.5) / 4)) * clamp(e.gap / 0.6, 0.3, 1);
-        if (kg > 0) {
-          vy = vy * (1 - kg) - U * 0.75 * kg; vx *= 1 - kg; hdx *= 1 - kg; hdy *= 1 - kg; ed *= 1 - kg;
-          if (aux) { calm *= 1 - kg; turb += 0.5 * kg; foam += 0.25 * kg; }
-        }
+      if (E0.kg > 0) {
+        const kg = E0.kg;
+        q.vy = q.vy * (1 - kg) - U * 0.75 * kg; q.vx *= 1 - kg; q.hdx *= 1 - kg; q.hdy *= 1 - kg; ed *= 1 - kg;
+        if (aux) { q.calm *= 1 - kg; q.turb += 0.5 * kg; q.foam += 0.25 * kg; }
       }
       if (aux) {
-        const seam = Math.exp(-((s - w) * (s - w)) / (del * del * 2.2)) * kq * (1 - 0.6 * q) * (d < 0 ? 0.5 : 1);
-        calm = Math.max(calm, k * (1 - 0.55 * eta));
-        foam = foam * (1 - 0.75 * k) + 0.62 * seam;
-        turb = turb * (1 - 0.8 * k) + 0.9 * seam;
+        const { s, w, del, kq, qe, eta, d } = E0, seam = Math.exp(-((s - w) * (s - w)) / (del * del * 2.2)) * kq * (1 - 0.6 * qe) * (d < 0 ? 0.5 : 1);
+        q.calm = Math.max(q.calm, k * (1 - 0.55 * eta));
+        q.foam = q.foam * (1 - 0.75 * k) + 0.62 * seam;
+        q.turb = q.turb * (1 - 0.8 * k) + 0.9 * seam;
       }
     }
-    o.vx = vx; o.vy = vy; o.hdx = hdx; o.hdy = hdy; o.pit = pit; o.strip = strip0; o.hs = hs; o.ed = ed * EK;
-    if (aux) { o.foam = foam; o.turb = Math.min(1.5, turb); o.calm = calm; o.glassy = glassy; o.hole = hole; o.wave = wave; o.pile = pile; }
+    o.vx = q.vx; o.vy = q.vy; o.hdx = q.hdx; o.hdy = q.hdy; o.pit = q.pit; o.strip = q.strip0; o.hs = q.hs; o.ed = ed * EK; o.lv = 0;
+    if (aux) { o.foam = q.foam; o.turb = Math.min(1.5, q.turb); o.calm = q.calm; o.glassy = q.glassy; o.hole = q.hole; o.wave = q.wave; o.pile = q.pile; }
     return o;
+  }
+
+  // v37: the same point in the river that is calculated (sim/river.js). Its jets and eddies come from there; the holes and the waves lie
+  // on it as Denis tuned them. ed: slow water, where the map has an eddy (a little beyond its line: the line itself moves)
+  const RV = { vx: 0, vy: 0 };
+  // the eddy line for a hull: the grid smears it over a metre or more, in life it is a fence half as wide. The same line in the same place,
+  // only steeper: the along speed between the eddy's and the jet's is pushed to its nearer end (EF[0] times)
+  // Where the walls leave little room the calculated jet shoots to twice U; the canal was tuned to jets of up to ~1.4 U: above J only
+  // EF[3] of what is over it is felt
+  // EF[3] of what is over it is felt. And off a wing the water runs aside, out into the canal, so hard that a boat could not get behind the
+  // wing: of the jet's run across the canal EF[4] is felt
+  const EF = [2, 0.40, 0.45, 0.4, 0.45];
+  function fence(o) {
+    const J = 1.15 * U, s = -o.vy / J; if (s <= 0) return;
+    o.vx *= lerp(1, EF[4], smooth((s - 0.25) / 0.5));
+    if (s >= 1) { const k = (1 + (s - 1) * EF[3]) / s; o.vy *= k; o.vx *= k; return; }
+    let q = s; for (let n = EF[0]; n > 0; n--) { const w = q * q * (3 - 2 * q); q = n >= 1 ? w : q + (w - q) * n; }
+    const k = q / s; o.vy *= k; o.vx *= Math.min(1, k);
+  }
+  function calculated(x, y, o, aux) {
+    const list = FEAT ? near(y) : NONE, lo = bankLo(y), hi = bankHi(y), q = Q0;
+    River.at(x, y, RV); fence(RV);
+    q.vx = RV.vx; q.vy = RV.vy; q.foam = 0.1; q.turb = 0.3; q.calm = q.glassy = q.hole = q.wave = q.pile = q.pit = q.strip0 = q.hdx = q.hdy = 0; q.hs = null;
+    let m = 0;
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i];
+      if (f.hole) holeFlow(f, x, y, q, aux);
+      else if (f.wave) { if (f.wave.kind !== 'tip') waveFlow(f, x, y, q, aux); }
+      else if (f.eddy) {
+        const e = f.eddy; let a;
+        if (e.round) a = smooth((e.R + 1.2 - Math.hypot(x - e.cx, y - e.cy)) / 0.5);
+        else { const d = e.yo - y; if (d < -(e.pocket + 0.6) || d > e.Le) continue; const w = eddyWidth(e, y); if (w < 0.05) continue; a = smooth((w + 1.2 - (f.ws < 0 ? x - lo : hi - x)) / 0.5); }
+        if (a > m) m = a;
+      }
+    }
+    { const sp = Math.hypot(q.vx, q.vy), cap = Math.max(1.45 * U, Math.hypot(RV.vx, RV.vy)); if (sp > cap) { q.vx *= cap / sp; q.vy *= cap / sp; q.hdx *= cap / sp; q.hdy *= cap / sp; } }
+    const ed = m * (1 - smooth((-RV.vy / U - EF[1]) / EF[2])), k = ed;
+    q.vx = q.vx * (1 - k) + RV.vx * k; q.vy = q.vy * (1 - k) + RV.vy * k; q.hdx *= 1 - k; q.hdy *= 1 - k; q.pit *= 1 - k; q.strip0 *= 1 - k;
+    o.vx = q.vx; o.vy = q.vy; o.hdx = q.hdx; o.hdy = q.hdy; o.pit = q.pit; o.strip = q.strip0; o.hs = q.hs; o.ed = ed * EK; o.lv = 1;                 // (lv: the calculated river, 0..1)
+    if (aux) { o.foam = q.foam; o.turb = Math.min(1.5, q.turb); o.calm = 0.8 * ed; o.glassy = q.glassy; o.hole = q.hole * (1 - k); o.wave = q.wave; o.pile = 0; }
+    return o;
+  }
+  const FA = {}, MIX = ['vx', 'vy', 'hdx', 'hdy', 'pit', 'strip', 'ed', 'lv'], MIXA = ['foam', 'turb', 'calm', 'glassy', 'hole', 'wave', 'pile'];
+  // the current at a point, as the boat feels it: the calculated river where it reaches, the formula elsewhere
+  let River = null;
+  function field(x, y, o, aux) {
+    const k = River && FEAT ? River.share(y) : 0;
+    if (k <= 0) return formula(x, y, o, aux);
+    if (k >= 1) return calculated(x, y, o, aux);
+    formula(x, y, FA, aux); calculated(x, y, o, aux);
+    for (const n of MIX) o[n] = lerp(FA[n], o[n], k);
+    if (aux) for (const n of MIXA) o[n] = lerp(FA[n], o[n], k);
+    o.hs = o.hs || FA.hs; return o;
   }
   const tmp = { vx: 0, vy: 0 };
   const flowStatic = (x, y) => { field(x, y, tmp, false); return [tmp.vx, tmp.vy]; };
@@ -879,7 +946,7 @@ SIM.VELMAP = {
     const kU = U / 4.5;
     for (const f of feats) {
       if (Math.abs(f.yc - cy) > 60) continue;
-      if (f.eddy) {
+      if (f.eddy && !(River && River.share(f.yc) > 0.5)) {
         const e = f.eddy;
         f.acc = (f.acc || 0) + dt * (e.round ? 0.8 : 1.4) * kU;
         while (f.acc > 1) {
@@ -907,7 +974,7 @@ SIM.VELMAP = {
       }
     }
     // random swirls in the main current
-    if (rnd() < dt * 1.2 * kU) {
+    if (rnd() < dt * 1.2 * kU && !(River && River.share(cy) > 0.5)) {
       const y = cy - 10 - rnd() * 30, x = lerp(bankLo(y) + 2, bankHi(y) - 2, rnd());
       vort.push({ x, y, r: 0.4 + 0.5 * rnd(), amp: (rnd() < 0.5 ? -1 : 1) * 0.14 * U, age: 0, life: 2 + 2 * rnd(), boil: rnd() < 0.4 });
     }
@@ -939,7 +1006,8 @@ SIM.VELMAP = {
   function flow(x, y) { field(x, y, tmp2, false); vortAdd(x, y, tmp2); return [tmp2.vx, tmp2.vy]; }
 
   // ---------- water surface height (m): tongues, hole troughs and rollers, tail waves, pillows, eddies ----------
-  function heightAt(x, y) {
+  // (waves: how much of a standing wave's height a boat feels: all of it once the wave has taken it, half otherwise)
+  function heightAt(x, y, waves = 1) {
     let h = 0;
     const list = FEAT ? near(y) : NONE;
     for (let i = 0; i < list.length; i++) {
@@ -980,7 +1048,7 @@ SIM.VELMAP = {
         // and behind it a short train: two smaller crests, fading (a real standing wave is never alone); W.train scales it
         const tr = (k, a) => tk * a * Math.exp(-(d - lam * k) * (d - lam * k) / sg);
         h += (0.55 * Hw * Math.exp(-d * d / sg) - 0.45 * Hw * Math.exp(-(d + lam * 0.5) * (d + lam * 0.5) / sg)
-          - tr(0.5, 0.30 * Hw) + tr(1.0, 0.30 * Hw) - tr(1.5, 0.16 * Hw) + tr(2.0, 0.14 * Hw)) * ex;
+          - tr(0.5, 0.30 * Hw) + tr(1.0, 0.30 * Hw) - tr(1.5, 0.16 * Hw) + tr(2.0, 0.14 * Hw)) * ex * waves;
       } else if (f.solid && f.ws && f.P > 0.5 && f.piece === (f.pieces || 1) - 1 || (f.solid && f.type === 'tri')) {   // pillow on the upstream face
         const lo = bankLo(y), hi = bankHi(y), ws = f.ws, sd = ws < 0 ? x - lo : hi - x, T = f.tip, d = T[1] - y, P = f.P;
         if (d > -2.6 && d < 0.4 && sd < P + 1.2) h += 0.16 * smooth((d + 2.6) / 2.4) * (1 - smooth((sd - P + 0.3) / 1.3)) * (1 - smooth(d / 0.4));
@@ -1007,7 +1075,7 @@ SIM.VELMAP = {
       for (let i = 0; i < nx; i++) {
         const x = x0 + i * h, k = j * nx + i;
         const xc = clamp(x, lo + 0.02, hi - 0.02);
-        field(xc, y, o, true);
+        formula(xc, y, o, true);
         const nz = fbm2(x * 0.75, y * 0.55);
         g.rvx[k] = o.vx; g.rvy[k] = o.vy; g.src[k] = o.foam * (0.35 + 1.25 * nz) * kU; g.turb[k] = o.turb * kU;
         g.Rcalm[k] = o.calm * kU; g.Rglassy[k] = o.glassy * kU; g.Rhole[k] = o.hole * kU; g.wave[k] = o.wave * kU; g.Rpile[k] = o.pile * kU;
@@ -1072,7 +1140,242 @@ SIM.VELMAP = {
   const fl = { vx: 0, vy: 0 };
   function waterAt(x, y) { field(x, y, fl, false); vortAdd(x, y, fl); return fl; }
 
-  Object.assign(SIM, { setFeatures, setCurrent, getCurrent, featOn, eddyW, eddyWidth, field, flowStatic, vort, updateVortices, vortAdd, flow, reseed, heightAt, buildGrids, waterAt, PIT1 });
+  Object.assign(SIM, { setFeatures, setCurrent, getCurrent, featOn, eddyW, eddyWidth, field, formula, eddyFlow, useRiver: r => { River = r; }, EF, flowStatic, vort, updateVortices, vortAdd, flow, reseed, heightAt, buildGrids, waterAt, PIT1 });
+})();
+
+/* ===== sim/river.js — the river calculated for real (v37, Denis: «просчитать реку по-настоящему, чтобы струя виляла, суводи дышали»).
+   Water under a flat lid on a grid that follows the banks: D m a cell, SI.x across, along the canal from S0. Every step the momentum is
+   carried on (limited second order: whirls stay whirls), slowed by the bed, turned by the walls, then made free of gaps by the pressure
+   (a few sweeps from the last one). The pressure over the gravity is the height of the water: it stands up before a wall, sinks in a whirl.
+   The jets swing by themselves, whirls roll off the walls' tips and run down the eddy lines; every eddy of the map pulls its water gently
+   to what its sliders say (KE), so the canal stays the one Denis has built.
+   It reaches down to the concrete triangle (П20); below it, and with the current off, the formula of flow.js stays: share(y).
+   Calculated at U0 m/s; another current is the same river, faster or slower (speeds and time by U / U0). Only the rows near the boat (or the
+   editor's eye) are worked out: run(). warm() lets the whole of it settle before the start, save()/load(): every run starts on the same water.
+   River.build() after the canal changed · at(x, y, o) the current · eta(x, y) the swing of the height, m · foam · rows for the picture ===== */
+(() => {
+  'use strict';
+  const { clamp, smooth, bankLo, bankHi, lineAt } = SIM;
+  const SETTLE = 24;                                      // s of the river's own time until it runs as it always will
+  const D = 0.25, NX = 68, W0 = NX + 4, S0 = -14, DT = 0.03, U0 = 3.5, V0 = 1.85, G = 9.81;
+  const R = { on: true, live: false, all: false, moved: false, D, NX, S0, DT, U0, KE: 4, KL: 0.85, SWING: 1.6, BED: 0.006, SWEEPS: 4, OM: 1.5, age: 0, t: 0, NY: 0, end: 157, b0: 149 };
+  const PH = 8, gust = new Float32Array(NX * PH), hsh = (i, j) => { let n = (Math.imul(i, 374761393) + Math.imul(j, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  let NY = 0, N = 0, which, sag, u, v, p, un, vn, fx, gy, hx, ky, rs, ai, mu, mv, wet, ku, kv, tu, tv, pm, foam, fn, src, ext, dx, lo, wid, dlo, dw, edge = [];
+  const F = () => new Float32Array(N), id = (i, j) => (j + 2) * W0 + i + 2, sOf = j => S0 + (j + 0.5) * D;
+
+  function alloc(ny) {
+    NY = R.NY = ny; N = W0 * (ny + 4);
+    [u, v, p, un, vn, fx, gy, hx, ky, rs, ai, mu, mv, ku, kv, tu, tv, pm, foam, fn, src, ext] = Array.from({ length: 22 }, F);
+    wet = new Uint8Array(N); which = new Uint8Array(N); sag = new Float32Array(ny + 4); [dx, lo, wid, dlo, dw] = Array.from({ length: 5 }, () => new Float64Array(ny + 4));
+    R.age = 0; R.t = 0; R.saved = null; Object.assign(R, { u, v, p, pm, wet, F: foam, src, id, W0 });
+  }
+
+  // ---------- the canal on the grid: the walls, and what the eddies of the map want ----------
+  function build() {
+    const tri = (SIM.MAP.structures || []).find(o => o.id === 'П20'), e = tri ? Math.max(...tri.pts.map(q => q[0])) : 147.6;
+    R.b0 = e + 1.5; R.end = R.b0 + 8;                      // between them the calculated river passes into the formula
+    const ny = Math.round((R.end + 8 - S0) / D); let fresh = false;
+    if (ny !== NY) { alloc(ny); fresh = true; }
+    wet.fill(0); mu.fill(0); mv.fill(0); ai.fill(0); ku.fill(0); kv.fill(0); src.fill(0); edge = [];
+    for (let j = -2; j < NY + 2; j++) {
+      const s = sOf(j), y = -s, a = bankLo(y), w = bankHi(y) - a, k = j + 2;
+      lo[k] = a; wid[k] = w; dx[k] = w / NX; dlo[k] = -(bankLo(y + 0.5) - bankLo(y - 0.5)); dw[k] = -(bankHi(y + 0.5) - bankLo(y + 0.5) - bankHi(y - 0.5) + bankLo(y - 0.5));
+      for (let i = 0; i < NX; i++) wet[id(i, j)] = 1;
+      if (j < 0 || j >= NY) continue;
+      for (const f of SIM.near(y)) {
+        if (!f.solid || !f.poly) continue;
+        const P = f.poly, X = [];
+        for (let q = 0, r = P.length - 1; q < P.length; r = q++) if ((P[q][1] > y) !== (P[r][1] > y)) X.push(P[r][0] + (P[q][0] - P[r][0]) * (y - P[r][1]) / (P[q][1] - P[r][1]));
+        X.sort((q, r) => q - r);
+        for (let q = 0; q + 1 < X.length; q += 2) for (let i = Math.max(0, Math.ceil((X[q] - a) / dx[k] - 0.5)); i < NX && (i + 0.5) * dx[k] + a < X[q + 1]; i++) wet[id(i, j)] = 0;
+      }
+    }
+    for (let j = -2; j < NY + 2; j++) for (let i = 0; i < NX; i++) { const c = id(i, j); if (!wet[c]) continue; if (i > 0 && wet[c - 1]) mu[c] = 1; if (j > -2 && wet[c - W0]) mv[c] = 1; }
+    for (let j = 0; j < NY; j++) { const ix = 1 / (dx[j + 2] * dx[j + 2]), iy = 1 / (D * D); for (let i = 0; i < NX; i++) { const c = id(i, j), a = (mu[c] + mu[c + 1]) * ix + ((j ? mv[c] : 0) + mv[c + W0]) * iy; ai[c] = wet[c] && a > 0 ? 1 / a : 0; } }
+    for (let c = 0; c < N; c++) { if (!mu[c]) u[c] = 0; if (!mv[c]) v[c] = 0; if (!wet[c]) foam[c] = 0; }
+    // the cells of a wall next to water: the picture mixes them in, so they take the height of the water beside them
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const c = id(i, j); if (wet[c]) continue; const n = []; for (const q of [c - 1, c + 1, c - W0, c + W0, c - 1 - W0, c + 1 - W0, c - 1 + W0, c + 1 + W0]) if (wet[q]) n.push(q); if (n.length) edge.push([c, n]); }
+    eddies(); sources(); sways();
+    if (fresh) start(); else { R.saved = null; R.age = Math.min(R.age, SETTLE * 0.4); }      // (the water that is there finds its new way by itself)
+    R.ver = (R.ver || 0) + 1;
+  }
+  // an eddy of the map: how hard (ku, kv, 1/s) and towards what (tu, tv, m/s at U0) its water is drawn
+  function eddies() {
+    const o = {};
+    for (const f of SIM.eddies) {
+      const e = f.eddy, j0 = Math.max(0, Math.floor((-f.ymax - S0) / D)), j1 = Math.min(NY - 1, Math.ceil((-f.ymin - S0) / D));
+      for (let j = j0; j <= j1; j++) { const y = -sOf(j); for (let i = 0; i < NX; i++) { const c = id(i, j); if (!wet[c]) continue;
+        for (const face of [0, 1]) { const z = i + (face ? 0.5 : 0); if (!SIM.eddyFlow(f, lo[j + 2] + z * dx[j + 2], face ? y + D / 2 : y, o, U0)) continue; const k = o.k * (1 - o.kg) * (f.eddy.round ? 1 : 1 - R.KL * smooth((o.eta - 0.5) / 0.4)); if (k < 0.02) continue;   // (gently by its line: the line itself may swing)
+          if (face) { if (k > kv[c]) { kv[c] = k; tv[c] = -o.vy; } } else if (k > ku[c]) { ku[c] = k; tu[c] = o.vx + o.vy * (dlo[j + 2] + z / NX * dw[j + 2]); } } } }
+    }
+    for (let c = 0; c < N; c++) { ku[c] *= R.KE; kv[c] *= R.KE; }
+  }
+  // a hole never pours twice the same way: its water sways the jet from side to side, each in its own rhythm (SWING, m/s² at U0)
+  let sway = [];
+  function sways() {
+    sway = SIM.holes.concat(SIM.sills).map((f, n) => { const h = f.hole, y = -((h.A[1] + h.B[1]) / 2), j = Math.round((y - S0) / D); return { j0: clamp(j - 4, 1, NY - 2), j1: clamp(j + 9, 1, NY - 2), i0: h.x0, i1: h.x1, w: 0.75 + 0.55 * ((n * 0.618) % 1), f: n * 2.4, a: 0.6 + 0.5 * h.sizeK }; }).filter(q => q.j1 > q.j0 + 2 && q.j1 < NY - 3);
+  }
+  // where foam is born: on the holes' piles and on the crests of the waves
+  function sources() {
+    let n = 0;
+    const put = (yA, yB, xA, xB, f) => { n++; for (let j = Math.max(0, Math.floor((-yA - S0) / D)); j <= Math.min(NY - 1, Math.ceil((-yB - S0) / D)); j++) for (let i = Math.max(0, Math.floor((xA - lo[j + 2]) / dx[j + 2])); i <= Math.min(NX - 1, Math.ceil((xB - lo[j + 2]) / dx[j + 2])); i++) { const c = id(i, j); if (!wet[c]) continue; const q = f(lo[j + 2] + (i + 0.5) * dx[j + 2], -sOf(j)); if (q > src[c]) { src[c] = q; which[c] = n % PH; } } };
+    for (const f of SIM.holes.concat(SIM.sills)) { const h = f.hole, L = SIM.PIT1 + h.fw + 0.5, ys = h.pts.map(q => q[1]); put(Math.max(...ys), Math.min(...ys) - L - 0.5, h.x0 - 0.2, h.x1 + 0.2, (x, y) => { const d = lineAt(h.pts, clamp(x, h.x0, h.x1), 1) - y; return (h.weak ? 2 : 6) * h.sizeK * smooth((d - 0.35) / 0.3) * smooth((L - d) / 0.4) * smooth((Math.min(x - h.x0, h.x1 - x) + 0.4) / 0.6); }); }
+    for (const f of SIM.waves) { const w = f.wave; if (w.kind === 'tip') continue; const ys = w.pts.map(q => q[1]), a = smooth((w.H - 0.10) / 0.35); if (a > 0) put(Math.max(...ys) + 0.4, Math.min(...ys) - 0.6, w.x0, w.x1, (x, y) => { const d = lineAt(w.pts, x, 1) - y; return 9 * a * Math.exp(-(d - 0.15) * (d - 0.15) / 0.12); }); }
+  }
+  // the first water: the jet where the map leaves it room, still eddies; then it is made to fit
+  function start() {
+    const o = {};
+    for (let j = -2; j < NY + 2; j++) {
+      const y = -clamp(sOf(j), S0, S0 + NY * D), E = []; let open = 0;
+      for (let i = 0; i < NX; i++) { const c = id(i, j); let k = 0; for (const f of SIM.near(y)) if (f.eddy && SIM.eddyFlow(f, lo[j + 2] + (i + 0.5) * dx[j + 2], y, o, U0)) k = Math.max(k, o.k); E[i] = wet[c] ? 1 - k : 0; open += E[i]; }
+      for (let i = 0; i < NX; i++) { const c = id(i, j); u[c] = 0; v[c] = mv[c] ? V0 * NX / Math.max(NX * 0.4, open) * E[i] : 0; }
+    }
+    p.fill(0); pm.fill(0); foam.fill(0); R.age = 0; R.t = 0;
+    for (let k = 0; k < 8; k++) fit(0, NY - 1, 25);
+    pm.set(p);
+  }
+
+  // ---------- one step of the rows a..b ----------
+  function fit(a, b, sweeps) {                             // the pressure that leaves no gaps, and what it does to the water
+    const iy = 1 / D, iy2 = iy * iy, it = 1 / DT, W = W0, OM = R.OM, U = u, V = v, P = p, A = ai, B = rs, M = mu, Q = mv;
+    for (let j = a; j <= b; j++) { const ix = 1 / dx[j + 2]; for (let c = id(0, j), e = c + NX; c < e; c++) B[c] = ((U[c + 1] - U[c]) * ix + (V[c + W] - V[c]) * iy) * it; }
+    for (let k = 0; k < sweeps; k++) {                     // down the canal, then back up it: no side is favoured, and few sweeps are enough
+      const up = (k & 1) === 0;
+      for (let q = a; q <= b; q++) {
+        const j = up ? q : a + b - q, ix2 = 1 / (dx[j + 2] * dx[j + 2]), iu = j === 0 ? 0 : iy2;
+        if (up) for (let c = id(0, j), e = c + NX, l = 0; c < e; c++) { const h = A[c], o = P[c]; l = h > 0 ? o + OM * (((M[c] * l + M[c + 1] * P[c + 1]) * ix2 + Q[c] * P[c - W] * iu + Q[c + W] * P[c + W] * iy2 - B[c]) * h - o) : 0; P[c] = l; }
+        else for (let e = id(0, j), c = e + NX - 1, l = 0; c >= e; c--) { const h = A[c], o = P[c]; l = h > 0 ? o + OM * (((M[c] * P[c - 1] + M[c + 1] * l) * ix2 + Q[c] * P[c - W] * iu + Q[c + W] * P[c + W] * iy2 - B[c]) * h - o) : 0; P[c] = l; }
+      }
+    }
+    const kt = DT * iy;
+    for (let j = a; j <= b; j++) { const kx = DT / dx[j + 2], k0 = j === 0 ? 0 : kt; for (let c = id(0, j), e = c + NX; c < e; c++) { const q = P[c]; U[c] -= M[c] * (q - P[c - 1]) * kx; V[c] -= Q[c] * (q - P[c - W]) * k0; } }
+    if (b === NY - 1) for (let c = id(0, NY), e = c + NX; c < e; c++) V[c] += Q[c] * P[c - W] * kt;
+  }
+  function step(a, b) {
+    const W = W0, iy = 1 / D, ih = 0.5 * iy, hk = 0.5 * DT * iy, bed = DT * R.BED, U = u, V = v, X = fx, Y = gy, H = hx, K = ky, t = R.t;
+    if (a === 0) for (let i = 0; i < NX; i++) { const c = id(i, 0); V[c] = V0 * (1 + 0.10 * Math.sin(t * 0.9 + i * 0.13) * Math.sin(t * 0.37 + i * 0.07)); V[c - W] = V[c]; U[c - W] = U[c - 2 * W] = 0; }
+    if (b === NY - 1) for (let i = 0; i < NX; i++) { const c = id(i, NY - 1); V[c + 2 * W] = V[c + W]; U[c + W] = U[c + 2 * W] = U[c]; p[c + W] = 0; }
+    // what is carried through the sides of a cell: across and along, u and v (van Leer's slopes)
+    for (let j = a - 1; j <= b + 1; j++) {
+      const kx = 0.5 * DT / dx[j + 2];
+      for (let c = id(-1, j), e = c + NX + 2; c < e; c++) {
+        const uc = U[c], ur = U[c + 1], vc = V[c], vd = V[c + W], ul = U[c - 1], uu = U[c - W], vu = V[c - W], vl = V[c - 1];
+        let d = ur - uc, m = uc + ur, q, r;
+        if (m >= 0) { q = uc - ul; r = q * d; X[c] = r > 0 ? uc + r / (q + d) * (1 - m * kx) : uc; } else { q = U[c + 2] - ur; r = q * d; X[c] = r > 0 ? ur - r / (q + d) * (1 + m * kx) : ur; }
+        d = vd - vc; m = vc + vd;
+        if (m >= 0) { q = vc - vu; r = q * d; H[c] = r > 0 ? vc + r / (q + d) * (1 - m * hk) : vc; } else { q = V[c + 2 * W] - vd; r = q * d; H[c] = r > 0 ? vd - r / (q + d) * (1 + m * hk) : vd; }
+        d = uc - uu; m = vl + vc;
+        if (m >= 0) { q = uu - U[c - 2 * W]; r = q * d; Y[c] = r > 0 ? uu + r / (q + d) * (1 - m * hk) : uu; } else { q = U[c + W] - uc; r = q * d; Y[c] = r > 0 ? uc - r / (q + d) * (1 + m * hk) : uc; }
+        d = vc - vl; m = uu + uc;
+        if (m >= 0) { q = vl - V[c - 2]; r = q * d; K[c] = r > 0 ? vl + r / (q + d) * (1 - m * kx) : vl; } else { q = V[c + 1] - vc; r = q * d; K[c] = r > 0 ? vc - r / (q + d) * (1 + m * kx) : vc; }
+      }
+    }
+    const M = mu, Q = mv;
+    for (let j = a; j <= b; j++) {
+      const ix = 0.5 / dx[j + 2];
+      for (let c = id(0, j), e = c + NX; c < e; c++) {
+        const uc = U[c], vc = V[c], ur = U[c + 1], vd = V[c + W];
+        if (M[c] > 0) {
+          const vb = V[c + W - 1] + vd, va = V[c - 1] + vc, vm = 0.25 * (va + vb), k = DT * ku[c];
+          const ad = ((uc + ur) * (X[c] - uc) - (U[c - 1] + uc) * (X[c - 1] - uc)) * ix + (vb * (Y[c + W] - uc) - va * (Y[c] - uc)) * ih;
+          const s1 = uc < 0 ? -uc : uc, s2 = vm < 0 ? -vm : vm;
+          un[c] = (uc - DT * ad + k * tu[c]) / (1 + bed * (s1 > s2 ? s1 + 0.4 * s2 : s2 + 0.4 * s1) + k);      // (the speed, near enough)
+        }
+        if (Q[c] > 0) {
+          const ub = U[c - W + 1] + ur, ua = U[c - W] + uc, uM = 0.25 * (ua + ub), k = DT * kv[c];
+          const ad = ((vc + vd) * (H[c] - vc) - (V[c - W] + vc) * (H[c - W] - vc)) * ih + (ub * (K[c + 1] - vc) - ua * (K[c] - vc)) * ix;
+          const s1 = uM < 0 ? -uM : uM, s2 = vc < 0 ? -vc : vc;
+          vn[c] = (vc - DT * ad + k * tv[c]) / (1 + bed * (s1 > s2 ? s1 + 0.4 * s2 : s2 + 0.4 * s1) + k);
+        }
+      }
+    }
+    if (R.SWING > 0) for (const q of sway) { if (q.j1 < a || q.j0 > b) continue;
+      const g = DT * R.SWING * q.a * (Math.sin(t * q.w + q.f) + 0.6 * Math.sin(t * q.w * 2.3 + q.f * 1.7));
+      for (let j = Math.max(a, q.j0); j <= Math.min(b, q.j1); j++) { const i0 = Math.max(1, Math.ceil((q.i0 - lo[j + 2]) / dx[j + 2])), i1 = Math.min(NX - 1, Math.floor((q.i1 - lo[j + 2]) / dx[j + 2])); const s = Math.sin(3.1416 * (j - q.j0 + 0.5) / (q.j1 - q.j0 + 1)), z = g * 1.9 * s * s; for (let c = id(i0, j), e = id(i1, j); c <= e; c++) un[c] += z; } }
+    for (let j = a; j <= b; j++) { const z = j === 0; for (let c = id(0, j), e = c + NX; c < e; c++) { if (M[c] > 0) { const q = un[c]; U[c] = q > 5 ? 5 : q < -5 ? -5 : q; } if (Q[c] > 0 && !z) { const q = vn[c]; V[c] = q > 7 ? 7 : q < -5 ? -5 : q; } } }
+    if (b === NY - 1) for (let c = id(0, NY), e = c + NX; c < e; c++) V[c] = V[c - W];
+    fit(a, b, R.SWEEPS);
+    froth(a, b);
+    // the usual height at a place, slowly followed: the picture shows the swing round it
+    const km = R.age < 30 ? 0.01 : 0.002; for (let c = id(0, a), e = id(NX, b); c < e; c++) pm[c] += (p[c] - pm[c]) * km;
+    for (let j = a; j <= b; j++) { let s = 0, n = 0; for (let c = id(0, j), e = c + NX; c < e; c++) if (wet[c]) { s += p[c] - pm[c]; n++; } sag[j + 2] = n ? s / n : 0; }
+    R.t += DT;
+  }
+  const soft = h => h / (1 + 3.5 * (h < 0 ? -h : h));       // m: 0.1 -> 0.07, 0.8 -> 0.21
+  // the foam: born on the piles, the crests and where the current shears, carried on sharply, dying sooner in the jet than in an eddy
+  function froth(a, b) {
+    const W = W0, U = u, V = v, A = foam, X = fx, Y = gy, iy = 1 / D, ky2 = DT * iy;
+    // (Roe's superbee: it keeps the edges of the streaks)
+    for (let j = a; j <= b + 1; j++) { const kx = DT / dx[j + 2]; for (let c = id(0, j), e = c + NX + 1; c < e; c++) {
+      const r = A[c]; let m = U[c], l = A[c - 1], d = r - l, q, x, y;
+      if (m > 0) { q = l - A[c - 2]; if (q * d > 0) { x = q < 0 ? -q : q; y = d < 0 ? -d : d; if (x < y) { x += x; if (x > y) x = y; } else { y += y; if (x > y) x = y; } l += 0.5 * (q < 0 ? -x : x) * (1 - m * kx); } X[c] = m * l; }
+      else if (m < 0) { q = A[c + 1] - r; l = r; if (q * d > 0) { x = q < 0 ? -q : q; y = d < 0 ? -d : d; if (x < y) { x += x; if (x > y) x = y; } else { y += y; if (x > y) x = y; } l -= 0.5 * (q < 0 ? -x : x) * (1 + m * kx); } X[c] = m * l; } else X[c] = 0;
+      m = V[c]; l = A[c - W]; d = r - l;
+      if (m > 0) { q = l - A[c - 2 * W]; if (q * d > 0) { x = q < 0 ? -q : q; y = d < 0 ? -d : d; if (x < y) { x += x; if (x > y) x = y; } else { y += y; if (x > y) x = y; } l += 0.5 * (q < 0 ? -x : x) * (1 - m * ky2); } Y[c] = m * l; }
+      else if (m < 0) { q = A[c + W] - r; l = r; if (q * d > 0) { x = q < 0 ? -q : q; y = d < 0 ? -d : d; if (x < y) { x += x; if (x > y) x = y; } else { y += y; if (x > y) x = y; } l -= 0.5 * (q < 0 ? -x : x) * (1 + m * ky2); } Y[c] = m * l; } else Y[c] = 0; } }
+    { const T = R.t * 1.7, k = Math.floor(T), z = T - k, s = z * z * (3 - 2 * z); for (let h = 0; h < PH; h++) for (let i = 0; i < NX; i++) { const f = i * 0.42 + h * 3.1, m = Math.floor(f), g = f - m, r = g * g * (3 - 2 * g), q = (hsh(m + 97 * h, k) * (1 - r) + hsh(m + 1 + 97 * h, k) * r) * (1 - s) + (hsh(m + 97 * h, k + 1) * (1 - r) + hsh(m + 1 + 97 * h, k + 1) * r) * s; gust[h * NX + i] = 0.12 + 2.6 * q * q; } }
+    for (let j = a; j <= b; j++) { const ix = 1 / dx[j + 2]; for (let c = id(0, j), e = c + NX, c0 = c; c < e; c++) if (wet[c]) {
+      const w = (V[c + 1] - V[c - 1]) * 0.5 * ix * (mv[c + 1] * mv[c - 1]) - (U[c + W] - U[c - W]) * 0.5 * iy * (mu[c + W] * mu[c - W]), sh = (w < 0 ? -w : w) - 2.6, sp = V[c] < 0 ? -V[c] : V[c];
+      const f = A[c] - DT * ((X[c + 1] - X[c]) * ix + (Y[c + W] - Y[c]) * iy), s = (src[c] > 0 ? src[c] * gust[which[c] * NX + c - c0] : 0) + (sh > 0 ? sh * 0.4 : 0), g = 0.09 + 0.085 * sp;
+      const q = (f + DT * s) / (1 + DT * (s + g)); fn[c] = q < 0 ? 0 : q > 1 ? 1 : q; } }
+    for (let c = id(0, a), e = id(NX, b); c < e; c++) A[c] = fn[c];
+  }
+
+  // ---------- time ----------
+  let acc = 0;
+  const rowOf = s => (s - S0) / D - 0.5;
+  // the game's time goes on by dt with the boat (or the eye) at y: the rows from 26 m above it to 46 m below. On a slow machine fewer of
+  // them, so that a step stays within BUDGET ms (live only: a test always gets the same rows)
+  const BUDGET = 3, clock = typeof performance !== 'undefined' ? () => performance.now() : Date.now; let cost = 0;       // ms a row
+  function run(dt, y, up = 26, down = 46) {
+    if (!R.on || !NY) return 0;
+    const k = SIM.getCurrent() / U0; if (k < 0.1) return 0;
+    acc = Math.min(acc + dt * k, DT * 3); let n = 0;
+    if (R.live && cost > 0) { const m = clamp(BUDGET / cost * D / (up + down), 0.5, 1); up *= m; down *= m; }
+    const a = clamp(Math.floor(rowOf(-y - up)), 0, NY - 1), b = clamp(Math.ceil(rowOf(-y + down)), 0, NY - 1);
+    if (b - a < 8) { acc = 0; return 0; }
+    const t0 = R.live ? clock() : 0;
+    while (acc >= DT) { step(a, b); acc -= DT; n++; }
+    if (n && R.live) { const c = (clock() - t0) / n / (b - a + 1); cost = cost ? cost + (c - cost) * 0.05 : c; R.ms = cost * (b - a + 1); }
+    R.lag = acc / k; R.a = a; R.b = b; return n;
+  }
+  // the canal was changed in the editor
+  const again = () => { if (R.live) { build(); R.all = true; } };
+  // the whole river settles, for at most ms of the computer's time; true when it has (SETTLE seconds of its own)
+  function warm(ms) {
+    if (!NY || R.age >= SETTLE) return true;
+    const t0 = clock(); let n = 0; do { step(0, NY - 1); R.age += DT; n++; } while (R.age < SETTLE && (clock() - t0) * (1 + 0.6 / n) < ms);      // (never far over ms)
+    if (R.age >= SETTLE) { save(); return true; } return false;
+  }
+  const save = () => { R.saved = [u.slice(), v.slice(), p.slice(), foam.slice(), pm.slice(), R.t]; };
+  const load = () => { const s = R.saved; if (!s) return false; u.set(s[0]); v.set(s[1]); p.set(s[2]); foam.set(s[3]); pm.set(s[4]); R.t = s[5]; acc = 0; return true; };
+
+  // ---------- what the others ask ----------
+  const share = y => (R.on && NY && SIM.getCurrent() > 0.3 ? 1 - smooth((-y - R.b0) / (R.end - R.b0)) : 0);
+  // the current at a point, m/s of the game (x across, y up the canal)
+  function at(x, y, o) {
+    const fj = clamp(rowOf(-y), 0, NY - 1.001), j = fj | 0, b = fj - j, r = j + 2, L = lo[r] + (lo[r + 1] - lo[r]) * b, w = wid[r] + (wid[r + 1] - wid[r]) * b, z = clamp((x - L) / w, 0, 1) * NX, k = SIM.getCurrent() / U0, W = W0;
+    const fu = Math.min(z, NX - 0.001), i = fu | 0, a = fu - i, c = id(i, j), uu = (u[c] * (1 - a) + u[c + 1] * a) * (1 - b) + (u[c + W] * (1 - a) + u[c + W + 1] * a) * b;
+    const fv = clamp(z - 0.5, 0, NX - 1.001), iv = fv | 0, av = fv - iv, gj = Math.min(fj + 0.5, NY - 0.001), jv = gj | 0, bv = gj - jv, d = id(iv, jv), vv = (v[d] * (1 - av) + v[d + 1] * av) * (1 - bv) + (v[d + W] * (1 - av) + v[d + W + 1] * av) * bv;
+    o.vx = (uu + vv * (dlo[r] + z / NX * dw[r])) * k; o.vy = -vv * k; return o;
+  }
+  const mid = (A, x, y) => {                               // a value kept in the middle of the cells
+    const fj = clamp(rowOf(-y), 0, NY - 1.001), j = fj | 0, b = fj - j, r = j + 2, f = clamp((x - lo[r]) / wid[r] * NX - 0.5, 0, NX - 1.001), i = f | 0, a = f - i, c = id(i, j);
+    return (A[c] * (1 - a) + A[c + 1] * a) * (1 - b) + (A[c + W0] * (1 - a) + A[c + W0 + 1] * a) * b;
+  };
+  // the rows a..b for the picture, 4 bytes a cell: the current across ((vx + 4) / 8) and down ((v + 3) / 11), the foam, the swing of the height
+  // (m + 0.5), all at U0. out holds the whole river; a wall's cells next to water take what is beside them, so nothing shows at its edge
+  function pack(out, a, b) {
+    const W = W0, q = 255 / 8, r = 255 / 11, g1 = 1 / G;
+    for (let j = a; j <= b; j++) { const s0 = dlo[j + 2], s1 = dw[j + 2] / NX, m = sag[j + 2]; let c = id(0, j), o = j * NX * 4;
+      for (let i = 0; i < NX; i++, c++, o += 4) { const vv = 0.5 * (v[c] + v[c + W]), vx = 0.5 * (u[c] + u[c + 1]) + vv * (s0 + s1 * i), h = 127.5 + 255 * soft((p[c] - pm[c] - m) * g1); out[o] = (vx + 4) * q; out[o + 1] = (vv + 3) * r; out[o + 2] = foam[c] * 255; out[o + 3] = h; } }
+    for (const [c, n] of edge) { const j = ((c / W) | 0) - 2; if (j < a || j > b) continue; let f = 0, h = 0; for (const k of n) { f += foam[k]; h += p[k] - pm[k]; } const o = (j * NX + c % W - 2) * 4; out[o + 2] = f / n.length * 255; out[o + 3] = 127.5 + 255 * soft((h / n.length - sag[j + 2]) * g1); }
+  }
+  const eta = (x, y) => { const f = clamp(rowOf(-y), 0, NY - 1.001), j = f | 0, k = SIM.getCurrent() / U0; return soft((mid(p, x, y) - mid(pm, x, y) - sag[j + 2] - (sag[j + 3] - sag[j + 2]) * (f - j)) / G) * k * k; };
+  const foamAt = (x, y) => mid(foam, x, y);
+
+  Object.assign(R, { build, again, pack, start, step, run, warm, save, load, share, at, eta, foamAt, mid, sOf, rowOf, SETTLE, edge: () => edge });
+  SIM.River = R;
 })();
 
 /* ===== sim/course.js — the course from SIM.VELMAP: a red (upstream) gate in every eddy, green ones along the current ===== */
@@ -1203,6 +1506,11 @@ SIM.VELMAP = {
     ['SLIDE', 0.45, 0.1, 1, 'бочка', 'лежишь на пене: сколько остаётся от сопротивления ходу'],
     ['HOLEYAW', 0.6, 0, 1, 'вода', 'бочка: насколько её вода разворачивает лодку — меньше, меньше кидает нос из стороны в сторону (1 — как до v24)'],
     ['KG', 1, 0, 1.5, 'вода', 'перепады: доля веса лодки, которую уклон воды тянет в яму бочки и в ложбину вала'],
+    ['SURF', 1, 0, 2, 'вал', 'сила вала: чем он держит лодку против течения, когда взял'],
+    ['SURFV', 1.5, 0.5, 3, 'вал', 'быстрее этого над дном вал лодку не берёт, м/с'],
+    ['SURFUP', 0.42, 0.2, 0.9, 'вал', 'насколько нос может отвалиться от «вверх по реке», пока вал не отпустит (косинус угла)'],
+    ['SURFX', 1.25, 0, 2, 'вал', 'как быстро вал несёт вбок: доля от течения на наклон носа'],
+    ['SURFGO', 3.4, 1, 5, 'вал', 'быстрее этого вал вбок не несёт, м/с'],
     ['DODGE', 1, 0, 1, 'голова', 'гребец сам уводит голову и плечи от вешки, которая вот-вот заденет (доля): 0 — не уворачивается'],
   ];
   const P = {};
@@ -1705,6 +2013,9 @@ SIM.VELMAP = {
   const NONE = [], BK = {}, PD = [0, 0, 0, 0];
   const LATP = [[1.40, 0.07], [0.70, 0.20], [0.0, 0.46], [-0.70, 0.20], [-1.40, 0.07]];
   const HW = [0.12, 0.23, 0.30, 0.23, 0.12], STR = [0, 0, 0, 0, 0], PIT = [0, 0, 0, 0, 0];              // v32: how much each of those points counts as «in the hole»
+  // the calculated river: its eddy lines are softer and swing, so its eddies take a boat sooner and harder (EDV, EDL + EDQ, EDTURN, EDB0 by these shares):
+  // measured so that flying into one costs the same run and the same turn as in the formula's water, where Denis has tuned it
+  const RVR = [0.5, 1.2, 0.3, 0.25];
   const TW = [0.24, 0.32, 0.28, 0.12, 0.04];               // v34: the same points as an eddy takes hold of the hull: by its bow half
   const LATI = LATP.reduce((s, p) => s + p[1] * p[0] * p[0], 0);
 
@@ -1752,6 +2063,41 @@ SIM.VELMAP = {
   }
   const TIPJ = 0.4;
 
+  // ---------- a standing wave: how it takes a boat (v37) ----------
+  // Denis: «валы берут тебя только когда ты в них падаешь носом вверх … с минимальной скоростью, в вале сделать гребок, и тогда он тебя возьмёт,
+  // и ты доедешь туда, куда тебе надо», never sideways, as onto a hole. So: the bow up the river, hardly moving over the ground, on the
+  // wave's front face, a forward stroke there, and it has the boat (b.surf 0..1). From then on its slope pushes the hull along itself: against
+  // the current as much as it takes to stand on the face (a small wave in a fast jet cannot), and, with the bow a little aside, across the
+  // canal, faster than a ferry glide. It lets go when the bow falls off (SURFUP), at the wave's ends, or when the boat is washed over
+  function waveRide(b, fx, fy, V, c, dt, ev, F) {
+    let f = b.surfOn || null, W, d, lam;
+    const at = g => { W = g.wave; lam = W.lam || 1.4 + 3 * W.H; d = SIM.lineAt(W.pts, b.x, 1) - b.y; };     // d: metres below the crest
+    const calm = (b.inHole || 0) < 0.3 && V > 1;
+    b.fwdT = c && c.planted && !c.rudder && !c.brace && !c.draw && (c.lu || 0) < -0.8 && (c.rel || 0) < 0.3 ? 0 : b.fwdT === undefined ? 9 : b.fwdT + dt;      // since the last pull forward
+    if (f) {
+      at(f);
+      if (fy < P.SURFUP || !calm || d > 0.5 * lam + 0.2 || d < -1.25 * lam - 0.3 || b.x < W.x0 - 0.5 || b.x > W.x1 + 0.5 || SIM.feats[f.i] !== f) f = null;
+    } else if (calm && fy > 0.62 && Math.abs(b.vy) < P.SURFV && b.fwdT < 0.25) {
+      let best = 9;
+      for (const g of featOn() ? SIM.near(b.y) : NONE) {
+        if (!g.wave || g.wave.kind === 'tip' || g.wave.H < 0.1) continue;
+        at(g); if (b.x < W.x0 - 0.2 || b.x > W.x1 + 0.2 || d > 0.3 * lam || d < -0.95 * lam - 0.5) continue;
+        const q = Math.abs(d + 0.3 * lam); if (q < best) { best = q; f = g; }
+      }
+      if (f) { at(f); ev('surf'); }
+    }
+    b.surfOn = f; b.surf = (b.surf || 0) + ((f ? 1 : 0) - (b.surf || 0)) * Math.min(1, dt * 7);
+    if (!f) return;
+    // how steep it is: what it can push with; the spot on its face where the boat stands
+    const cap = 981 * P.SURF * clamp(2.4 * W.H / lam, 0.16, 0.5), up = Math.max(0.5, fy), spot = -0.34 * lam;
+    const need = P.MF * (4.5 * (d - spot) - 3.4 * b.vy), push = b.surf * clamp(need + F.drag * up, -0.3 * cap, cap) / up;
+    F.x += push * fx; F.y += push * fy;
+    // across: the bow aside by an angle runs the boat along the crest, up to SURFGO m/s
+    const want = clamp(P.SURFX * V * fx / up, -P.SURFGO, P.SURFGO), gx = want - b.vx;
+    if (gx * want > 0) F.x += b.surf * P.ML * 2.2 * gx;
+    F.T -= b.surf * P.I * 2.5 * b.w;                       // the water along the whole hull steadies it
+  }
+
   // ---------- the automatic lean (крен «сам»): what a paddler does without thinking ----------
   // flying into an eddy: off its water (the leading edge up) until the boat has slowed down · the candle when asked (a turning
   // stroke held: out of the spin) · in a hole: downstream, the upstream edge up (after half a second: riding the foam well is for a
@@ -1770,7 +2116,7 @@ SIM.VELMAP = {
   }
 
   // ---------- physics step ----------
-  const aux = {};
+  const aux = {}, WF = { x: 0, y: 0, T: 0, drag: 0 };
 
   function step(b, race, dt, ev) {
     if (race.started && !race.done) race.t += dt;
@@ -1831,9 +2177,9 @@ SIM.VELMAP = {
       const ke = (i === 0 || i === 4) ? kEdge : (i === 1 || i === 3) ? 0.5 + 0.5 * kEdge : 1;
       let kr = kRel;
       if (w.ed > 0.01) {
-        const ex = b.vx - w.vx, ey = b.vy - w.vy, hp = w.ed * smooth((-ey - P.EDV) / 1.6);     // (downstream is -y: only the run brought in with the jet counts)
+        const ex = b.vx - w.vx, ey = b.vy - w.vy, lv = w.lv, hp = w.ed * smooth((-ey - P.EDV * (1 - RVR[0] * lv)) / 1.6);     // (downstream is -y: only the run brought in with the jet counts)
         if (hp > 0) {
-          const v2 = ex * ex + ey * ey, q = P.MF * HW[i] * hp * (P.EDL + P.EDQ * Math.sqrt(v2)) * (0.2 + 0.8 * sl * sl / v2);
+          const v2 = ex * ex + ey * ey, q = P.MF * HW[i] * hp * (P.EDL + P.EDQ * Math.sqrt(v2)) * (1 + RVR[1] * lv) * (0.2 + 0.8 * sl * sl / v2);
           Fx -= q * ex; Fy -= q * ey;                      // the still water stops it, the more the further it has turned across its way ...
           kr = lerp(kRel, leanS === -Math.sign(sl) ? P.EDSLIDE : 1, hp);   // ... leaned away from the eddy the hull skids over it, flat its side digs in
           edH += HW[i] * hp; edT += TW[i] * hp; edS += HW[i] * hp * sl; edU += HW[i] * hp * (ex * fx + ey * fy);
@@ -1861,14 +2207,14 @@ SIM.VELMAP = {
     b.wW = wW;
     // the current swings the bow downstream hard (peel-out); an eddy turns the bow upstream only gently
     const kDn = 0.5 + 0.5 * Math.tanh(-wW * fx * 4);
-    const wWe = wW * lerp(P.KUP, P.KDN, kDn);
+    const wWe = wW * lerp(P.KUP, P.KDN, kDn) * (1 - 0.8 * (b.surf || 0));   // (on a wave the hull stands on its slope: the current turns it little)
     // v34: ... but a boat flying into one is turned hard: its bow stands in the still water, the stern still runs on. Leaned away
     // from the eddy the hull is off its edge: it skids and spins freely; flat it tracks, and the water bites the side that leads
     if (edH > 0) { edS /= edH; edU /= edH; }
     const edSd = Math.sign(edS), edOk = leanS !== 0 && leanS === -edSd;   // edSd: the side that leads through the eddy's water (1 right, -1 left)
     b.edH = edH; b.edS = edS;
     if (edH > 0.01 && !capsized) {
-      const v = Math.hypot(edS, edU) || 1, wE = -edSd * P.EDTURN * edT * 2 * Math.abs(edS) / v * Math.max(0, edU) / v;
+      const v = Math.hypot(edS, edU) || 1, wE = -edSd * P.EDTURN * (1 + RVR[2] * (aux.lv || 0)) * edT * 2 * Math.abs(edS) / v * Math.max(0, edU) / v;
       if ((wE - b.w) * wE > 0) T += P.I * 6 * (wE - b.w);
     }
     // the skid, remembered for a moment after it: its run is what the candle's lean, thrown over then, spins on
@@ -1974,10 +2320,10 @@ SIM.VELMAP = {
       b.brace = c && c.planted && (c.brace || c.rudder || (c.stillT || 0) > 0.12) ? (c.side === dsS ? 1 : -1) : 0;
       // v34: flown into an eddy without a lean away from it: its water bites the edge that leads and rolls the boat over it. Not
       // for a bow that only brushes the line, a stern still in it on the way out (edT), nor for a boat that has slowed down
-      let rE = 0;
-      if (edT > 0.2 && !edOk && Math.abs(edS) > P.EDB0 && !b.leanOff) {   // (leanOff: the player has switched the lean off, he has nothing to save himself with)
+      let rE = 0; const EDB = P.EDB0 * (1 - RVR[3] * (aux.lv || 0));
+      if (edT > 0.2 && !edOk && Math.abs(edS) > EDB && !b.leanOff) {   // (leanOff: the player has switched the lean off, he has nothing to save himself with)
         const prop = c && c.planted && c.side === -edSd && (c.brace || c.draw || c.rudder) ? 0.4 : 1;   // (a blade to lean on, on the side away from the eddy's water)
-        rE = smooth((edT - 0.2) / 0.5) * smooth((Math.abs(edS) - P.EDB0) / 1.4) * prop / (leanS === edSd ? P.EDBAD : P.EDFLAT) * (1 - Math.min(1, (pitA + stripA) * 1.5));   // (where a hole reaches into the line, the hole's own rules)
+        rE = smooth((edT - 0.2) / 0.5) * smooth((Math.abs(edS) - EDB) / 1.4) * prop / (leanS === edSd ? P.EDBAD : P.EDFLAT) * (1 - Math.min(1, (pitA + stripA) * 1.5));   // (where a hole reaches into the line, the hole's own rules)
       }
       holeRide(b, hf && hf.hole, inH, stripA * across, dsS, leanS, ur, c, dt, ev, rE, edSd);
     } else {
@@ -1994,20 +2340,21 @@ SIM.VELMAP = {
       const KG = P.KG === undefined ? 1 : P.KG;
       if (KG > 0 && featOn()) {
         // the weight sits mostly under the cockpit (a kayak's ends are thin): 8/22/40/22/8 % of ~100 kg, boat and paddler
-        const m = 100 * 9.81 * KG, dd = 0.2;
+        const m = 100 * 9.81 * KG, dd = 0.2, wk = 0.5 + 0.5 * (b.surf || 0);
         let hb = 0, hs = 0;
         for (const [u, wg0, i] of [[-1.5, 0.08, 4], [-0.75, 0.22, 3], [0, 0.40, 2], [0.75, 0.22, 1], [1.5, 0.08, 0]]) {
           const wgt = wg0 * (1 - STR[i] * (1 - (onDs ? 0.08 : 0.6)));   // v32: foam is half air: its slope moves the hull less, a leaned one still less
           const px = b.x + fx * u, py = b.y + fy * u;
-          const gx = (heightAt(px + dd, py) - heightAt(px - dd, py)) / (2 * dd), gy = (heightAt(px, py + dd) - heightAt(px, py - dd)) / (2 * dd);
+          const gx = (heightAt(px + dd, py, wk) - heightAt(px - dd, py, wk)) / (2 * dd), gy = (heightAt(px, py + dd, wk) - heightAt(px, py - dd, wk)) / (2 * dd);
           const Gx = -m * wgt * gx, Gy = -m * wgt * gy * (gy < 0 && PIT[i] > 0 ? lerp(1, grip, Math.min(1, PIT[i])) : 1);   // (the far side of the pit pulls back upstream: that is what holds)
           Fx += Gx; Fy += Gy; T += u * (fx * Gy - fy * Gx);
-          if (u === 1.5) hb = heightAt(px, py); if (u === -1.5) hs = heightAt(px, py);
+          if (u === 1.5) hb = heightAt(px, py, wk); if (u === -1.5) hs = heightAt(px, py, wk);
         }
         b.pitch = (hb - hs) / 3;                           // + bow up (the renderer leans the hull with it)
         b.surfH = heightAt(b.x, b.y);
       } else { b.pitch = 0; b.surfH = 0; }
     }
+    if (!capsized) { WF.x = Fx; WF.y = Fy; WF.T = T; WF.drag = fd; waveRide(b, fx, fy, -wcy, c, dt, ev, WF); Fx = WF.x; Fy = WF.y; T = WF.T; } else { b.surfOn = null; b.surf = 0; }
     // leaned onto the foam the pile bears the hull along its whole length: it helps the boat stay across the hole and, a little,
     // near the middle of the strip; the bigger the hole, the less it helps (v32)
     if (!capsized && onDs && stripA > 0.05 && hf) {
@@ -2189,7 +2536,7 @@ SIM.VELMAP = {
     if (hit > 0.6) ev('bump', hit);
   }
 
-  Object.assign(SIM, { step, judge, collide, autoLean, LATP, LATI });
+  Object.assign(SIM, { RVR, step, judge, collide, autoLean, LATP, LATI });
 })();
 
 /* ===== render/core.js — the GFX namespace: small helpers of the drawing modules. GFX.grids: the water grid now in use ===== */
@@ -3106,6 +3453,7 @@ void main(){
   // ---------- only the holes, for the sunset water of scene3d.js: declarations, and the piece that draws them over its colour ----------
   const HOLE_HEAD = `
 uniform sampler2D uNet; uniform sampler2D uFld; uniform vec4 uBox; uniform vec4 uRide;
+vec4 gL;                                                                                            // the calculated river here (set in main): the current, the foam, its share
 varying vec4 vO; varying vec3 vQ; varying vec2 vW;                                                  // vQ: the tongue, the other foam, a sill's foam; vW: the current
 #ifdef GL_OES_standard_derivatives
 float fw(float x){ return fwidth(x); }
@@ -3116,7 +3464,8 @@ float cut(float x, float th){ return clamp((x - th) / (fw(x) * 0.9 + 1e-4) + 0.5
 float wid(float a){ return a < 0.42 ? mix(-0.10, 0.022, (a - 0.30) / 0.12) : a < 0.60 ? mix(0.030, 0.080, (a - 0.42) / 0.18) : a < 0.80 ? mix(0.080, 0.17, (a - 0.60) / 0.20) : a < 0.95 ? mix(0.17, 0.34, (a - 0.80) / 0.15) : 0.34 + (a - 0.95) * 2.8; }
 float wis(float a){ return a < 0.7 ? mix(-0.06, 0.07, (a - 0.45) / 0.25) : 0.07 + (a - 0.7) * 0.7; }
 vec3 holes(vec3 c, vec3 P, float T, float lit, float bob){
-  vec4 B = texture2D(uFld, (P.xy - uBox.xy) * uBox.zw); float J = B.g, wall = B.b * 2.0 - 0.25, hole = vO.w, hd = vO.x, he = vO.y, hl = max(vO.z, 0.5);
+  vec4 B = texture2D(uFld, (P.xy - uBox.xy) * uBox.zw); vec2 W = mix(vW, gL.xy, gL.w);
+  B.rg = mix(B.rg, vec2(gL.z * 1.15, smoothstep(1.5, 2.5, -gL.y / max(uLk.y, 0.1) * 1.286)), gL.w); float J = B.g, wall = B.b * 2.0 - 0.25, hole = vO.w, hd = vO.x, he = vO.y, hl = max(vO.z, 0.5);
   // most of the canal: no hole here and too little foam to draw a strand of it (below, A stays under 0.34): done. The margins
   // are wider than a pixel, so no derivative below is taken across this line
   if (max(B.r, vQ.z * 0.7) < 0.10 && (hole < 0.2 || hd < -1.4 || he < -1.0)) return c;
@@ -3127,7 +3476,7 @@ vec3 holes(vec3 c, vec3 P, float T, float lit, float bob){
   const float PE = 1.5; vec2 NET = vec2(${NETX.toFixed(1)}, ${NETY.toFixed(1)});
   float ph0 = fract(T / PE + 0.3 * sin(P.y * 0.23 + 1.7 * sin(P.x * 0.31))), ph1 = fract(ph0 + 0.5), wa = 1.0 - abs(1.0 - 2.0 * ph0), ta = (ph0 - 0.5) * PE, tb = (ph1 - 0.5) * PE;
   vec2 q = P.xy + vec2(sin(P.y * 0.83 + T * 0.55), sin(P.x * 0.71 - T * 0.47)) * 0.10 + roll * 0.05 * vec2(sin(P.y * 4.1 + T * 3.3), sin(P.x * 3.7 - T * 2.9)) - vec2(0.0, 0.9 * big * smoothstep(0.0, 0.8, hd) * (1.0 - smoothstep(0.55, 1.45, hd / hl)) * smoothstep(-0.8, 0.5, he));
-  vec2 qj = q + vec2(0.0, uRide.x), rj = vW - vec2(0.0, uRide.y), qe = q + vec2(3.1, 5.7), ve = mix(vW, vec2(0.0, 0.75), roll);
+  vec2 qj = q + vec2(0.0, uRide.x), rj = W - vec2(0.0, uRide.y), qe = q + vec2(3.1, 5.7), ve = mix(W, vec2(0.0, 0.75), roll);
   vec4 ja = texture2D(uNet, (qj - rj * ta) / NET, -0.5), jb = texture2D(uNet, (qj - rj * tb) / NET, -0.5), ea = texture2D(uNet, (qe - ve * ta) / NET, -0.5), eb = texture2D(uNet, (qe - ve * tb) / NET, -0.5);
   float oa = 0.7 * max(0.5 - wa, 0.0), ob = 0.7 * max(wa - 0.5, 0.0);
   vec4 M = mix(mix(eb, ea, wa), mix(jb, ja, wa), smoothstep(0.30, 0.70, Jp)); float tone = M.b - 0.5 + 0.55 * (texture2D(uNet, mix(qe, qj, step(0.5, Jp)) * 2.7 / NET, -0.4).b - 0.5), lump = M.a * 1.42;
@@ -3158,6 +3507,76 @@ vec3 holes(vec3 c, vec3 P, float T, float lit, float bob){
   return { HOLE_HEAD, smooth, init, flow, velAt, chunk, drop, ride, EDGE, tex, get live() { return live; } };
 })();
 
+/* ===== render/falls.js — how the river goes down (v37). Denis: «ориентируйся по бочкам и по валам, сделай высоты; река постепенно идёт вниз»,
+   so down to the concrete triangle nobody sets the levels by hand: a wall holds the water up, and the river falls beside it, along the line
+   of the hole (or the big wave) that lies there. The bigger the hole, the bigger its fall; then the falls are fitted to what is felt from the
+   eddies: how far the water above a wall stands over the still water behind it (FELT; a wall's own dz in the map, «перепад», counts first).
+   Drawing only, like all of relief.js.
+   plan(end, slid): the falls with a line above y = -end · tail(f): how far down an eddy's flat water reaches ===== */
+const Falls = (() => {
+  'use strict';
+  const S = SIM, clamp = S.clamp, smooth = S.smooth;
+  // sitting in the eddy and looking up the river (Denis, 2026-12-26): С3 to the shoulders, С15 to the eyes, С16 the biggest, С17 a good one
+  const FELT = { 'П3': 0.60, 'П14': 0.80, 'П15': 1.00, 'П16': 0.65 };
+  const wallsOf = () => S.solids.filter(f => f.ws && f.tip && f.P >= 1.4 && (f.piece === undefined || f.piece === (f.pieces || 1) - 1));
+  const sTop = f => -(f.root ? f.root[1] : f.tip[1]);
+
+  // an eddy lies flat, at the level the river has come down to by its end, by the next wall on its side, or a wall's length and a third below
+  // the wall's tip (from there a long one goes down with the river)
+  function tail(f) {
+    const e = f.eddy; let s = -e.yo + Math.min(0.85 * e.Le, Math.max(4.5, 1.3 * e.P));
+    for (const w of S.solids) if (w.ws === f.ws && w.root && -w.root[1] > -e.yo + 1.5) s = Math.min(s, -w.root[1] - 0.8);
+    return Math.max(s, -e.yo + 1.2);
+  }
+  const eddyOf = w => S.eddies.find(f => f.src && f.src.of === w.id && !f.eddy.round) || { ws: w.ws, eddy: { yo: w.tip[1], P: w.P, Le: 6 } };
+  const sideX = (ws, y, u) => (ws < 0 ? S.bankLo(y) + u : S.bankHi(y) - u);
+
+  function plan(end, slid) {
+    // the lines: every hole; a wave where it carries a hole's line on across the canal
+    const L = S.holes.concat(S.sills).map(f => ({ id: f.id, ids: [f.id], pts: Holes.smooth(f.hole.pts), own: f.src && f.src.fh, w: 0.10 + 0.9 * f.hole.dh * (0.7 + 0.06 * f.hole.hold) }));
+    const W = S.waves.filter(f => f.wave.kind !== 'tip' && (f.wave.H >= 0.25 || (f.src && f.src.vA >= 0.45))).map(f => ({ id: f.id, ids: [f.id], pts: Holes.smooth(f.wave.pts), w: 0.10 + 0.35 * f.wave.H, wave: true }));
+    const x0 = l => l.pts[0][0], x1 = l => l.pts[l.pts.length - 1][0], yAt = (l, x) => S.lineAt(l.pts, clamp(x, x0(l), x1(l)), 1), mid = l => -yAt(l, (x0(l) + x1(l)) / 2);
+    let all = L.filter(l => mid(l) < end);
+    const join = (a, b) => {                               // b goes on where a ends
+      if (x0(a) > x0(b)) [a, b] = [b, a];
+      const gap = x0(b) - x1(a); if (gap < -1.2 || gap > 2.2 || Math.abs(yAt(a, x1(a)) - yAt(b, x0(b))) > 4) return null;
+      const m = (x0(b) + x1(a)) / 2, p = a.pts.filter(q => q[0] < m - 0.05).concat(b.pts.filter(q => q[0] > m + 0.05)); return { id: a.wave ? b.id : a.id, ids: a.ids.concat(b.ids), pts: Holes.smooth(p), own: a.own === undefined ? b.own : a.own, w: Math.max(a.w, b.w) };
+    };
+    for (const pool of [all, W]) for (let i = 0; i < all.length; i++) for (let j = 0; j < pool.length; j++) { if (all[i] === pool[j]) continue; const q = join(all[i], pool[j]); if (!q) continue; const o = pool[j]; all[i] = q; if (pool === all) { all = all.filter(l => l !== o); i = -1; break; } pool.splice(j--, 1); }
+    // where a wall squeezes the river it falls most; a hole out in the run between two walls has a small fall
+    const walls = wallsOf().filter(f => sTop(f) < end), by = (f, l) => { const d = f.tip[1] - yAt(l, f.tip[0]); return d > -2.5 && d < 4.5 && f.tip[0] > x0(l) - 2.5 && f.tip[0] < x1(l) + 2.5; };
+    for (const l of all) l.h = l.w * clamp((x1(l) - x0(l)) / 8.5, 0.35, 1) * (walls.some(f => by(f, l)) ? 1 : 0.45);
+    // a wall with no line by its tip has a small fall of its own
+    for (const f of walls) {
+      const [tx, ty] = f.tip; if (f.P < 1.8 || all.some(l => { const d = ty - yAt(l, tx); return d > -2.5 && d < 6.5; })) continue;
+      const P = [0.2, 4, 9].map(u => [tx - f.ws * u, ty - 0.15 - 0.09 * u]).filter(q => q[0] > S.bankLo(q[1]) + 0.5 && q[0] < S.bankHi(q[1]) - 0.5); if (P.length < 2) continue;
+      all.push({ id: '~' + f.id, ids: ['~' + f.id], pts: P.sort((a, b) => a[0] - b[0]), h: 0.035 * f.P, wall: true });
+    }
+    for (const l of all) { if (l.own !== undefined && l.own !== null) { l.h = +l.own; l.fixed = true; } l.x0 = x0(l); l.x1 = x1(l); const ys = l.pts.map(p => p[1]); l.lo = Math.min(...ys); l.hi = Math.max(...ys); l.soft = 1.1 + 1.5 * l.h; }
+    all.sort((a, b) => b.hi - a.hi);
+    // the run down to a fall slopes too: from the foot of the one above it, a part of its height goes there (less of a big one)
+    all.forEach((l, i) => { let up = l.hi + 14; for (let k = i - 1; k >= 0; k--) { const a = all[k]; if (Math.min(a.x1, l.x1) - Math.max(a.x0, l.x0) > 1.5 && a.lo > l.hi + 1.5) { up = Math.min(up, a.lo - 1); break; } } l.run = Math.max(3, up - l.hi); });
+    const part = l => clamp(0.5 - 0.35 * l.h, 0.22, 0.45); for (const l of all) l.part = part(l);
+    // what is felt from each eddy: the water above its wall against its own, fall by fall
+    const felt = f => {
+      const e = eddyOf(f), yd = -tail(e), xd = sideX(f.ws, yd, f.P * 0.5); let yu = f.root[1] + 1.2; const xu = sideX(f.ws, yu, f.P * 0.6);
+      for (const l of all) if (by(f, l)) yu = Math.max(yu, Math.min(f.root[1] + 4, yAt(l, xu) + l.soft - 0.4 + 2.6 * smooth(Math.max(0, l.x0 - xu, xu - l.x1) / 2.4)));      // (above the slope of the fall itself)
+      return all.map(l => slid(l, xu, yu) - slid(l, xd, yd));
+    };
+    const st = id => (S.MAP.structures || []).find(o => o.id === id) || {};
+    const want = walls.map(f => { const o = st(f.id), v = o.dz !== undefined && o.dz !== null ? +o.dz : FELT[f.id]; return v === undefined ? null : { f, v, mine: o.dz !== undefined }; }).filter(Boolean);
+    for (let round = 0; round < 6; round++) {              // the falls by the wall's own tip are what gives (the length of a tongue goes by its fall: fitted again)
+      const T = want.map(q => { const k = felt(q.f), give = k.map((c, i) => c > 0.4 && !all[i].fixed), own = give.map((g, i) => g && by(q.f, all[i])), use = own.some(Boolean) ? own : give; return Object.assign({ k, use, n: use.filter(Boolean).length }, q); }).sort((a, b) => a.n - b.n), done = new Set();
+      for (const t of T) {
+        let fix = 0, free = 0; t.k.forEach((c, i) => { const v = c * all[i].h; if (t.use[i] && !done.has(i)) free += v; else fix += v; });
+        const r = free > 0.01 ? clamp((t.v - fix) / free, 0.1, 12) : 1; t.k.forEach((c, i) => { if (t.use[i] && !done.has(i)) { all[i].h = Math.min(1.6, all[i].h * r); all[i].soft = 1.1 + 1.5 * all[i].h; all[i].part = part(all[i]); done.add(i); } });
+      }
+    }
+    return { falls: all, felt: walls.map(f => ({ id: f.id, z: felt(f).reduce((s, c, i) => s + c * all[i].h, 0) })) };
+  }
+  return { plan, tail, eddyOf, sideX, FELT };
+})();
+
 /* ===== render/relief.js — v27: the canal in height, for the 3D scene. Drawing only: the physics keeps its own surface
    (sim/flow.js heightAt), so nothing about the ride changes. The water is a staircase down the canal: it falls at every
    hole; an eddy lies as a still pool below the stream that runs past it (the water stands over it, a wall at its line);
@@ -3183,21 +3602,25 @@ const Relief = (() => {
   const NAMED = { 'Б2': 1.25, 'Б7': 0.75, 'Б9': 0.68, 'Б19': 1.1 };
   const WAVE_K = { 'В15': 1.65 };
   const SLOPE = 0.004, BUCK = 4;
-  const HAND = { 'Б2': [0.33, 0.34], 'Б7': [0.27, 0.44] };
-  let B = [], y0 = 0, drops = [], pools = [], waves = [], tops = null, topN = 0;
+  let B = [], y0 = 0, drops = [], falls = [], felt = [], pools = [], waves = [], tops = null, topN = 0, END = 150;
   let still = false;                                     // the drawn look: with the current off (training) the canal is a calm sheet
-  const EMPTY = { base: 0, d: [], p: [], w: [], s: [] };
+  const EMPTY = { base: 0, d: [], h: [], p: [], w: [], s: [] };   // of a stretch: the falls, the holes, the pools, the waves, the barriers
   const at = y => B[Math.floor((y - y0) / BUCK)] || EMPTY;
   function add(key, o, ya, yb) { const n0 = Math.max(0, Math.floor((ya - y0) / BUCK)), n1 = Math.min(B.length - 1, Math.floor((yb - y0) / BUCK)); for (let n = n0; n <= n1; n++) B[n][key].push(o); }
 
-  // the water level without eddies: each drop is a ledge along its line, steep at the hole and a long slope beside it
+  // the water level without eddies: the river only goes down. Each fall is a line across the canal: at the line the water has slid down it (a
+  // tongue as long as the fall is big), beside its ends the slope is long and soft
   function base(x, y) {
     const b = at(y); let z = SLOPE * y + b.base;
-    for (let i = 0; i < b.d.length; i++) {
-      const d = b.d[i], o = Math.max(0, d.x0 - x, x - d.x1), w = 0.9 + 3.4 * sm(o / 2.4);
-      z += d.h * sm((y - S.lineAt(d.pts, clamp(x, d.x0, d.x1), 1)) / w + 0.5);
-    }
+    for (let i = 0; i < b.d.length; i++) z += b.d[i].h * slid(b.d[i], x, y);
     return z;
+  }
+  // 1 above a fall, 0 below it
+  function slid(d, x, y) {
+    const o = Math.max(0, d.x0 - x, x - d.x1), dy = y - S.lineAt(d.pts, clamp(x, d.x0, d.x1), 1);
+    if (!d.soft) return sm(dy / (0.9 + 3.4 * sm(o / 2.4)) + 0.5);
+    const w = d.soft + 2.6 * sm(o / 2.4), st = sm((dy + 0.35 + 0.8 * sm(o / 2.4)) / w);
+    return st + ((dy > d.run ? 1 : dy > 0 ? dy / d.run : 0) - st) * d.part;      // (the long slope down to it, and the fall itself)
   }
   // how much (x, y) belongs to an eddy's pool: behind its barrier, inside its line
   function inPool(p, x, y) {
@@ -3208,8 +3631,10 @@ const Relief = (() => {
     else for (let i = 1; i < n; i++) if (u <= L[i][0]) { const a = L[i - 1], c = L[i]; yb = lerp(a[1], c[1], sm((u - a[0]) / Math.max(1e-6, c[0] - a[0]))); break; }
     if (u > p.P) yb = Math.min(yb, p.yo);
     if (y > yb) return 0;
-    const W = y >= p.yo ? p.P : S.eddyW(p.e, p.yo - y);
-    return sm((W - u) / 0.6 + 0.5) * sm((y - (p.yo - p.Le)) / 1.6);
+    if (!p.new) { const W = y >= p.yo ? p.P : S.eddyW(p.e, p.yo - y); return sm((W - u) / 0.6 + 0.5) * sm((y - (p.yo - p.Le)) / 1.6); }
+    // (v37) the slope from the stream down to the still water: the longer the further from the wall's tip, and never a ruler's line
+    const far = sm((p.yo - y) / 5), W = (y >= p.yo ? p.P : S.eddyW(p.e, p.yo - y)) + far * (0.9 * (noise(y * 0.42 + p.yo, 3.7) - 0.5) + 0.35 * (noise(y * 1.3, p.yo) - 0.5));
+    return sm((W - u) / (0.55 + 1.15 * far) + 0.5) * sm((y - (p.yo - p.Le)) / 1.6) * (p.free ? sm((yb - y) / 2.5) : 1);      // (an eddy with no wall of its own begins softly)
   }
   function level(x, y, out) {
     if (still) { const s0 = sculptAt(x, y), f = clamp(y - y0, 0, topN - 1.001), i = f | 0; if (out) { out.eddy = 0; out.sc = s0; } return lerp(tops[i], tops[i + 1], f - i) - 1.95 + s0; }
@@ -3246,20 +3671,27 @@ const Relief = (() => {
     still = false;
     y0 = S.WORLD_TOP - 60;
     const N = Math.ceil((S.WORLD_BOT + 100 - y0) / BUCK);
-    B = []; for (let n = 0; n < N; n++) B.push({ base: 0, d: [], p: [], w: [], s: [] });
+    B = []; for (let n = 0; n < N; n++) B.push({ base: 0, d: [], h: [], p: [], w: [], s: [] });
+    // down to the concrete triangle the levels are worked out (falls.js); below it they are as they were set
+    const tri = (S.MAP.structures || []).find(o => o.id === 'П20'); END = tri ? Math.max(...tri.pts.map(p => p[0])) + 2.5 : 0;
+    const plan = END ? Falls.plan(END, slid) : { falls: [], felt: [] }; falls = plan.falls; felt = plan.felt;
     drops = S.holes.concat(S.sills).map(f => {
-      const H = f.hole, it = f.src || {}, h = own(it.vh, NAMED[f.id] !== undefined ? NAMED[f.id] : clamp(H.dh * (H.weak ? 1.0 : 1.35), 0.05, 0.32));
-      const x0 = H.x0, x1 = f.id === 'Б9' ? Math.max(H.x1, 27.5) : H.x1;
-      const ys = H.pts.map(p => p[1]), k = H.weak ? 0.65 : 1;
-      let D = own(it.vp, clamp(0.14 + 0.56 * h, 0.12, 0.56) * k * KP), C = own(it.vc, clamp(0.14 + 0.62 * h, 0.12, 0.60) * k * KC);   // the pit, the pile
-      // v32 (Denis: «сделай их меньше»): the two holes whose heights he had set by hand before that come down like the others;
-      // any new number of his counts as it is
-      const w = HAND[f.id]; if (w && Math.abs(D - w[0]) < 0.006 && Math.abs(C - w[1]) < 0.006) { D = w[0] * 0.75; C = w[1] * 0.62; }
-      const Lf = H.pts.reduce((s, p) => s + (p[3] || 2.5), 0) / H.pts.length;
-      return { id: f.id, src: f.src, pts: Holes.smooth(H.pts), x0, x1, h, D, C, Lf, weak: H.weak, fw: H.fw, kf: 0.5 + H.fw / 1.4, lo: Math.min(...ys), hi: Math.max(...ys) };
+      const H = f.hole, it = f.src || {}, fall = falls.find(l => l.ids.includes(f.id)), k = H.weak ? 0.65 : 1, ys = H.pts.map(p => p[1]);
+      const x0 = H.x0, x1 = f.id === 'Б9' ? Math.max(H.x1, 27.5) : H.x1, Lf = H.pts.reduce((s, p) => s + (p[3] || 2.5), 0) / H.pts.length;
+      let h, D, C;
+      if (fall) {                                          // the pit and the pile by how hard the hole holds
+        h = fall.h; const q = 0.7 + 0.06 * H.hold;
+        D = own(it.fp, clamp(0.08 + 0.7 * H.dh, 0.08, 0.35) * k); C = own(it.fc, clamp((0.13 + 0.95 * H.dh) * q, 0.10, 0.46) * k);
+      } else {
+        h = own(it.fh, own(it.vh, NAMED[f.id] !== undefined ? NAMED[f.id] : clamp(H.dh * (H.weak ? 1.0 : 1.35), 0.05, 0.32)));
+        D = own(it.fp, own(it.vp, clamp(0.14 + 0.56 * h, 0.12, 0.56) * k * KP)); C = own(it.fc, own(it.vc, clamp(0.14 + 0.62 * h, 0.12, 0.60) * k * KC));   // the pit, the pile
+      }
+      return { id: f.id, src: f.src, pts: Holes.smooth(H.pts), x0, x1, h, D, C, Lf, weak: H.weak, fw: H.fw, kf: 0.5 + H.fw / 1.4, lo: Math.min(...ys), hi: Math.max(...ys), fall };
     });
-    for (const d of drops) add('d', d, d.lo - 7, d.hi + 3);
-    for (let n = 0; n < N; n++) { const yl = y0 + n * BUCK; let s = 0; for (const d of drops) if (d.hi + 3 < yl) s += d.h; B[n].base = s; }
+    for (const d of drops) add('h', d, d.lo - 10, d.hi + 3);
+    const steps = falls.concat(drops.filter(d => !d.fall));
+    for (const d of steps) { d.up = d.soft ? Math.max(d.soft + 3.2, d.run + 0.5) : 3; add('d', d, d.lo - 7, d.hi + d.up); }
+    for (let n = 0; n < N; n++) { const yl = y0 + n * BUCK; let s = 0; for (const d of steps) if (d.hi + d.up < yl) s += d.h; B[n].base = s; }
     // eddies: pools at the level of the water below them
     pools = [];
     // every barrier with no eddy of its own on the map still holds still water behind it (gate 7, behind П6)
@@ -3272,21 +3704,22 @@ const Relief = (() => {
       for (const s of S.solids) if (s.id === of) { if (s.seg) pts.push(s.seg[0], s.seg[1]); else if (s.tip && s.root) pts.push(s.root, s.tip); }
       const u = p => (side < 0 ? p[0] - S.bankLo(p[1]) : S.bankHi(p[1]) - p[0]);
       const line = pts.map(p => [u(p), p[1]]).sort((a, b) => a[0] - b[0]);
-      if (!line.length) line.push([0, e.yo + e.pocket], [e.P, e.yo]);
+      const free = !line.length; if (free) line.push([0, e.yo + e.pocket], [e.P, e.yo]);
       const yTop = Math.max(e.yo, ...line.map(p => p[1]));
       const it = f.src && f.src.s0 !== undefined ? f.src : (S.MAP.structures || []).find(o => o.id === of) || {};
-      const p = { e, side, line, yTop, yo: e.yo, P: e.P, Le: e.Le, lvl: 0, id: f.id, of, dl: own(it.vl, 0) };
+      const p = { e, side, line, yTop, free, yo: e.yo, P: e.P, Le: e.Le, lvl: 0, id: f.id, of, new: -e.yo < END, dl: own(it.fl, -e.yo < END ? 0 : own(it.vl, 0)), tail: Falls.tail(f) };
       pools.push(p); add('p', p, e.yo - e.Le - 1.5, yTop + 0.5);
     }
     for (const p of pools) {
-      const yr = p.yo - Math.min(p.Le * 0.7, 4.5), xw = p.side < 0 ? S.bankLo(yr) : S.bankHi(yr);
+      const yr = p.new ? -p.tail : p.yo - Math.min(p.Le * 0.7, 4.5), xw = p.side < 0 ? S.bankLo(yr) : S.bankHi(yr);
       p.lvl = base(xw - p.side * p.P * 0.5, yr) + p.dl;
     }
     waves = S.waves.map(f => {
       const W = f.wave, tip = W.kind === 'tip';
       const A = tip ? 0.16 : own(f.src && f.src.vA, clamp(W.H * (WAVE_K[f.id] || 1.8), 0.16, 0.9) * KW);
       const lam = tip ? 1.1 : (W.lam || 1.4 + 3 * W.H), ys = W.pts.map(p => p[1]);
-      return { id: f.id, src: f.src, pts: W.pts, x0: W.x0, x1: W.x1, A, lam, tip, lo: Math.min(...ys), hi: Math.max(...ys) };
+      const up = -(W.pts[0][1] + W.pts[W.pts.length - 1][1]) / 2 < END;
+      return { id: f.id, src: f.src, pts: up && !tip ? Holes.smooth(W.pts) : W.pts, x0: W.x0, x1: W.x1, A, lam, tip, new: up, tr: up ? (W.train !== undefined ? clamp(W.train, 0, 1.3) : W.kind === 'diag' ? 0.3 : 0.6) : 1, lo: Math.min(...ys), hi: Math.max(...ys) };
     });
     for (const w of waves) add('w', w, w.lo - 2.6 * w.lam, w.hi + 1.6 * w.lam);
     for (const f of S.solids) if (f.tip && f.ws && f.P > 0.5) add('s', f, f.tip[1] - 1, f.tip[1] + 3.5);
@@ -3304,19 +3737,20 @@ const Relief = (() => {
     let z = level(x, y, out), foam = 0, chop = 0.16, ao = 0, rise = 0, sill = 0;       // rise: how far a pile or a hump stands up
     if (still) { out.z = z += (noise(x * 0.9, y * 0.7) - 0.5) * 0.04; out.foam = 0; out.chop = 0.10; out.ao = 0; out.rise = 0; return z; }
     const em = out.eddy, b = at(y);
-    for (let i = 0; i < b.d.length; i++) {
-      const d = b.d[i];
+    for (let i = 0; i < b.h.length; i++) {
+      const d = b.h[i];
       if (x < d.x0 - 1 || x > d.x1 + 1) continue;
       const dd = S.lineAt(d.pts, clamp(x, d.x0, d.x1), 1) - y;          // metres downstream of the ledge
-      if (dd < -1.6 || dd > 7) continue;
+      if (dd < -1.6 || dd > (d.fall ? 10 : 7)) continue;
       const ex = sm((Math.min(x - d.x0, d.x1 - x) + 0.6) / 1.1) * (1 - em * 0.92);
       if (ex <= 0) continue;
       // the pit under the ledge and the pile standing over it
       const D = d.D, C = d.C;
       const lump = 0.9 + 0.22 * noise(x * 1.7 + 11, y * 1.7);
       let h = -D * bell((dd - 0.5) / 0.42) + C * bell((dd - 1.4) / 0.5) * lump;
-      h = -D * bell((dd - 0.42) / 0.40) + C * (1) * lump * sm((dd - 0.50) / 0.62) * (dd < 0.66 + 0.7 * d.fw ? 1 : bell((dd - 0.66 - 0.7 * d.fw) / (1.05 * d.kf)));   // v32: the pile is as wide as the hole's foam strip
-      if (dd > 1.4) h += 0.35 * C * Math.sin((dd - 1.4) * 3.3) * Math.exp(-(dd - 1.4) / 1.6);
+      h = -D * bell((dd - 0.42) / 0.40) + C * lump * sm((dd - 0.50) / 0.62) * (dd < 0.66 + 0.7 * d.fw ? 1 : bell((dd - 0.66 - 0.7 * d.fw) / (1.05 * d.kf)));   // v32: the pile is as wide as the hole's foam strip
+      if (!d.fall) { if (dd > 1.4) h += 0.35 * C * Math.sin((dd - 1.4) * 3.3) * Math.exp(-(dd - 1.4) / 1.6); }
+      else { const q = dd - 1.0 - 0.7 * d.fw + 0.5 * (noise(x * 0.7, y * 0.4 + d.lo) - 0.5); if (q > 0) { const l = 1.9 + 1.2 * d.h; h += 0.62 * C * Math.sin(q * 6.283 / l - 1.2) * sm(q / 0.7) * Math.exp(-q / (1.6 + 2.6 * d.h)) * (0.7 + 0.6 * noise(x * 1.1, y * 0.6)); } }
       z += h * ex; rise = Math.max(rise, h * ex);
       const foamK = d.weak ? 0.6 : clamp(0.55 + d.h, 0, 1);
       let f = sm((dd - 0.15) / 0.35) * (1 - sm((dd - 1.0 - d.fw) / 1.1)) * foamK;
@@ -3330,13 +3764,14 @@ const Relief = (() => {
     for (let i = 0; i < b.w.length; i++) {
       const w = b.w[i];
       if (x < w.x0 - 1.2 || x > w.x1 + 1.2) continue;
-      const d = S.lineAt(w.pts, clamp(x, w.x0, w.x1), 1) - y, lam = w.lam;
+      let d = S.lineAt(w.pts, clamp(x, w.x0, w.x1), 1) - y; const lam = w.lam;
       if (d < -1.6 * lam || d > 2.6 * lam) continue;
       const ex = sm((Math.min(x - w.x0, w.x1 - x) + 0.9) / 1.5) * (1 - em);
       if (ex <= 0) continue;
-      const sg = lam * 0.26, A = w.A;
+      const sg = lam * 0.26, A = w.A * (w.new ? 0.78 + 0.44 * noise(x * 0.9 + 7, y * 0.5 + w.x0) : 1);
+      if (w.new) d += 0.22 * lam * (noise(x * 0.55 + w.x0, y * 0.35) - 0.5) * (1 + Math.max(0, d) / lam);
       let h = 0.7 * A * bell(d / sg) - 0.35 * A * bell((d + lam * 0.55) / sg) - 0.3 * A * bell((d - lam * 0.55) / sg);
-      if (!w.tip) h += 0.3 * A * bell((d - lam * 1.1) / sg) - 0.18 * A * bell((d - lam * 1.65) / sg) + 0.13 * A * bell((d - lam * 2.2) / sg);
+      if (!w.tip) h += w.tr * (0.3 * A * bell((d - lam * 1.1) / sg) - 0.18 * A * bell((d - lam * 1.65) / sg) + 0.13 * A * bell((d - lam * 2.2) / sg));
       z += h * ex; rise = Math.max(rise, h * ex);
       if (A > 0.3) foam = Math.max(foam, ex * sm((A - 0.28) * 3) * bell((d - 0.12) / 0.25) * sm((noise(x * 2.1, y * 2.1) - 0.2) * 2));
       ao = Math.max(ao, ex * A * 0.35 * bell((d + lam * 0.55) / sg));
@@ -3374,7 +3809,47 @@ const Relief = (() => {
     if (eddy > 0) h += eddy * (0.07 * Math.sin(2.6 * (0.25 * x + 0.97 * y) - 2.1 * t + Math.sin(x * 1.3)) + 0.055 * Math.sin(x * 2.1 + Math.sin(t * 0.9 + y)) * Math.sin(y * 1.7 - t * 1.3));
     return h + foam * (0.11 * Math.sin(x * 7.3 + t * 9.1) * Math.sin(y * 6.1 - t * 7.7) + 0.05 * Math.sin((x + y) * 9 - t * 12));
   }
-  return { build, sculpt, sculptAt, bankAt, SX, SR, SY0, SS, KS, KN, level, surface, anim, bankTop, wallLevel, noise, get drops() { return drops; }, get pools() { return pools; }, get waves() { return waves; } };
+  return { build, sculpt, sculptAt, bankAt, SX, SR, SY0, SS, KS, KN, level, surface, anim, bankTop, wallLevel, noise, get drops() { return drops; }, get falls() { return falls; }, get felt() { return felt; }, get END() { return END; }, get pools() { return pools; }, get waves() { return waves; } };
+})();
+
+/* ===== render/live.js — the calculated river (sim/river.js) for the shaders: one small texture, a texel a cell (0.25 m), its rows refreshed as
+   the water moves. R the current across, G down the canal, B the foam, A the swing of the height. GLSL: LIVE_HEAD gives live(xi, y) and the
+   river's share at a place (it reaches down to the concrete triangle).
+   Live.init(gl) · frame() before the water is drawn: uploads what has changed · set(u, unit) the uniforms ===== */
+const Live = (() => {
+  'use strict';
+  const S = SIM;
+  let gl = null, tex = null, ver = -1, buf = null, n = 0;
+  const on = () => !!(S.River && S.River.on && S.River.NY && S.River.live);
+  function init(g) { gl = g; tex = null; ver = -1; }
+  function frame() {
+    if (!on()) return;
+    const R = S.River, W = R.NX, H = R.NY; let a = R.a || 0, b = R.b === undefined ? H - 1 : R.b;
+    if (!tex || n !== H) {
+      if (tex) gl.deleteTexture(tex); tex = gl.createTexture(); n = H; buf = new Uint8ClampedArray(W * H * 4); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      ver = -1;
+    }
+    if (ver !== R.ver || R.all) { a = 0; b = H - 1; ver = R.ver; R.all = false; } else if (!R.moved) return;   // (all: the whole river has moved: it settled, or a run began)
+    R.moved = false;
+    R.pack(buf, a, b); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, W, b - a + 1, gl.RGBA, gl.UNSIGNED_BYTE, buf.subarray(a * W * 4, (b + 1) * W * 4));
+  }
+  function set(u, unit) {
+    const R = S.River, k = S.getCurrent() / (R ? R.U0 : 1), o = on() && tex && k > 0.1;
+    gl.uniform4f(u.uLk, o ? 1 : 0, k, k * k, o ? R.lag || 0 : 0); if (!o) return;
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(u.uLive, unit);
+    gl.uniform4f(u.uLv, R.S0, 1 / (R.NY * R.D), R.b0, R.end); gl.uniform2f(u.uLt, 1 / R.NX, 1 / R.NY);
+  }
+  // xi: across, 0 the left bank, 1 the right one. live(): the current (m/s, the game's), foam, height (m)
+  const LIVE_HEAD = `
+uniform sampler2D uLive; uniform vec4 uLv; uniform vec4 uLk; uniform vec2 uLt;                      // S0, 1 / length, where it gives way; on, U / U0, its square, s since the last step
+float share(float y){ return uLk.x * (1.0 - smoothstep(uLv.z, uLv.w, -y)); }
+vec2 lat(float xi, float y){ return vec2(xi, (-y - uLv.x) * uLv.y); }
+vec4 live(vec2 c){ vec4 q = texture2D(uLive, c); return vec4((q.r * 8.0 - 4.0) * uLk.y, (3.0 - q.g * 11.0) * uLk.y, q.b, (q.a - 0.5) * uLk.z); }
+`;
+  return { init, frame, set, on, LIVE_HEAD };
 })();
 
 /* ===== render/shaders.js — the shaders of the 3D scene (scene3d.js puts them together with the numbers): the sky, the water with its
@@ -3448,9 +3923,10 @@ void main(){
 attribute vec3 aP; attribute vec2 aN; attribute vec4 aD; attribute vec2 aV; attribute float aR;
 uniform mat4 uVP; uniform float uTime;
 varying vec3 vP; varying vec3 vN; varying vec4 vD; varying vec2 vV; varying float vH; varying float vR; uniform float uEd;
-attribute vec4 aO; attribute vec3 aQ; attribute vec2 aW; varying vec4 vO; varying vec3 vQ; varying vec2 vW;
+attribute vec4 aO; attribute vec4 aQ; attribute vec2 aW; varying vec4 vO; varying vec3 vQ; varying vec2 vW; varying float vX;
+${Live.LIVE_HEAD}
 void main(){
-  vec2 p = aP.xy; float t = uTime, live = 1.0 - uEd, chop = aD.z * live, foam = aD.x * live;
+  vec2 p = aP.xy; float t = uTime, still = 1.0 - uEd, chop = aD.z * still, foam = aD.x * still;
   // the little waves (Relief.anim is the same sum)
   float m = 0.65 + 0.35 * sin(p.x * 0.9 + p.y * 0.57 + t * 0.7);
   float s1 = 3.7 * (0.83 * p.x + 0.55 * p.y) - 4.2 * t, s2 = 5.4 * (-0.35 * p.x + 0.94 * p.y) - 5.6 * t + 1.9, s3 = 7.4 * (0.98 * p.x - 0.2 * p.y) - 6.8 * t + 4.1;
@@ -3461,20 +3937,26 @@ void main(){
   float a1 = p.x * 7.3 + t * 9.1, b1 = p.y * 6.1 - t * 7.7, a2 = (p.x + p.y) * 9.0 - t * 12.0, A2 = 0.11 * foam, A3 = 0.05 * foam;
   h += A2 * sin(a1) * sin(b1) + A3 * sin(a2);
   g += A2 * vec2(7.3 * cos(a1) * sin(b1), 6.1 * sin(a1) * cos(b1)) + A3 * 9.0 * cos(a2) * vec2(1.0, 1.0);
-  float ed = aD.y * live, e1 = 2.6 * (0.25 * p.x + 0.97 * p.y) - 2.1 * t + sin(p.x * 1.3), e2 = p.x * 2.1 + sin(t * 0.9 + p.y), e3 = p.y * 1.7 - t * 1.3;
+  float ed = aD.y * still, e1 = 2.6 * (0.25 * p.x + 0.97 * p.y) - 2.1 * t + sin(p.x * 1.3), e2 = p.x * 2.1 + sin(t * 0.9 + p.y), e3 = p.y * 1.7 - t * 1.3;
   h += ed * (0.07 * sin(e1) + 0.055 * sin(e2) * sin(e3));
   g += ed * (0.07 * cos(e1) * vec2(2.6 * 0.25 + 1.3 * cos(p.x * 1.3), 2.6 * 0.97) + 0.055 * vec2(2.1 * cos(e2) * sin(e3), 1.7 * sin(e2) * cos(e3)));
+  float sh = share(p.y) * still;                            // the calculated river: its water rises and sinks
+  if (sh > 0.0) {
+    vec2 c = lat(aQ.w, p.y), dx = vec2(uLt.x, 0.0), dy = vec2(0.0, uLt.y);
+    h += sh * live(c).a; g += sh * vec2(live(c + dx).a - live(c - dx).a, live(c - dy).a - live(c + dy).a) * 2.0;
+  }
   float nz = sqrt(max(1.0 - dot(aN, aN), 0.04));
   vec2 gs = -aN / nz + g;
   vN = normalize(vec3(-gs, 1.0));
   vP = vec3(p, aP.z + h); vD = aD; vV = aV; vH = h; vR = aR;
-  vO = aO; vQ = aQ; vW = aW;
+  vO = aO; vQ = aQ.xyz; vX = aQ.w; vW = aW;
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
   const WATER_FS = '#extension GL_OES_standard_derivatives : enable\n' + HEAD + SKY + SHADOW + `
 uniform float uEd; uniform float uZ0;
 uniform sampler2D uRip; uniform sampler2D uLace; uniform float uTime; uniform vec4 uScr;     // css W, H, dpr, -
-varying vec3 vP; varying vec3 vN; varying vec4 vD; varying vec2 vV; varying float vH; varying float vR;
+varying vec3 vP; varying vec3 vN; varying vec4 vD; varying vec2 vV; varying float vH; varying float vR; varying float vX;
+${Live.LIVE_HEAD}
 ${Holes.HOLE_HEAD}
 const mat2 M1 = mat2(0.7986, 0.6018, -0.6018, 0.7986);
 void main(){
@@ -3490,13 +3972,24 @@ void main(){
     gl_FragColor = vec4(c, 1.0); return;
   }
   float foam = vQ.y, eddy = vD.y, chop = vD.z, ao = vD.w;
+  // the calculated river: its current, its foam, and where it shears (gL: the current, the foam, its share)
+  float sh = share(P.y); vec2 cur = vV; gL = vec4(0.0);
+  if (sh > 0.0) {
+    vec2 c = lat(vX, P.y); vec4 L = live(c);
+    c += vec2(-L.x / 16.8, L.y * uLv.y) * uLk.w; L = live(c);                             // (between two steps the picture runs on)
+    float turn = (live(c + vec2(uLt.x * 1.5, 0.0)).y - live(c - vec2(uLt.x * 1.5, 0.0)).y) / (0.75 * uLk.y), shear = smoothstep(1.4, 5.5, abs(turn));
+    cur = mix(vV, L.xy, sh); gL = vec4(L.xyz, sh);
+    eddy = mix(eddy, 1.0 - smoothstep(0.7, 2.2, length(L.xy) / uLk.y), sh);
+    chop = mix(chop, max(chop * 0.8, 0.16 + 0.8 * shear), sh);
+    foam = mix(foam, max(foam * 0.4, L.z * 0.95), sh);
+  }
   float sx = gl_FragCoord.x / (uScr.x * uScr.z), sy = 1.0 - gl_FragCoord.y / (uScr.y * uScr.z);
   // ripples carried by the current, in two phases
   const float PER = 1.0;
   float off = 0.3 * sin(P.y * 0.23 + 1.7 * sin(P.x * 0.31));
   float ph0 = fract(T / PER + off), ph1 = fract(T / PER + off + 0.5), wa = 1.0 - abs(1.0 - 2.0 * ph0);
   vec2 q = P.xy + vec2(sin(P.y * 0.83 + T * 0.55), sin(P.x * 0.71 - T * 0.47)) * 0.2;
-  vec2 pa = q - vV * (ph0 - 0.5) * PER, pb = q - vV * (ph1 - 0.5) * PER + vec2(2.73, 5.11);
+  vec2 pa = q - cur * (ph0 - 0.5) * PER, pb = q - cur * (ph1 - 0.5) * PER + vec2(2.73, 5.11);
   vec2 r1 = mix(texture2D(uRip, pb / 6.1).rg, texture2D(uRip, pa / 6.1).rg, wa) - 0.5;
   vec2 r2 = mix(texture2D(uRip, M1 * pb / 2.3 + 0.37).rg, texture2D(uRip, M1 * pa / 2.3 + 0.37).rg, wa) - 0.5;
   vec2 slope = (r1 * 0.85 + r2.yx * 0.62) * (0.45 + 0.85 * chop + 0.25 * eddy);
@@ -3552,7 +4045,7 @@ void main(){
   // ---- foam: torn lace at two sizes, lit lumps
   float churn = texture2D(uNoise, P.xy * 0.9 + vec2(T * 0.31, -T * 0.55)).r - 0.5;
   float dens = foam * 0.94 + churn * 0.8 * foam + 0.20 * steep * smoothstep(0.1, 0.5, foam);
-  dens += 0.10 * smoothstep(2.0, 3.6, length(vV)) * smoothstep(0.55, 0.85, texture2D(uNoise, pa * vec2(0.3, 0.11)).b);   // torn streaks in the jet
+  dens += 0.10 * smoothstep(2.0, 3.6, length(cur)) * smoothstep(0.55, 0.85, texture2D(uNoise, pa * vec2(0.3, 0.11)).b);   // torn streaks in the jet
   if (dens > 0.02) {
     vec2 wp = (texture2D(uNoise, q * 0.8 + vec2(T * 0.13, -T * 0.11)).rb - 0.5) * 0.45;
     vec2 ua = (pa + wp) / 3.4, ub = (pb + wp) / 3.4, va2 = M1 * (pa - wp) / 1.3, vb2 = M1 * (pb - wp) / 1.3 + 0.37;
@@ -3774,8 +4267,10 @@ const Banks = (() => {
   // ---------- the banks: a cross-section at each side, swept along the canal ----------
   const STONE = [0.80, 0.76, 0.72], WET = [0.42, 0.40, 0.40], COPE = [0.66, 0.63, 0.58], GRASS = [0.50, 0.56, 0.30], DRY = [0.66, 0.60, 0.36], DIRT = [0.62, 0.52, 0.40], CONC = [0.66, 0.64, 0.60], ROAD = [0.26, 0.26, 0.28], WHITE = [1, 1, 1];
   // points [u (m out from the wall), z] and, between each pair, [kind, colour]
+  // the water at a bank, evened out over 4 m: a wall holds it up on one side and not on the other, the bank does not jump there with it
+  const shore = (side, y) => { let s = 0; for (let k = -4; k <= 4; k++) s += Relief.wallLevel(side, y + k * 0.5); return s / 9; };
   function profile(side, y) {
-    const R = Relief, Lw = R.wallLevel(side, y), T = Math.max(R.bankTop(y, side), Lw + 0.95);
+    const R = Relief, Lw = shore(side, y), T = Math.max(R.bankTop(y, side), Lw + 0.95);
     const P = [[-0.02, Lw - 0.8], [0.16, Lw + 0.02], [0.60, Lw + 0.72], [0.82, Lw + 0.80]];
     if (side > 0) P.push([2.3, T], [3.6, T], [5.7, T], [8.0, T], [8.0, T + 0.85], [8.36, T + 0.85], [8.36, T], [46, T], [53, T], [72, T]);
     else { const Rv = R.bankTop(y) - 3.5; P.push([2.0, T], [3.3, T], [5.6, T], [6.6, T - 0.1], [10.8, Rv + 0.25], [12, Rv - 0.2], [60, Rv - 0.2]); }
@@ -3915,9 +4410,10 @@ const Banks = (() => {
     for (const y of [S.START_Y, S.FINISH_Y]) { const top = R.level((S.bankLo(y) + S.bankHi(y)) / 2, y) + 3.95; pole(S.bankLo(y) - 2.6, y, top); pole(S.bankHi(y) + 2.6, y, top); }
     return [...bands.values()].map(b => ({ y: (b.n + 0.5) * BAND, m: b.M, leaves: b.LV }));
   }
+  // where the bridge is: its middle along the canal, its deck's ends, half its width, the deck's height
+  function bridgeAt() { const y = (S.BRIDGE[0] + S.BRIDGE[1]) / 2; return { y, half: 0.95, lo: S.bankLo(y) - 4.5, hi: S.bankHi(y) + 4.5, z: Math.max(Relief.wallLevel(-1, y), Relief.wallLevel(1, y)) + 3.3 }; }
   function bridge() {
-    const M = mesh(), yc = (S.BRIDGE[0] + S.BRIDGE[1]) / 2, half = 0.95, lo = S.bankLo(yc) - 4.5, hi = S.bankHi(yc) + 4.5;
-    const z = Math.max(Relief.wallLevel(-1, yc), Relief.wallLevel(1, yc)) + 3.3, mid = (lo + hi) / 2;
+    const M = mesh(), { y: yc, half, lo, hi, z } = bridgeAt(), mid = (lo + hi) / 2;
     M.box(mid, yc, z - 0.42, z, hi - lo, half * 2, 0, CONC, 7);
     for (const yy of [yc - half + 0.06, yc + half - 0.06]) {
       M.box(mid, yy, z + 0.98, z + 1.06, hi - lo, 0.07, 0, [0.20, 0.22, 0.24], 0);
@@ -3927,7 +4423,7 @@ const Banks = (() => {
     return { m: M, y: yc, z };
   }
 
-  return { CL, Y_TOP, land, solids, scenery, bridge, landZ, wireZ };
+  return { CL, Y_TOP, land, solids, scenery, bridge, bridgeAt, landZ, wireZ };
 })();
 
 /* ===== render/scene3d.js — the game in real 3D (a WebGL scene with depth). The water is a surface with its drops,
@@ -4095,7 +4591,7 @@ const Scene3D = (() => {
   const project = (x, y) => projectP(x, y, surfZ(clamp(x, S.bankLo(y), S.bankHi(y)), y));
 
   // ---------- the water, in chunks along the canal ----------
-  const NX = 113, RS = 0.15, NR = Math.round(CL / RS) + 1, STR = 21;
+  const NX = 113, RS = 0.15, NR = Math.round(CL / RS) + 1, STR = 22;
   let chunks = [], lods = [];
   const chunkOf = y => Math.floor((Y_TOP - y) / CL);
   const chunkN = () => Math.ceil((Y_TOP - (S.WORLD_TOP - 6)) / CL);
@@ -4163,7 +4659,7 @@ const Scene3D = (() => {
       V[q] = X[k]; V[q + 1] = Yr[j];
       V[q + 5] = D[k * 5]; V[q + 6] = D[k * 5 + 1]; V[q + 7] = D[k * 5 + 2]; V[q + 8] = D[k * 5 + 3]; V[q + 11] = D[k * 5 + 4];
       (flowAt)(X[k], Yr[j], v); V[q + 9] = v[0]; V[q + 10] = v[1];
-      { for (let m = 0; m < 4; m++) V[q + 12 + m] = H[k * 4 + m]; if (torn(k, k - NX) || torn(k, k + NX) || i > 0 && torn(k, k - 1) || i < NX - 1 && torn(k, k + 1)) V[q + 15] = 0; const tg = tongue(X[k], Yr[j]); V[q + 16] = tg; V[q + 17] = E[k * 2]; V[q + 18] = E[k * 2 + 1]; Holes.velAt(X[k], Yr[j], v); V[q + 19] = v[0]; V[q + 20] = v[1]; }
+      { for (let m = 0; m < 4; m++) V[q + 12 + m] = H[k * 4 + m]; if (torn(k, k - NX) || torn(k, k + NX) || i > 0 && torn(k, k - 1) || i < NX - 1 && torn(k, k + 1)) V[q + 15] = 0; const tg = tongue(X[k], Yr[j]); V[q + 16] = tg; V[q + 17] = E[k * 2]; V[q + 18] = E[k * 2 + 1]; V[q + 19] = i / (NX - 1); Holes.velAt(X[k], Yr[j], v); V[q + 20] = v[0]; V[q + 21] = v[1]; }
     }
     if (old) { gl.deleteBuffer(old.buf); if (old.land) gl.deleteBuffer(old.land.b); Holes.drop(old.tx); }
     const c = { n, tx: Holes.chunk(yTop, CL), buf: null, V, X, Zb: Z, Z: new Float32Array(rows * NX), yTop, land: buildLand(yTop) };
@@ -4207,7 +4703,8 @@ const Scene3D = (() => {
   }
   const surfZ = (x, y) => surf(x, y).z;
   let T3 = 0;                                             // this frame's water time
-  const waveZ = (x, y) => { const s = surf(x, y); return s.z + Relief.anim(x, y, T3, s.chop, s.foam, s.eddy); };
+  const swing = (x, y) => { const R = S.River; if (!R || !Live.on()) return 0; const k = R.share(y); return k > 0 ? k * R.eta(x, y) : 0; };      // the calculated river rises and sinks
+  const waveZ = (x, y) => { const s = surf(x, y); return s.z + Relief.anim(x, y, T3, s.chop, s.foam, s.eddy) + swing(x, y); };
 
   // ---------- meshes of banks.js on the GPU ----------
   function upload(M) { return M.v.length ? { b: buffer(new Float32Array(M.v)), n: M.v.length / 12, box: boxOf(M.v, 12) } : null; }
@@ -4522,7 +5019,7 @@ const Scene3D = (() => {
         sh: program(SH_VS, SH_FS, ['aP']), leaf: program(LAND_VS, LEAF_FS, ['aP', 'aN', 'aC', 'aT']), pt: program(PT_VS, PT_FS, ['aP', 'aC', 'aS']), flat: program(FL_VS, FL_FS, ['aP', 'aC']),
         tx: program(TX_VS, TX_FS, ['aP', 'aT']),
       };
-      Holes.init(gl, program);
+      Holes.init(gl, program); Live.init(gl);
       tex.noise = texData(256, Noise.fbm(256), true, true); tex.rip = texData(256, Noise.waves(256), true, true); tex.lace = texData(512, Noise.foam(512), true, true);
       tex.stone = texFrom(patCanvas(GFX.pats.stone, 1.5), true, true); tex.grass = texFrom(patCanvas(GFX.pats.grass, 7), true, true);
       tex.dirt = texFrom(patCanvas(GFX.pats.dirt, 4), true, true); tex.conc = texFrom(patCanvas(GFX.pats.concrete, 3), true, true);
@@ -4557,6 +5054,8 @@ const Scene3D = (() => {
     for (const c of chunks) if (c) { if (what === 'land') c.landOld = true; else c.old = true; }
     if (solidsM) gl.deleteBuffer(solidsM.b); solidsM = null; scenOld = true;
   }
+  // the bridge moved (the editor): made again at once
+  function moveBridge() { if (bridge) { gl.deleteBuffer(bridge.m.b); bridge = null; } }
   // when the hand is still: the trees, posts and the bridge back on their ground
   function settle() {
     if (flowOld) { flowOld = false; Holes.flow(Y_TOP, Relief.drops, Relief.waves); for (const c of chunks) if (c) c.old = true; }
@@ -4631,7 +5130,7 @@ const Scene3D = (() => {
     for (const b of seen) drawMesh(b.m);
     use(prog.leaf); common(prog.leaf.u); for (const b of seen) drawMesh(b.leaves);
     // the water
-    use(prog.water); const wu = prog.water.u; common(wu);
+    Live.frame(); use(prog.water); const wu = prog.water.u; common(wu); Live.set(wu, 6);
     bind(2, tex.rip); gl.uniform1i(wu.uRip, 2); bind(3, tex.lace); gl.uniform1i(wu.uLace, 3); bind(4, Holes.tex.net); gl.uniform1i(wu.uNet, 4); gl.uniform1i(wu.uFld, 5); gl.uniform4f(wu.uRide, Holes.live.ride || 0, Holes.live.vj || 0, 0, 0);
     gl.uniform1f(wu.uTime, T3);
     gl.uniform4f(wu.uScr, W, H, bw / W, 0); gl.uniform1f(wu.uEd, ed && ed.map ? 1 : 0); gl.uniform1f(wu.uZ0, ed ? ed.z0 : 0);
@@ -4639,7 +5138,7 @@ const Scene3D = (() => {
       const c = chunks[n]; if (!c || !inView(c.box)) continue;
       const d = Math.abs(c.yTop - CL / 2 - cam.cy) - CL / 2, lod = lods[d < 14 ? 0 : d < 30 ? 1 : d < 55 ? 2 : 3];
       gl.bindBuffer(gl.ARRAY_BUFFER, c.buf); attr(0, 3, STR, 0); attr(1, 2, STR, 3); attr(2, 4, STR, 5); attr(3, 2, STR, 9); attr(4, 1, STR, 11);
-      attr(5, 4, STR, 12); attr(6, 3, STR, 16); attr(7, 2, STR, 19); bind(5, c.tx.f); gl.uniform4fv(wu.uBox, c.tx.box);
+      attr(5, 4, STR, 12); attr(6, 4, STR, 16); attr(7, 2, STR, 20); bind(5, c.tx.f); gl.uniform4fv(wu.uBox, c.tx.box);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lod.ib); gl.drawElements(gl.TRIANGLES, lod.n, gl.UNSIGNED_SHORT, 0);
     }
     if (boat) drawBoatParts(boat, place);
@@ -4685,7 +5184,7 @@ const Scene3D = (() => {
     for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); enabled = 0;
   }
 
-  return { init, rebuild, soft, settle, sculpted, frame, warm, project, projectP, pick, onPlane, surfZ: (x, y) => surfZ(x, y), landZ, get cam3() { return cam3; }, get ready() { return ready; } };
+  return { init, rebuild, soft, settle, moveBridge, sculpted, frame, warm, project, projectP, pick, onPlane, surfZ: (x, y) => surfZ(x, y), landZ, get cam3() { return cam3; }, get ready() { return ready; } };
 })();
 
 /* ===== render/render.js — the canvas's WebGL context (and its loss: iOS takes it away in the background) around the 3D scene.
@@ -5166,7 +5665,9 @@ if (typeof module !== 'undefined') module.exports = Synth;
   const anim = G.anim;
   // the current at a point from the precomputed grid (cheap enough for every fleck, every frame)
   const FV = [0, 0];
+  const LV = { vx: 0, vy: 0 };
   function flowFast(x, y) {
+    if (S.River.live && S.River.share(y) > 0.5) { S.River.at(x, y, LV); FV[0] = LV.vx; FV[1] = LV.vy; return; }
     const g = G.grids; if (!g) { const w = S.flowStatic(x, y); FV[0] = w[0]; FV[1] = w[1]; return; }
     const fi = (x - g.x0) / g.h, fj = (y - g.y0) / g.h;
     if (fi < 0 || fj < 0 || fi > g.nx - 1.001 || fj > g.ny - 1.001) { FV[0] = 0; FV[1] = 0; return; }
@@ -6372,6 +6873,7 @@ const Sync = (() => {
   { let old = null; try { old = localStorage.getItem('vel_canal_v17'); } catch (e) {}   // edited before the sync was there
     const t = Sync.get('map') || old;
     if (t) try { E.map = S.toReal(JSON.parse(t)); E.canalOwn = true; Sync.seed('map', t); } catch (e) { E.map = clone(ORIG); } }
+  if (!E.map.bridge) E.map.bridge = ORIG.bridge.slice();
   const saveMap = () => Sync.put('map', JSON.stringify(E.map));
   S.rebuildCanal(E.map);                                 // the built canal points at these map items from now on (before the water is made)
 
@@ -6447,7 +6949,7 @@ const Sync = (() => {
       if (G.grids) {
         if (full) G.grids = S.buildGrids(0.3);
         else S.buildGrids(0.3, { grids: G.grids, y0: -sB, y1: -sA });
-        Render.setGrids(G.grids, true);
+        S.River.again(); Render.setGrids(G.grids, true);
       }
       E.lastMs = Math.round(performance.now() - t0);
       show();
@@ -6571,7 +7073,7 @@ const Sync = (() => {
     E.csel = null; rebuild(ex[0], ex[1]); show();
   }
   E.canal = { pick, handles, worldPts, extent, rows, built, stSide, rebuild, soon, dragTo, addWall, addHole, addWave, addPoint, rmPoint, del, NAME, ORIG, clone, saveMap,
-    load(t) { try { E.map = t ? S.toReal(JSON.parse(t)) : clone(ORIG); } catch (e) { return false; } E.csel = null; E.canalOwn = !!t; S.rebuildCanal(E.map); return true; } };
+    load(t) { try { E.map = t ? S.toReal(JSON.parse(t)) : clone(ORIG); } catch (e) { return false; } if (!E.map.bridge) E.map.bridge = ORIG.bridge.slice(); E.csel = null; E.canalOwn = !!t; S.rebuildCanal(E.map); return true; } };
 })();
 
 /* ===== game/ed3.js — v28: the canal editor in 3D, made for a computer (works by touch too). Three tools: pick (holes, waves,
@@ -6621,9 +7123,9 @@ const Sync = (() => {
   let wide = true, PW = 300, MW = 74, PH = 128;
 
   // ---------- water recomputed only when the shape of the canal (not the drawn heights) changed ----------
-  const VIS = ['vh', 'vp', 'vc', 'vA', 'vl', 'vt'];
+  const VIS = ['vh', 'vp', 'vc', 'vA', 'vl', 'vt', 'fh', 'fp', 'fc', 'fl', 'dz', 'bridge'];
   const physOf = m => JSON.stringify(m, (k, x) => (VIS.includes(k) || k[0] === '_' ? undefined : x));
-  function reflow() { if (!G.grids) return; G.grids = S.buildGrids(0.3); Render.setGrids(G.grids, true); }
+  function reflow() { if (!G.grids) return; G.grids = S.buildGrids(0.3); S.River.again(); Render.setGrids(G.grids, true); }
 
   // ---------- undo: whole states, sharing what did not change ----------
   const past = [], next = [];
@@ -6662,7 +7164,7 @@ const Sync = (() => {
   }
   // the current for the boat, in that stretch only, once the changes pause
   let win = null, winT = 0;
-  function flowSoon(w) { win = win ? [Math.min(win[0], w[0]), Math.max(win[1], w[1])] : w; clearTimeout(winT); winT = setTimeout(() => { const q = win; win = null; if (!G.grids) return; S.buildGrids(0.3, { grids: G.grids, y0: -q[1], y1: -q[0] }); Render.setGrids(G.grids, true); later(); }, 220); }
+  function flowSoon(w) { win = win ? [Math.min(win[0], w[0]), Math.max(win[1], w[1])] : w; clearTimeout(winT); winT = setTimeout(() => { const q = win; win = null; if (!G.grids) return; S.buildGrids(0.3, { grids: G.grids, y0: -q[1], y1: -q[0] }); S.River.again(); Render.setGrids(G.grids, true); later(); }, 220); }
   // the gates moved under a race: what is taken stays taken
   function gatesLive(t) { const r = G.race, was = S.GATES.map(g => g); E.gates.load(t); if (!G.running) return; const n = S.newRace(); if (S.GATES.length === was.length) { G.race = r; return; }
     S.GATES.forEach((g, i) => { let bi = -1, bd = 2; was.forEach((o, j) => { const d = Math.hypot(o.x - g.x, o.y - g.y); if (d < bd) { bd = d; bi = j; } }); if (bi >= 0) for (const k of ['res', 'touch']) n[k][i] = r[k][bi]; else if (g.y > G.boat.y + 1) n.res[i] = 1; });
@@ -6786,25 +7288,30 @@ const Sync = (() => {
   const midOf = pts => { const x = (pts[0][0] + pts[pts.length - 1][0]) / 2; return [x, S.lineAt(pts, x, 1)]; };
   // [name, what it does, where it stands [x, y, z], get, set, min, max, pull down = more]
   function lifts(sel) {
-    if (!sel || sel.kind === 'gate') return [];
-    const it = sel.item, L = [], add = (name, tip, w, get, key, min, max, inv) => L.push({ name, tip, w, get, min, max, inv, set: x => { it[key] = Math.round(clamp(x, min, max) * 1000) / 1000; }, clear: () => { delete it[key]; }, own: it[key] !== undefined });
-    if (sel.kind === 'hole') { const d = dropOf(it); if (!d) return L; const [x, y] = midOf(d.pts), w = Math.min(1.3, (d.x1 - d.x0) / 4);
-      add('перепад', 'насколько вода выше бочки стоит над водой ниже', [x - w, y + 0.5, at(x - w, y + 0.5)], () => dropOf(it).h, 'vh', 0, 2.5);
-      add('яма', 'глубина ямы сразу за сливом', [x, y - 0.5, at(x, y - 0.5)], () => dropOf(it).D, 'vp', 0, 2, true);
-      add('гребень пены', 'высота пенного вала за ямой', [x + w, y - 1.4, at(x + w, y - 1.4)], () => dropOf(it).C, 'vc', 0, 2); }
+    if (!sel || other(sel)) return [];
+    const it = sel.item, L = [], add = (name, tip, w, get, key, min, max, inv, o = it) => L.push({ name, tip, w, get, min, max, inv, set: x => { o[key] = Math.round(clamp(x, min, max) * 1000) / 1000; }, clear: () => { delete o[key]; }, own: o[key] !== undefined });
+    if (sel.kind === 'hole') { const d = dropOf(it); if (!d) return L; const [x, y] = midOf(d.pts), w = Math.min(1.3, (d.x1 - d.x0) / 4), k = d.fall ? 'f' : 'v';   // (down to the triangle the heights are worked out; f…: set by hand on top of that)
+      add('перепад', 'насколько вода падает у этой бочки', [x - w, y + 0.5, at(x - w, y + 0.5)], () => dropOf(it).h, k + 'h', 0, 2.5);
+      add('яма', 'глубина ямы сразу за сливом', [x, y - 0.5, at(x, y - 0.5)], () => dropOf(it).D, k + 'p', 0, 2, true);
+      add('гребень пены', 'высота пенного вала за ямой', [x + w, y - 1.4, at(x + w, y - 1.4)], () => dropOf(it).C, k + 'c', 0, 2); }
     if (sel.kind === 'wave') { const d = waveOf(it); if (!d) return L; const [x, y] = midOf(d.pts); add('высота вала', 'гребень над водой', [x, y, at(x, y)], () => waveOf(it).A, 'vA', 0, 2); }
+    // v37: one number for a wall and its eddy: how far the water above the wall stands over the eddy behind it («вода по плечи»)
+    { const st = sel.kind === 'st' ? it : sel.kind === 'eddy' && !it.round ? E.map.structures.find(o => o.id === it.of) : null, felt = st && R.felt.find(q => q.id === st.id);
+      if (felt) { const P = C.worldPts(st), a = P[0], sd = C.stSide(st) || 1, x = clamp(a[0] - sd * 1.1, S.bankLo(a[1]) + 0.3, S.bankHi(a[1]) - 0.3), y = a[1] + 0.9;
+        add('перепад у стены', 'насколько вода над стеной стоит выше суводи за ней: 60 см — по плечи, 80 — по глаза', [x, y, at(x, y)], () => R.felt.find(q => q.id === st.id).z, 'dz', 0, 1.8, false, st); } }
     if (sel.kind === 'eddy' || sel.kind === 'st') { const p = poolOf(it); if (p && (sel.kind === 'eddy' || p.id[0] === '+')) { const y = p.yo - Math.min(2.5, p.Le * 0.35), x = p.side < 0 ? S.bankLo(y) + p.P * 0.55 : S.bankHi(y) - p.P * 0.55;
-      add(sel.kind === 'st' ? 'вода за стеной' : 'уровень суводи', 'плюс — выше, минус — ниже, чем сейчас по карте', [x, y, at(x, y)], () => +it.vl || 0, 'vl', -2, 2); } }
+      add(sel.kind === 'st' ? 'вода за стеной' : 'уровень суводи', 'плюс — выше, минус — ниже, чем сейчас по карте', [x, y, at(x, y)], () => +it[p.new ? 'fl' : 'vl'] || 0, p.new ? 'fl' : 'vl', -2, 2); } }
     if (sel.kind === 'st') { const P = C.worldPts(it), a = P[0], b = P[P.length - 1], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, xx = clamp(x, S.bankLo(y) + 0.1, S.bankHi(y) - 0.1);
       add('высота стены', 'плюс — выше, минус — ниже, чем сейчас', [x, y, R.level(xx, y + 1) + 0.4 + (+it.vt || 0)], () => +it.vt || 0, 'vt', -0.8, 2.5); }
     return L;
   }
+  const other = s => !!s && (s.kind === 'gate' || s.kind === 'bridge');       // not a thing of the water
   const P3 = (x, y, z) => { const p = Scene3D.projectP(x, y, z); return Math.abs(p[0]) > 5000 || Math.abs(p[1]) > 5000 ? null : p; };
   const onW = (x, y) => Scene3D.surfZ(clamp(x, S.bankLo(y), S.bankHi(y)), y);
   const LIFT = 46;                                       // px: the arrow's length
   function hit(sx, sy) {                                  // what of the picked thing (or which gate) is under the cursor
     for (const l of lifts(T.sel)) { const p = P3(...l.w); if (p && Math.abs(p[0] - sx) < 15 && sy < p[1] + 8 && sy > p[1] - LIFT - 18) return { lift: l.name }; }
-    if (T.sel && T.sel.kind !== 'gate') for (const h of C.handles(T.sel)) { const p = P3(h.w[0], h.w[1], onW(h.w[0], h.w[1]) + 0.05); if (p && Math.hypot(p[0] - sx, p[1] - sy) < 15) return { handle: h }; }
+    if (T.sel && !other(T.sel)) for (const h of C.handles(T.sel)) { const p = P3(h.w[0], h.w[1], onW(h.w[0], h.w[1]) + 0.05); if (p && Math.hypot(p[0] - sx, p[1] - sy) < 15) return { handle: h }; }
     let best = null, bd = 16;
     for (const g of S.GATES) {
       if (Math.abs(g.y - v.y) > 60) continue; const z = onW(g.x, g.y);
@@ -6812,13 +7319,22 @@ const Sync = (() => {
         const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((sx - a[0]) * dx + (sy - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(sx - a[0] - t * dx, sy - a[1] - t * dy); if (d < bd) { bd = d; best = g; } }
       const n = P3(g.x, g.y, z + 3.3); if (n && Math.hypot(n[0] - sx, n[1] - sy) < 18) { best = g; bd = 0; }
     }
-    return best ? { gate: best } : null;
+    if (best) return { gate: best };
+    // the bridge: its deck
+    const q = Banks.bridgeAt(); if (Math.abs(q.y - v.y) < 90) {
+      const c = [[q.lo, q.y - q.half], [q.hi, q.y - q.half], [q.hi, q.y + q.half], [q.lo, q.y + q.half]].map(p => P3(p[0], p[1], q.z)); let inn = false;
+      if (c.every(Boolean)) for (let i = 0, j = 3; i < 4; j = i++) if ((c[i][1] > sy) !== (c[j][1] > sy) && sx < (c[j][0] - c[i][0]) * (sy - c[i][1]) / (c[j][1] - c[i][1]) + c[i][0]) inn = !inn;
+      if (inn) return { bridge: q };
+    }
+    return null;
   }
 
   // ---------- the mouse and the fingers ----------
   let drag = null; const fingers = new Map();
   const cv = $('ovl'), inUi = e => e.target && e.target.closest && e.target.closest('.e3ui');
-  function select(sel) { T.sel = sel; E.csel = sel && sel.kind !== 'gate' ? sel : null; show(); }
+  function select(sel) { T.sel = sel; E.csel = sel && !other(sel) ? sel : null; show(); }
+  const bridgeS = () => (E.map.bridge[0] + E.map.bridge[1]) / 2;
+  function setBridge(s) { s = Math.round(clamp(s, 2, -S.FINISH_Y - 2) * 100) / 100; E.map.bridge = [s - 0.8, s + 0.8].map(q => Math.round(q * 100) / 100); S.BRIDGE[0] = -E.map.bridge[0]; S.BRIDGE[1] = -E.map.bridge[1]; Scene3D.moveBridge(); miniOld = true; }
   addEventListener('pointerdown', e => {
     if (!T.on || inUi(e)) return;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -6837,6 +7353,7 @@ const Sync = (() => {
     if (h && h.lift) { const l = lifts(T.sel).find(q => q.name === h.lift); drag = Object.assign(base, { kind: 'lift', name: h.lift, v0: l.get(), w: l.w, phys: false }); return; }
     if (h && h.handle) { drag = Object.assign(base, { kind: 'handle', h: h.handle, sel: T.sel, snap: C.clone(T.sel.item), z: p[2] }); return; }
     if (h && h.gate) { select({ kind: 'gate', item: h.gate }); drag = Object.assign(base, { kind: 'gate', g: h.gate, z: onW(h.gate.x, h.gate.y), gx: h.gate.x, gy: h.gate.y }); return; }
+    if (h && h.bridge) { const w = Scene3D.onPlane(mx, my, h.bridge.z); select({ kind: 'bridge', item: E.map }); drag = Object.assign(base, { kind: 'bridge', z: h.bridge.z, off: w ? h.bridge.y - w[1] : 0 }); return; }
     const s = p[3] ? null : C.pick(p[0], p[1]);
     if (s) { select(s); drag = Object.assign(base, { kind: 'body', sel: s, snap: C.clone(s.item), z: p[2], wx0: p[0], wy0: p[1] }); return; }
     drag = Object.assign(base, { kind: 'pan', p });
@@ -6847,7 +7364,7 @@ const Sync = (() => {
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
     if (drag && drag.id !== e.pointerId && drag.kind !== 'two') return;
     mx = inUi(e) && !drag ? -1 : e.clientX; my = e.clientY;
-    if (drag && Math.hypot(mx - drag.x0, my - drag.y0) > 4 && !drag.moved && drag.kind !== 'two') { drag.moved = true; if (['lift', 'handle', 'body', 'gate'].includes(drag.kind)) snap(); }
+    if (drag && Math.hypot(mx - drag.x0, my - drag.y0) > 4 && !drag.moved && drag.kind !== 'two') { drag.moved = true; if (['lift', 'handle', 'body', 'gate', 'bridge'].includes(drag.kind)) snap(); }
   });
   // the drag goes on once a frame (a trackpad sends several moves a frame)
   function dragFrame(dt) {
@@ -6877,6 +7394,7 @@ const Sync = (() => {
     const w = Scene3D.onPlane(mx, my, d.z); if (!w) return;
     if (d.kind === 'gate') { const g = d.g, s = Scene3D.onPlane(d.x0, d.y0, d.z) || w; if (!d.off) d.off = [g.x - s[0], g.y - s[1]];
       const y = clamp(w[1] + d.off[1], S.FINISH_Y + 1.5, S.START_Y - 1.5); g.y = y; g.x = clamp(w[0] + d.off[0], S.bankLo(y) + g.half + 0.25, S.bankHi(y) - g.half - 0.25); numbers(); beam('gates'); return; }
+    if (d.kind === 'bridge') { setBridge(-(w[1] + d.off)); numbers(); beam('map'); return; }
     C.dragTo(d, w[0], w[1]); Scene3D.soft(); miniOld = true; beam('map');
   }
   function finish() {
@@ -6885,6 +7403,7 @@ const Sync = (() => {
     if (d.kind === 'brush') { for (const n of d.tiles) saveTile(n); if (d.side) saveBanks(); if (d.tiles.size || d.side) { fresh('land'); } else { past.pop(); buttons(); } show(); return; }
     if (!d.moved) return;
     if (d.kind === 'lift') { E.canalOwn = true; C.saveMap(); fresh(); show(); }
+    if (d.kind === 'bridge') { E.canalOwn = true; C.saveMap(); show(); }
     if (d.kind === 'gate') { S.GATES.sort((a, b) => b.y - a.y); G.race = S.newRace(); E.own = true; E.gates.save(); fresh('land'); show(); }
     if (d.kind === 'handle' || d.kind === 'body') { const a = C.extent(d.sel), b = C.extent({ kind: d.sel.kind, item: d.snap }); C.rebuild(Math.min(a[0], b[0]), Math.max(a[1], b[1])); later(); show(); }
   }
@@ -6894,7 +7413,7 @@ const Sync = (() => {
   // round the picked thing (or the middle of the picture): it stays where it is, the eye goes round it
   function orbit(yaw, pitch) {
     const s = T.sel; let p = null;
-    if (s) { const L = s.kind === 'gate' ? [[s.item.x, s.item.y]] : lifts(s).map(l => l.w); if (L.length) { p = [L.reduce((a, q) => a + q[0], 0) / L.length, L.reduce((a, q) => a + q[1], 0) / L.length]; if (Math.hypot(p[0] - v.x, p[1] - v.y) > v.dist * 0.8) p = null; } }
+    if (s) { const L = s.kind === 'gate' ? [[s.item.x, s.item.y]] : s.kind === 'bridge' ? [[(S.bankLo(-bridgeS()) + S.bankHi(-bridgeS())) / 2, -bridgeS()]] : lifts(s).map(l => l.w); if (L.length) { p = [L.reduce((a, q) => a + q[0], 0) / L.length, L.reduce((a, q) => a + q[1], 0) / L.length]; if (Math.hypot(p[0] - v.x, p[1] - v.y) > v.dist * 0.8) p = null; } }
     if (p) { const c = Math.cos(yaw), q = Math.sin(yaw), dx = v.x - p[0], dy = v.y - p[1]; v.x = p[0] + dx * c - dy * q; v.y = p[1] + dx * q + dy * c; }
     v.yaw += yaw; v.pitch = clamp(v.pitch + pitch, 0.12, 1.5);
   }
@@ -6936,7 +7455,7 @@ const Sync = (() => {
 
   // ---------- adding, taking out ----------
   function remove() {
-    const s = T.sel; if (!s) return; snap();
+    const s = T.sel; if (!s || s.kind === 'bridge') return; snap();
     if (s.kind === 'gate') { const i = S.GATES.indexOf(s.item); if (i >= 0) S.GATES.splice(i, 1); G.race = S.newRace(); E.own = true; E.gates.save(); T.sel = null; fresh('land'); show(); }
     else { T.sel = null; C.del(); later(); }
   }
@@ -6967,7 +7486,7 @@ const Sync = (() => {
   const btns = list => { const b = el('div', 'e3bs'); for (const [t, f, on] of list) { const q = el('button', on ? 'on' : '', t); q.onclick = f; b.append(q); } panel.append(b); return b; };
   const NAMES = { st: 'стена', eddy: 'суводь', hole: 'бочка', wave: 'вал' };
   function show() {
-    if (!T.on) return; if (T.sel && T.sel.kind !== 'gate' && T.sel !== E.csel) T.sel = E.csel; else if (!T.sel && E.csel) T.sel = E.csel;
+    if (!T.on) return; if (T.sel && !other(T.sel) && T.sel !== E.csel) T.sel = E.csel; else if (!T.sel && E.csel) T.sel = E.csel;
     panel.textContent = ''; live = [];
     if (T.tool === 'brush') brushPanel(); else if (T.sel) thingPanel(); else idlePanel();
     if (!wide) layout();
@@ -6992,6 +7511,10 @@ const Sync = (() => {
       const f = el('p'); live.push(() => { f.textContent = `${(-it.y).toFixed(1)} м от старта · ${real(it.y, it.x - S.bankLo(it.y)).toFixed(2)} м от левой стенки`; }); numbers(); panel.append(f);
       btns([['удалить', remove]]); return;
     }
+    if (s.kind === 'bridge') {
+      panel.append(el('h4', '', 'мост')); panel.append(el('p', '', 'тяни его вдоль канала или поставь точно:'));
+      row({ name: 'от старта', min: 2, max: -S.FINISH_Y - 2, step: 0.1, unit: 'м', get: bridgeS, set: x => { setBridge(x); beam('map'); }, done: () => { E.canalOwn = true; C.saveMap(); } }); return;
+    }
     panel.append(el('h4', '', NAMES[s.kind] + ' ' + it.id + (it.name ? ' «' + it.name + '»' : '')));
     const L = lifts(s); if (L.length) panel.append(el('h5', '', 'высота'));
     for (const l of L) row({ name: l.name, tip: l.tip, min: l.min * 100, max: l.max * 100, step: 1, unit: 'см', get: () => l.get() * 100, set: x => { l.set(x / 100); Scene3D.soft(); miniOld = true; beam('map'); }, done: () => { E.canalOwn = true; C.saveMap(); fresh(); } });
@@ -7005,7 +7528,7 @@ const Sync = (() => {
   const flip = t => { const g = T.sel.item; if (g.type === t) return; snap(); g.type = t; E.own = true; E.gates.save(); show(); };
   function idlePanel() {
     panel.append(el('h4', '', 'что меняем'));
-    panel.append(el('p', '', wide ? 'кликни бочку, вал, суводь, стену или ворота. Тяни саму — двигаешь, кружки — форма, стрелки вверх — высота.' : 'тапни бочку, вал, суводь, стену или ворота.'));
+    panel.append(el('p', '', wide ? 'кликни бочку, вал, суводь, стену, ворота или мост. Тяни саму — двигаешь, кружки — форма, стрелки вверх — высота.' : 'тапни бочку, вал, суводь, стену, ворота или мост.'));
     panel.append(el('h5', '', 'добавить')); btns([['бочку', () => addThing('hole')], ['вал', () => addThing('wave')], ['стену слева', () => addThing('wallL')], ['стену справа', () => addThing('wallR')], ['зелёные', () => addThing('gate')], ['красные', () => addThing('gateUp')]]).classList.add('grid');
     if (wide) { panel.append(el('h5', '', 'камера'));
       const k = el('div', 'e3keys'); for (const [a, b] of [['два пальца', 'вращать'], ['⇧ + два пальца', 'ехать по каналу'], ['щипок', 'ближе / дальше'], ['двойной клик', 'подлететь'], ['тянуть воду', 'двигать'], ['W A S D, Q E', 'ехать, крутить'], ['⌘Z / ⇧⌘Z', 'отменить / вернуть'], ['B / V', 'кисть / выбор'], ['[ ]', 'размер кисти'], ['H', 'карта высот'], ['G', 'метры']]) { k.append(el('b', '', a), el('span', '', b)); } panel.append(k); }
@@ -7061,7 +7584,8 @@ const Sync = (() => {
         if (!on) label(P3(m[0], m[1], onW(m[0], m[1]) + 0.3), it.id, `rgb(${col})`);
       }
       if (sel && sel.kind === 'gate') { const g = sel.item, z = onW(g.x, g.y); line([P3(g.x - g.half, g.y, z + 0.1), P3(g.x + g.half, g.y, z + 0.1)], '#ffd24a', 4); label(P3(g.x, g.y, z - 0.1), `ворота ${S.GATES.indexOf(g) + 1}`, '#ffd24a', true); }
-      if (sel && sel.kind !== 'gate') {
+      if (sel && sel.kind === 'bridge') { const q = Banks.bridgeAt(), c = [[q.lo, q.y - q.half], [q.hi, q.y - q.half], [q.hi, q.y + q.half], [q.lo, q.y + q.half], [q.lo, q.y - q.half]].map(p => P3(p[0], p[1], q.z + 0.03)); line(c, '#ffd24a', 3); label(P3((q.lo + q.hi) / 2, q.y, q.z + 0.6), `мост · ${bridgeS().toFixed(1)} м`, '#ffd24a', true); }
+      if (sel && !other(sel)) {
         for (const h of C.handles(sel)) { const p = P3(h.w[0], h.w[1], onW(h.w[0], h.w[1]) + 0.05); if (!p) continue; const r = h.small ? 7 : 8.5; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(p[0], p[1], r + 2, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fill(); ctx.fillStyle = h.small ? '#2aa7e0' : '#ff4f9e'; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.5, 0, 7); ctx.fill(); }
         const L = lifts(sel), hv = drag ? drag.name : (mx >= 0 && (hit(mx, my) || {}).lift);
         for (const l of L) { const p = P3(...l.w); if (!p) continue; const on = hv === l.name, y1 = p[1] - LIFT, col = on ? '#ffd24a' : '#7df0b0';
@@ -7143,9 +7667,13 @@ const Sync = (() => {
 
   // ---------- the water's look follows the current (grids rebuilt when it changes) ----------
   let gridU = -1;
+  // v37: the river itself is calculated as the game goes on (sim/river.js); the grids hold the still picture and the canal below the triangle
+  const River = S.River;
+  function riverOn() { S.useRiver(River); River.live = true; River.build(); River.all = true; }
   const loadMsg = $('loading');
   function setup() {
     G.grids = S.buildGrids(0.3); gridU = S.getCurrent();
+    if (River.want !== false) riverOn();
     Render.init(G.cvW, G.grids);
   }
   function ensureGrids(then) {
@@ -7169,6 +7697,7 @@ const Sync = (() => {
     if (k === 'capsize') { flash(G.tr('ОВЕРКИЛЬ'), 'r'); A.splash(1); A.thump(0.7); }
     if (k === 'edge') { G.shake = 0.2; A.thump(0.8); }   // v32: the hole took the edge: half a second to save it
     if (k === 'ride') { G.fx.splashAt(0.9, 0, 16, 1.2); A.splash(0.35); }   // the lean caught in time and a stroke: thrown on along the foam
+    if (k === 'surf') { G.fx.splashAt(0.6, 0, 9, 0.8); A.splash(0.25); }   // v37: a wave has taken the boat
     if (k === 'roll') { flash(G.tr('ЭСКИМОС!'), 'g'); A.splash(0.6); }
     if (k === 'bump') { G.shake = 0.25; A.thump(1); }
     if (k === 'start') A.note('start');
@@ -7212,6 +7741,7 @@ const Sync = (() => {
         S.assistGate = fg >= 0 ? fg : np >= 0 && np < S.GATES.length ? np : -1;
         S.headAssist = (G.focusCfg.assist === undefined ? 0.25 : G.focusCfg.assist) * (0.6 + 0.4 * G.focus.k); }
       G.input.read(sdt, dt);
+      if (River.run(sdt, b.y)) River.moved = true;
       S.updateVortices(sdt, b.x, b.y);
       const n = 8, h = sdt / n, vx0 = b.vx, vy0 = b.vy;
       for (let i = 0; i < n; i++) S.step(b, G.race, h, ev);
@@ -7220,7 +7750,12 @@ const Sync = (() => {
       b.ur = (b.vx - w[0]) * fx + (b.vy - w[1]) * fy;
       b.accF = ((b.vx - vx0) * fx + (b.vy - vy0) * fy) / sdt;
       for (const g of S.GATES) if (g.sw) for (let k = 0; k < 2; k++) { g.swv[k] += (-g.sw[k] * 22 - g.swv[k] * 1.6) * sdt; g.sw[k] += g.swv[k] * sdt * 0.35; }   // poles swing
-    } else S.updateVortices(dt, b.x, b.y - 10);
+    } else {
+      S.updateVortices(dt, b.x, b.y - 10);
+      // nobody paddles: the river settles, a little every frame; then it just runs under the menu or the editor's eye
+      if (River.live && !G.frozen) { const e = G.ed3 && G.ed3.on ? G.ed3.view : null; if (!e && River.age < River.SETTLE) { River.warm(9); River.all = true; } else if (River.run(dt, e ? e.y : b.y, 34, 46)) River.moved = true; }
+      else if (River.live && River.run(sdt, b.y)) River.moved = true;
+    }
     const simMs = performance.now() - ts;
     G.fx.update(sdt); G.updateAnim(sdt); G.readout.track();
     if (G.shake > 0) G.shake -= dt;
@@ -7242,6 +7777,7 @@ const Sync = (() => {
   function showBest() { const b = parseFloat(store.get(bestKey())); $('best').textContent = b ? G.tr('лучший: {0}', G.fmt(b)) : ''; }
   cur.addEventListener('change', showBest); showBest();
   function reset() {
+    if (River.live && River.load()) River.all = true;      // every run starts on the same water
     G.boat = S.newBoat(); G.race = S.newRace(); G.fx.clear(); S.vort.length = 0; S.reseed(9876);
     for (const g of S.GATES) { g.sw = [0, 0]; g.swv = [0, 0]; }
     G.input.reset(); G.lean.reset(); G.focus.reset();
