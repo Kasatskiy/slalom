@@ -1158,7 +1158,7 @@ SIM.VELMAP = {
   const { clamp, smooth, bankLo, bankHi, lineAt } = SIM;
   const SETTLE = 32;                                      // s of the river's own time until it runs as it always will
   const D = 0.25, NX = 68, W0 = NX + 4, S0 = -14, DT = 0.03, U0 = 3.5, V0 = 1.85, G = 9.81;
-  const R = { on: true, live: false, all: false, moved: false, D, NX, S0, DT, U0, KE: 2.2, KL: 0.85, SWING: 1.6, BED: 0.006, NU: 0.0008, SWEEPS: 4, OM: 1.5, age: 0, t: 0, NY: 0, end: 157, b0: 149 };
+  const R = { on: true, live: false, all: false, moved: false, D, NX, S0, DT, U0, KE: 2.2, KL: 0.85, SWING: 1.6, BED: 0.006, SWEEPS: 4, OM: 1.5, age: 0, t: 0, NY: 0, end: 157, b0: 149 };
   const PH = 8, gust = new Float32Array(NX * PH), hsh = (i, j) => { let n = (Math.imul(i, 374761393) + Math.imul(j, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
   let NY = 0, N = 0, which, sag, u, v, p, un, vn, fx, gy, hx, ky, rs, ai, mu, mv, wet, ku, kv, tu, tv, pm, foam, fn, src, ext, dx, lo, wid, dlo, dw, edge = [];
   const F = () => new Float32Array(N), id = (i, j) => (j + 2) * W0 + i + 2, sOf = j => S0 + (j + 0.5) * D;
@@ -1252,44 +1252,40 @@ SIM.VELMAP = {
     if (b === NY - 1) for (let c = id(0, NY), e = c + NX; c < e; c++) V[c] += Q[c] * P[c - W] * kt;
   }
   function step(a, b) {
-    const W = W0, iy = 1 / D, ih = 0.5 * iy, hk = 0.5 * DT * iy, bed = DT * R.BED, U = u, V = v, X = fx, Y = gy, H = hx, K = ky, nu = R.NU, iy2 = nu * iy * iy, t = R.t;
+    const W = W0, iy = 1 / D, ih = 0.5 * iy, hk = 0.5 * DT * iy, bed = DT * R.BED, U = u, V = v, X = fx, Y = gy, H = hx, K = ky, t = R.t;
     if (a === 0) for (let i = 0; i < NX; i++) { const c = id(i, 0); V[c] = V0 * (1 + 0.10 * Math.sin(t * 0.9 + i * 0.13) * Math.sin(t * 0.37 + i * 0.07)); V[c - W] = V[c]; U[c - W] = U[c - 2 * W] = 0; }
     if (b === NY - 1) for (let i = 0; i < NX; i++) { const c = id(i, NY - 1); V[c + 2 * W] = V[c + W]; U[c + W] = U[c + 2 * W] = U[c]; p[c + W] = 0; }
-    // what is carried through the sides of a cell: across and along, u and v (van Leer's monotonized central slopes)
+    // what is carried through the sides of a cell: across and along, u and v (van Leer's slopes)
     for (let j = a - 1; j <= b + 1; j++) {
       const kx = 0.5 * DT / dx[j + 2];
       for (let c = id(-1, j), e = c + NX + 2; c < e; c++) {
         const uc = U[c], ur = U[c + 1], vc = V[c], vd = V[c + W], ul = U[c - 1], uu = U[c - W], vu = V[c - W], vl = V[c - 1];
-        let d = ur - uc, m = uc + ur, q, r, s;
-        if (m >= 0) { q = uc - ul; if (q * d > 0) { r = 0.25 * (q + d); s = q < d ? q : d; if (q < 0) s = q > d ? q : d; X[c] = uc + ((r < 0 ? -r : r) < (s < 0 ? -s : s) ? r : s) * (1 - m * kx); } else X[c] = uc; }
-        else { q = U[c + 2] - ur; if (q * d > 0) { r = 0.25 * (q + d); s = q < d ? q : d; if (q < 0) s = q > d ? q : d; X[c] = ur - ((r < 0 ? -r : r) < (s < 0 ? -s : s) ? r : s) * (1 + m * kx); } else X[c] = ur; }
+        let d = ur - uc, m = uc + ur, q, r;
+        if (m >= 0) { q = uc - ul; r = q * d; X[c] = r > 0 ? uc + r / (q + d) * (1 - m * kx) : uc; } else { q = U[c + 2] - ur; r = q * d; X[c] = r > 0 ? ur - r / (q + d) * (1 + m * kx) : ur; }
         d = vd - vc; m = vc + vd;
-        if (m >= 0) { q = vc - vu; if (q * d > 0) { r = 0.25 * (q + d); s = q < d ? q : d; if (q < 0) s = q > d ? q : d; H[c] = vc + ((r < 0 ? -r : r) < (s < 0 ? -s : s) ? r : s) * (1 - m * hk); } else H[c] = vc; }
-        else { q = V[c + 2 * W] - vd; if (q * d > 0) { r = 0.25 * (q + d); s = q < d ? q : d; if (q < 0) s = q > d ? q : d; H[c] = vd - ((r < 0 ? -r : r) < (s < 0 ? -s : s) ? r : s) * (1 + m * hk); } else H[c] = vd; }
+        if (m >= 0) { q = vc - vu; r = q * d; H[c] = r > 0 ? vc + r / (q + d) * (1 - m * hk) : vc; } else { q = V[c + 2 * W] - vd; r = q * d; H[c] = r > 0 ? vd - r / (q + d) * (1 + m * hk) : vd; }
         d = uc - uu; m = vl + vc;
-        if (m >= 0) { q = uu - U[c - 2 * W]; if (q * d > 0) { r = 0.25 * (q + d); s = q < d ? q : d; if (q < 0) s = q > d ? q : d; Y[c] = uu + ((r < 0 ? -r : r) < (s < 0 ? -s : s) ? r : s) * (1 - m * hk); } else Y[c] = uu; }
-        else { q = U[c + W] - uc; if (q * d > 0) { r = 0.25 * (q + d); s = q < d ? q : d; if (q < 0) s = q > d ? q : d; Y[c] = uc - ((r < 0 ? -r : r) < (s < 0 ? -s : s) ? r : s) * (1 + m * hk); } else Y[c] = uc; }
+        if (m >= 0) { q = uu - U[c - 2 * W]; r = q * d; Y[c] = r > 0 ? uu + r / (q + d) * (1 - m * hk) : uu; } else { q = U[c + W] - uc; r = q * d; Y[c] = r > 0 ? uc - r / (q + d) * (1 + m * hk) : uc; }
         d = vc - vl; m = uu + uc;
-        if (m >= 0) { q = vl - V[c - 2]; if (q * d > 0) { r = 0.25 * (q + d); s = q < d ? q : d; if (q < 0) s = q > d ? q : d; K[c] = vl + ((r < 0 ? -r : r) < (s < 0 ? -s : s) ? r : s) * (1 - m * kx); } else K[c] = vl; }
-        else { q = V[c + 1] - vc; if (q * d > 0) { r = 0.25 * (q + d); s = q < d ? q : d; if (q < 0) s = q > d ? q : d; K[c] = vc - ((r < 0 ? -r : r) < (s < 0 ? -s : s) ? r : s) * (1 + m * kx); } else K[c] = vc; }
+        if (m >= 0) { q = vl - V[c - 2]; r = q * d; K[c] = r > 0 ? vl + r / (q + d) * (1 - m * kx) : vl; } else { q = V[c + 1] - vc; r = q * d; K[c] = r > 0 ? vc - r / (q + d) * (1 + m * kx) : vc; }
       }
     }
     const M = mu, Q = mv;
     for (let j = a; j <= b; j++) {
-      const ix = 0.5 / dx[j + 2], ix2 = 4 * nu * ix * ix;
+      const ix = 0.5 / dx[j + 2];
       for (let c = id(0, j), e = c + NX; c < e; c++) {
         const uc = U[c], vc = V[c], ur = U[c + 1], vd = V[c + W];
         if (M[c] > 0) {
           const vb = V[c + W - 1] + vd, va = V[c - 1] + vc, vm = 0.25 * (va + vb), k = DT * ku[c];
           const ad = ((uc + ur) * (X[c] - uc) - (U[c - 1] + uc) * (X[c - 1] - uc)) * ix + (vb * (Y[c + W] - uc) - va * (Y[c] - uc)) * ih;
-          const vi = (M[c + 1] * (ur - uc) + M[c - 1] * (U[c - 1] - uc)) * ix2 + (M[c + W] * (U[c + W] - uc) + M[c - W] * (U[c - W] - uc)) * iy2;
-          un[c] = (uc + DT * (vi - ad) + k * tu[c]) / (1 + bed * Math.sqrt(uc * uc + vm * vm) + k);
+          const s1 = uc < 0 ? -uc : uc, s2 = vm < 0 ? -vm : vm;
+          un[c] = (uc - DT * ad + k * tu[c]) / (1 + bed * (s1 > s2 ? s1 + 0.4 * s2 : s2 + 0.4 * s1) + k);      // (the speed, near enough)
         }
         if (Q[c] > 0) {
           const ub = U[c - W + 1] + ur, ua = U[c - W] + uc, uM = 0.25 * (ua + ub), k = DT * kv[c];
           const ad = ((vc + vd) * (H[c] - vc) - (V[c - W] + vc) * (H[c - W] - vc)) * ih + (ub * (K[c + 1] - vc) - ua * (K[c] - vc)) * ix;
-          const vi = (Q[c + 1] * (V[c + 1] - vc) + Q[c - 1] * (V[c - 1] - vc)) * ix2 + (Q[c + W] * (vd - vc) + Q[c - W] * (V[c - W] - vc)) * iy2;
-          vn[c] = (vc + DT * (vi - ad) + k * tv[c]) / (1 + bed * Math.sqrt(uM * uM + vc * vc) + k);
+          const s1 = uM < 0 ? -uM : uM, s2 = vc < 0 ? -vc : vc;
+          vn[c] = (vc - DT * ad + k * tv[c]) / (1 + bed * (s1 > s2 ? s1 + 0.4 * s2 : s2 + 0.4 * s1) + k);
         }
       }
     }
@@ -1309,10 +1305,14 @@ SIM.VELMAP = {
   // the foam: born on the piles, the crests and where the current shears, carried on sharply, dying sooner in the jet than in an eddy
   function froth(a, b) {
     const W = W0, U = u, V = v, A = foam, X = fx, Y = gy, iy = 1 / D, ky2 = DT * iy;
-    const sb = (q, d) => { if (q * d <= 0) return 0; const x = q < 0 ? -q : q, y = d < 0 ? -d : d, m1 = 2 * x < y ? 2 * x : y, m2 = x < 2 * y ? x : 2 * y, m = m1 > m2 ? m1 : m2; return q < 0 ? -m : m; };
+    // (Roe's superbee: it keeps the edges of the streaks)
     for (let j = a; j <= b + 1; j++) { const kx = DT / dx[j + 2]; for (let c = id(0, j), e = c + NX + 1; c < e; c++) {
-      let m = U[c], l = A[c - 1], r = A[c], d = r - l; X[c] = m === 0 ? 0 : m > 0 ? m * (l + 0.5 * sb(l - A[c - 2], d) * (1 - m * kx)) : m * (r - 0.5 * sb(A[c + 1] - r, d) * (1 + m * kx));
-      m = V[c]; l = A[c - W]; d = r - l; Y[c] = m === 0 ? 0 : m > 0 ? m * (l + 0.5 * sb(l - A[c - 2 * W], d) * (1 - m * ky2)) : m * (r - 0.5 * sb(A[c + W] - r, d) * (1 + m * ky2)); } }
+      const r = A[c]; let m = U[c], l = A[c - 1], d = r - l, q, x, y;
+      if (m > 0) { q = l - A[c - 2]; if (q * d > 0) { x = q < 0 ? -q : q; y = d < 0 ? -d : d; if (x < y) { x += x; if (x > y) x = y; } else { y += y; if (x > y) x = y; } l += 0.5 * (q < 0 ? -x : x) * (1 - m * kx); } X[c] = m * l; }
+      else if (m < 0) { q = A[c + 1] - r; l = r; if (q * d > 0) { x = q < 0 ? -q : q; y = d < 0 ? -d : d; if (x < y) { x += x; if (x > y) x = y; } else { y += y; if (x > y) x = y; } l -= 0.5 * (q < 0 ? -x : x) * (1 + m * kx); } X[c] = m * l; } else X[c] = 0;
+      m = V[c]; l = A[c - W]; d = r - l;
+      if (m > 0) { q = l - A[c - 2 * W]; if (q * d > 0) { x = q < 0 ? -q : q; y = d < 0 ? -d : d; if (x < y) { x += x; if (x > y) x = y; } else { y += y; if (x > y) x = y; } l += 0.5 * (q < 0 ? -x : x) * (1 - m * ky2); } Y[c] = m * l; }
+      else if (m < 0) { q = A[c + W] - r; l = r; if (q * d > 0) { x = q < 0 ? -q : q; y = d < 0 ? -d : d; if (x < y) { x += x; if (x > y) x = y; } else { y += y; if (x > y) x = y; } l -= 0.5 * (q < 0 ? -x : x) * (1 + m * ky2); } Y[c] = m * l; } else Y[c] = 0; } }
     { const T = R.t * 1.7, k = Math.floor(T), z = T - k, s = z * z * (3 - 2 * z); for (let h = 0; h < PH; h++) for (let i = 0; i < NX; i++) { const f = i * 0.42 + h * 3.1, m = Math.floor(f), g = f - m, r = g * g * (3 - 2 * g), q = (hsh(m + 97 * h, k) * (1 - r) + hsh(m + 1 + 97 * h, k) * r) * (1 - s) + (hsh(m + 97 * h, k + 1) * (1 - r) + hsh(m + 1 + 97 * h, k + 1) * r) * s; gust[h * NX + i] = 0.12 + 2.6 * q * q; } }
     for (let j = a; j <= b; j++) { const ix = 1 / dx[j + 2]; for (let c = id(0, j), e = c + NX, c0 = c; c < e; c++) if (wet[c]) {
       const w = (V[c + 1] - V[c - 1]) * 0.5 * ix * (mv[c + 1] * mv[c - 1]) - (U[c + W] - U[c - W]) * 0.5 * iy * (mu[c + W] * mu[c - W]), sh = (w < 0 ? -w : w) - 2.6, sp = V[c] < 0 ? -V[c] : V[c];
@@ -1324,14 +1324,19 @@ SIM.VELMAP = {
   // ---------- time ----------
   let acc = 0;
   const rowOf = s => (s - S0) / D - 0.5;
-  // the game's time goes on by dt with the boat (or the eye) at y: the rows from 26 m above it to 46 m below
+  // the game's time goes on by dt with the boat (or the eye) at y: the rows from 26 m above it to 46 m below. On a slow machine fewer of
+  // them, so that a step stays within BUDGET ms (live only: a test always gets the same rows)
+  const BUDGET = 3, clock = typeof performance !== 'undefined' ? () => performance.now() : Date.now; let cost = 0;       // ms a row
   function run(dt, y, up = 26, down = 46) {
     if (!R.on || !NY) return 0;
     const k = SIM.getCurrent() / U0; if (k < 0.1) return 0;
     acc = Math.min(acc + dt * k, DT * 3); let n = 0;
+    if (R.live && cost > 0) { const m = clamp(BUDGET / cost * D / (up + down), 0.5, 1); up *= m; down *= m; }
     const a = clamp(Math.floor(rowOf(-y - up)), 0, NY - 1), b = clamp(Math.ceil(rowOf(-y + down)), 0, NY - 1);
     if (b - a < 8) { acc = 0; return 0; }
+    const t0 = R.live ? clock() : 0;
     while (acc >= DT) { step(a, b); acc -= DT; n++; }
+    if (n && R.live) { const c = (clock() - t0) / n / (b - a + 1); cost = cost ? cost + (c - cost) * 0.05 : c; R.ms = cost * (b - a + 1); }
     R.lag = acc / k; R.a = a; R.b = b; return n;
   }
   // the canal was changed in the editor
